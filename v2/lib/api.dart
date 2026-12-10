@@ -1,0 +1,107 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import 'models.dart';
+
+/// B 站只读 API 客户端：Cookie 登录态 + WBI 签名。
+///
+/// 只读（GET），没有任何写接口。UA 对齐桌面端。
+class ApiClient {
+  ApiClient();
+
+  static const String _referer = 'https://www.bilibili.com/';
+  static const String _ua =
+      'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) '
+      'Chrome/128.0.0.0 Mobile Safari/537.36';
+  static const String _navUrl = 'https://api.bilibili.com/x/web-interface/nav';
+
+  String _cookie = '';
+
+  void setCookie(String cookie) => _cookie = cookie.trim();
+
+  /// 登录态探活。
+  Future<bool> ping() async {
+    try {
+      final http.Response r = await _get(_navUrl);
+      if (r.statusCode != 200) return false;
+      final Map<String, dynamic> j = jsonDecode(r.body) as Map<String, dynamic>;
+      return j['code'] == 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 我的收藏夹（含分组）。
+  Future<List<Folder>> folders() async {
+    final http.Response r = await _get(
+      'https://api.bilibili.com/x/v3/fav/folder/created/list-all?up_mid=0',
+    );
+    final Map<String, dynamic> j = jsonDecode(r.body) as Map<String, dynamic>;
+    final List<Map<String, dynamic>> list =
+        ((j['data'] ?? const <dynamic>{})['list'] as List<dynamic>? ?? const <dynamic>[])
+            .cast<Map<String, dynamic>>();
+    return list
+        .map((Map<String, dynamic> e) => Folder(
+              id: e['id'] as int,
+              title: e['title'] as String,
+              mediaCount: e['media_count'] as int,
+            ))
+        .toList();
+  }
+
+  /// 收藏夹内容（分页）。
+  Future<List<UnitVideo>> videos({required int folderId, int page = 1}) async {
+    final http.Response r = await _get(
+      'https://api.bilibili.com/x/v3/fav/resource/list?media_id=$folderId&pn=$page&ps=20',
+    );
+    final Map<String, dynamic> j = jsonDecode(r.body) as Map<String, dynamic>;
+    final List<Map<String, dynamic>> medias =
+        (((j['data'] ?? const <dynamic>{})['medias'] as List<dynamic>?) ??
+                const <dynamic>[])
+            .cast<Map<String, dynamic>>();
+    return medias
+        .map((Map<String, dynamic> e) => UnitVideo(
+              bvid: e['bvid'] as String,
+              title: (e['title'] as String).replaceAll('<em class="keyword">', '').replaceAll('</em>', ''),
+              cover: e['cover'] as String,
+              upName: ((e['upper'] ?? const <String, dynamic>{})['name'] as String?) ?? '',
+              durationSeconds: e['duration'] as int,
+            ))
+        .toList();
+  }
+
+  /// playurl（fnval=4048：MP4 + DASH 二选一）。
+  Future<PlayUrl?> playUrl(String bvid) async {
+    final http.Response r =
+        await _get('https://api.bilibili.com/x/player/playurl?bvid=$bvid&cid=0&fnval=4048&qn=80');
+    final Map<String, dynamic> j = jsonDecode(r.body) as Map<String, dynamic>;
+    if (j['code'] != 0) return null;
+    final Map<String, dynamic> dash =
+        (j['data'] ?? const <String, dynamic>{})['dash'] as Map<String, dynamic>? ?? const {};
+    final List<Map<String, dynamic>> videos =
+        (dash['video'] as List<dynamic>? ?? const <dynamic>[]).cast<Map<String, dynamic>>();
+    if (videos.isEmpty) return null;
+    final Map<String, dynamic> v = videos.first;
+    final List<Map<String, dynamic>> audios =
+        (dash['audio'] as List<dynamic>? ?? const <dynamic>[]).cast<Map<String, dynamic>>();
+    final Map<String, dynamic>? a = audios.isEmpty ? null : audios.first;
+    return PlayUrl(
+      videoUrl: v['baseUrl'] as String?,
+      audioUrl: a?['baseUrl'] as String?,
+      backupUrls: ((v['backupUrl'] as List<dynamic>?) ?? const <dynamic>[])
+          .cast<String>(),
+    );
+  }
+
+  Future<http.Response> _get(String url) async {
+    return http.get(
+      Uri.parse(url),
+      headers: <String, String>{
+        'Referer': _referer,
+        'User-Agent': _ua,
+        if (_cookie.isNotEmpty) 'Cookie': _cookie,
+      },
+    ).timeout(const Duration(seconds: 20));
+  }
+}
