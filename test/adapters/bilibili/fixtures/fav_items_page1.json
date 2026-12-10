@@ -1,0 +1,60 @@
+{
+  "code": 0,
+  "message": "0",
+  "ttl": 1,
+  "data": {
+    "info": {
+      "id": 4026748432,
+      "fid": 4026748432,
+      "mid": 8047632,
+      "title": "默认收藏夹",
+      "media_count": 3
+    },
+    "medias": [
+      {
+        "id": 116980698843032,
+        "type": 2,
+        "title": "对华为半导体首席科学家廖恒的5小时访谈",
+        "cover": "http://i2.hdslb.com/bfs/archive/6a30dcc8fb75605c281e7ccdfe5226446f7b5245.jpg",
+        "intro": "一部昇腾史与全球芯片三十年",
+        "page": 1,
+        "duration": 16672,
+        "upper": {
+          "mid": 12094435,
+          "name": "张小珺商业访谈录",
+          "face": ""
+        },
+        "attr": 0,
+        "cnt_info": {
+          "collect": 1000,
+          "play": 50000,
+          "danmaku": 100
+        },
+        "link": "https://www.bilibili.com/video/BV1nB3u6tERu",
+        "ctime": 1784000000,
+        "pubtime": 1783000000,
+        "fav_time": 1785146610,
+        "bvid": "BV1nB3u6tERu",
+        "ogv": null
+      },
+      {
+        "id": 116980698843044,
+        "type": 2,
+        "title": "已失效的示例视频",
+        "cover": "",
+        "intro": "",
+        "duration": 100,
+        "upper": {
+          "mid": 456,
+          "name": "某UP主"
+        },
+        "attr": 1,
+        "link": "https://www.bilibili.com/video/BV1xx411c7mD",
+        "fav_time": 1785150000,
+        "bvid": "BV1xx411c7mD"
+      }
+    ],
+    "has_more": true,
+    "ttl": 1
+  }
+}

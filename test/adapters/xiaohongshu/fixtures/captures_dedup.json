@@ -1,0 +1,10 @@
+[
+  {
+    "kind": "fetch",
+    "method": "GET",
+    "path": "/api/sns/web/v1/user_faved",
+    "status": 200,
+    "at": 1796600100000,
+    "body": "{\"data\":{\"notes\":[{\"noteCard\":{\"displayTitle\":\"去重前的重复笔记\",\"user\":{\"nickname\":\"夹具用户B\"},\"time\":1796600100000},\"id\":\"6b7f8534000000002501abcd\"},{\"noteCard\":{\"displayTitle\":\"去重前的重复笔记\",\"user\":{\"nickname\":\"夹具用户B\"},\"time\":1796600100000},\"id\":\"6b7f8534000000002501abcd\"}]}}"
+  }
+]

@@ -1,0 +1,42 @@
+[
+  {
+    "kind": "xhr",
+    "method": "GET",
+    "path": "/api/sns/web/v1/user_posted",
+    "status": 200,
+    "at": 1796600000000,
+    "body": "{\"data\":{\"items\":[{\"note_card\":{\"display_title\":\"夹具笔记：周末露营装备清单\",\"cover\":{\"url\":\"https://example.invalid/cover1.jpg\"},\"user\":{\"nickname\":\"夹具用户A\"},\"time\":1796600000000},\"note_id\":\"6a6f85340000000025011284\"}]}}"
+  },
+  {
+    "kind": "fetch",
+    "method": "GET",
+    "path": "/api/sns/web/v1/user_faved",
+    "status": 200,
+    "at": 1796600001000,
+    "body": "{\"data\":{\"notes\":[{\"noteCard\":{\"displayTitle\":\"夹具笔记：城市咖啡地图\",\"cover\":{\"url\":\"https://example.invalid/cover2.jpg\"},\"user\":{\"nickname\":\"夹具用户B\"},\"time\":1796600100000},\"id\":\"6b7f8534000000002501abcd\"}]}}"
+  },
+  {
+    "kind": "fetch",
+    "method": "GET",
+    "path": "/api/sns/web/v1/feed",
+    "status": 200,
+    "at": 1796600002000,
+    "body": "{\"data\":{\"items\":[{\"note_card\":{\"title\":\"夹具笔记：深夜自习室\",\"user\":{\"nickname\":\"夹具用户C\"},\"image_list\":[{\"url\":\"https://example.invalid/cover3.jpg\"}]},\"id\":\"6c8f8534000000002501ef01\"}]}}"
+  },
+  {
+    "kind": "fetch",
+    "method": "GET",
+    "path": "/api/sns/web/v1/homefeed",
+    "status": 200,
+    "at": 1796600003000,
+    "body": "{\"data\":{\"items\":[{\"note_card\":{\"display_title\":\"噪声：不该被采集的推荐流\",\"user\":{\"nickname\":\"夹具噪声\"}},\"id\":\"6d9f8534000000002501feed\"}]}}"
+  },
+  {
+    "kind": "xhr",
+    "method": "GET",
+    "path": "/api/sns/web/v1/user_faved",
+    "status": 200,
+    "at": 1796600004000,
+    "body": "不是 JSON 的坏响应"
+  }
+]

@@ -1,0 +1,35 @@
+{
+  "code": 0,
+  "message": "0",
+  "ttl": 1,
+  "data": {
+    "count": 2,
+    "list": [
+      {
+        "aid": 200939358,
+        "bvid": "BV14z411i76U",
+        "title": "三国演义",
+        "cover": "http://i1.hdslb.com/bfs/archive/like1.jpg",
+        "duration": 2726,
+        "owner": {
+          "mid": 0,
+          "name": ""
+        },
+        "stat": {
+          "view": 1000
+        }
+      },
+      {
+        "aid": 200939359,
+        "bvid": "BV14z411i76V",
+        "title": "第二首",
+        "cover": "",
+        "duration": 300,
+        "owner": {
+          "mid": 9,
+          "name": "某作者"
+        }
+      }
+    ]
+  }
+}

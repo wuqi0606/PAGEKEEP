@@ -1,0 +1,32 @@
+{
+  "code": 0,
+  "message": "0",
+  "ttl": 1,
+  "data": {
+    "info": {
+      "id": 4026748432,
+      "title": "默认收藏夹",
+      "media_count": 3
+    },
+    "medias": [
+      {
+        "id": 200939358,
+        "type": 2,
+        "title": "只有 aid 没有 bvid 的条目",
+        "cover": "http://i0.hdslb.com/bfs/archive/fallback.jpg",
+        "intro": "",
+        "duration": 2726,
+        "upper": {
+          "mid": 9,
+          "name": "老视频UP"
+        },
+        "attr": 0,
+        "link": "https://www.bilibili.com/video/av200939358",
+        "fav_time": 1785160000,
+        "bvid": ""
+      }
+    ],
+    "has_more": false,
+    "ttl": 1
+  }
+}
