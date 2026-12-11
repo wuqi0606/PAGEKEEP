@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
 import 'models.dart';
+import 'notifications.dart';
 import 'settings_storage.dart';
 import 'storage.dart';
 import 'sync_units.dart';
@@ -42,6 +43,8 @@ class HomePage extends StatefulWidget {
     this.syncRepository,
     this.trashRepository,
     this.storageSettings,
+    this.notificationSettings,
+    this.permissionGateway,
     this.onLoggedOut,
   });
 
@@ -59,6 +62,10 @@ class HomePage extends StatefulWidget {
 
   /// 存储设置仓库；测试可注入，默认内存态实现。
   final StorageSettingsRepository? storageSettings;
+
+  /// 通知设置与权限；测试可注入，默认内存实现。
+  final NotificationSettingsRepository? notificationSettings;
+  final NotificationPermissionGateway? permissionGateway;
 
   /// 退出登录后的回调（由启动分流决定回到登录页）。
   final VoidCallback? onLoggedOut;
@@ -86,6 +93,10 @@ class _HomePageState extends State<HomePage> {
         trashRepository: widget.trashRepository ?? InMemoryTrashRepository(),
         storageSettings:
             widget.storageSettings ?? InMemoryStorageSettingsRepository(),
+        notificationSettings: widget.notificationSettings ??
+            InMemoryNotificationSettingsRepository(),
+        permissionGateway: widget.permissionGateway ??
+            const NoopNotificationPermissionGateway(),
         onLoggedOut: widget.onLoggedOut,
       ),
       const MorePage(),
@@ -905,6 +916,8 @@ class SettingsPage extends StatefulWidget {
     required this.client,
     required this.trashRepository,
     required this.storageSettings,
+    required this.notificationSettings,
+    required this.permissionGateway,
     this.onLoggedOut,
   });
 
@@ -912,6 +925,8 @@ class SettingsPage extends StatefulWidget {
   final ApiClient client;
   final TrashRepository trashRepository;
   final StorageSettingsRepository storageSettings;
+  final NotificationSettingsRepository notificationSettings;
+  final NotificationPermissionGateway permissionGateway;
   final VoidCallback? onLoggedOut;
 
   @override
@@ -954,7 +969,15 @@ class _SettingsPageState extends State<SettingsPage> {
       body: ListView(
         children: <Widget>[
           ListTile(title: const Text('同步单元管理'), onTap: () {}),
-          ListTile(title: const Text('通知设置'), onTap: () {}),
+          ListTile(
+            title: const Text('通知设置'),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => NotificationSettingsPage(
+                settings: widget.notificationSettings,
+                permission: widget.permissionGateway,
+              ),
+            )),
+          ),
           ListTile(title: const Text('主题'), onTap: () {}),
           StorageCard(repository: widget.storageSettings),
           ListTile(

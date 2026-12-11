@@ -12,8 +12,9 @@ import 'sync_units.dart';
 import 'trash.dart';
 
 /// 书库数据库 schema 版本。v1：条目 + 同步单元；v2：新增回收站 + 标签；
-/// v3：items 补 `extra`（与 docs/item.schema.json 的第 25 个字段对齐）。
-const int librarySchemaVersion = 3;
+/// v3：items 补 `extra`（与 docs/item.schema.json 的第 25 个字段对齐）；
+/// v4：新增 settings 键值表（通知开关等应用设置落库）。
+const int librarySchemaVersion = 4;
 const String libraryFileName = 'bookmarkhub.db';
 
 /// 条目表字段，与 `docs/item.schema.json` 的字段名逐一对齐。
@@ -84,6 +85,9 @@ Future<Database> openLibraryDatabase(
         }
         if (oldVersion < 3) {
           await _addExtraIfMissing(db);
+        }
+        if (oldVersion < 4) {
+          await _createSettingsTable(db);
         }
         if (onUpgradeHook != null) {
           await onUpgradeHook(db, oldVersion);
@@ -185,6 +189,7 @@ Future<void> _createAll(Database db) async {
     )
   ''');
   await _createTrashAndTags(db);
+  await _createSettingsTable(db);
 }
 
 Future<void> _createTrashAndTags(Database db) async {
@@ -217,6 +222,49 @@ Future<void> _addExtraIfMissing(Database db) async {
       info.map((Map<String, Object?> row) => row['name'] as String).toSet();
   if (!columns.contains('extra')) {
     await db.execute('ALTER TABLE items ADD COLUMN extra TEXT');
+  }
+}
+
+/// v4：应用设置的键值表（通知开关、是否申请过权限等）。
+Future<void> _createSettingsTable(Database db) async {
+  await db.execute('''
+    CREATE TABLE IF NOT EXISTS settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    )
+  ''');
+}
+
+/// 键值存储：设置项与开关落库用。
+abstract class KeyValueStore {
+  Future<String?> read(String key);
+
+  Future<void> write(String key, String value);
+}
+
+class SqliteKeyValueStore implements KeyValueStore {
+  SqliteKeyValueStore(this.db);
+
+  final Database db;
+
+  @override
+  Future<String?> read(String key) async {
+    final List<Map<String, Object?>> rows = await db.query(
+      'settings',
+      where: 'key = ?',
+      whereArgs: <Object?>[key],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.first['value'] as String;
+  }
+
+  @override
+  Future<void> write(String key, String value) async {
+    await db.insert(
+      'settings',
+      <String, Object?>{'key': key, 'value': value},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 }
 
@@ -596,12 +644,14 @@ class Library {
   Library._(this.db)
       : items = SqliteItemRepository(db),
         trash = SqliteTrashRepository(db),
-        syncUnits = SqliteSyncUnitRepository(db);
+        syncUnits = SqliteSyncUnitRepository(db),
+        settings = SqliteKeyValueStore(db);
 
   final Database db;
   final ItemRepository items;
   final SqliteTrashRepository trash;
   final SqliteSyncUnitRepository syncUnits;
+  final KeyValueStore settings;
 
   static Future<Library> open(String path) async {
     final Database db = await openLibraryWithBackup(path);

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'api.dart';
 import 'db.dart';
 import 'models.dart';
+import 'notifications.dart';
 import 'settings_storage.dart';
 import 'storage.dart';
 import 'sync_units.dart';
@@ -65,6 +66,8 @@ class StartupGate extends StatefulWidget {
     this.syncRepository,
     this.trashRepository,
     this.storageSettings,
+    this.notificationSettings,
+    this.permissionGateway,
     this.library,
   });
 
@@ -81,6 +84,10 @@ class StartupGate extends StatefulWidget {
   final TrashRepository? trashRepository;
   final StorageSettingsRepository? storageSettings;
 
+  /// 通知设置与权限；测试可注入。
+  final NotificationSettingsRepository? notificationSettings;
+  final NotificationPermissionGateway? permissionGateway;
+
   /// 书库（SQLite）；为空时测试用内存实现兜底。
   final Library? library;
 
@@ -94,6 +101,13 @@ class _StartupGateState extends State<StartupGate> {
       InMemoryTrashRepository();
   late final StorageSettingsRepository _storageSettings =
       widget.storageSettings ?? InMemoryStorageSettingsRepository();
+  late final NotificationSettingsRepository _notificationSettings = widget
+          .notificationSettings ??
+      (widget.library == null
+          ? InMemoryNotificationSettingsRepository()
+          : KeyValueNotificationSettingsRepository(widget.library!.settings));
+  late final NotificationPermissionGateway _permissionGateway =
+      widget.permissionGateway ?? const NoopNotificationPermissionGateway();
 
   /// 默认加载器：从平台拉取后写入书库，再返回给收藏箱（真实落库路径）。
   Future<List<FavEntry>> _loadEntriesFromLibrary() async {
@@ -170,6 +184,8 @@ class _StartupGateState extends State<StartupGate> {
         syncRepository: widget.syncRepository ?? widget.library?.syncUnits,
         trashRepository: _trash,
         storageSettings: _storageSettings,
+        notificationSettings: _notificationSettings,
+        permissionGateway: _permissionGateway,
         onLoggedOut: () => setState(() {
           _loggedIn = false;
           _loginError = null;

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:bookmarkhub_android/api.dart';
 import 'package:bookmarkhub_android/main.dart';
 import 'package:bookmarkhub_android/models.dart';
+import 'package:bookmarkhub_android/notifications.dart';
 import 'package:bookmarkhub_android/settings_storage.dart';
 import 'package:bookmarkhub_android/storage.dart';
 import 'package:bookmarkhub_android/trash.dart';
@@ -119,6 +120,8 @@ Future<void> _pumpSettings(
         client: ApiClient(),
         trashRepository: trash,
         storageSettings: settings,
+        notificationSettings: InMemoryNotificationSettingsRepository(),
+        permissionGateway: const NoopNotificationPermissionGateway(),
         onLoggedOut: onLoggedOut,
       ),
     ),
