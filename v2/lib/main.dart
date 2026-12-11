@@ -1,7 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
+import 'models.dart';
+import 'settings_storage.dart';
 import 'storage.dart';
+import 'sync_units.dart';
+import 'trash.dart';
 import 'ui.dart';
 
 /// V2 入口：装配存储与客户端，交给启动分流决定进登录页还是外壳。
@@ -39,16 +43,39 @@ class AppRoot extends StatelessWidget {
 
 /// 启动分流：启动页 → 读凭证探活 → 登录页或外壳。
 class StartupGate extends StatefulWidget {
-  const StartupGate({super.key, required this.storage, required this.client});
+  const StartupGate({
+    super.key,
+    required this.storage,
+    required this.client,
+    this.loadEntries,
+    this.syncRepository,
+    this.trashRepository,
+    this.storageSettings,
+  });
 
   final AccountStorage storage;
   final ApiClient client;
+
+  /// 传给收藏箱的数据加载器；测试可注入。
+  final Future<List<FavEntry>> Function()? loadEntries;
+
+  /// 传给同步单元页的仓库；测试可注入。
+  final SyncUnitRepository? syncRepository;
+
+  /// 传给设置页与回收站的仓库；测试可注入。
+  final TrashRepository? trashRepository;
+  final StorageSettingsRepository? storageSettings;
 
   @override
   State<StartupGate> createState() => _StartupGateState();
 }
 
 class _StartupGateState extends State<StartupGate> {
+  late final TrashRepository _trash =
+      widget.trashRepository ?? InMemoryTrashRepository();
+  late final StorageSettingsRepository _storageSettings =
+      widget.storageSettings ?? InMemoryStorageSettingsRepository();
+
   bool _probing = true;
   bool _loggedIn = false;
   bool _hadSaved = false;
@@ -61,6 +88,8 @@ class _StartupGateState extends State<StartupGate> {
   }
 
   Future<void> _bootstrap() async {
+    // 应用启动时清理一次回收站到期项（#149 定的两个清理时点之一）。
+    await _trash.cleanupExpired();
     final SavedAccount? saved = await widget.storage.load();
     if (saved == null) {
       if (mounted) setState(() => _probing = false);
@@ -104,7 +133,18 @@ class _StartupGateState extends State<StartupGate> {
   Widget build(BuildContext context) {
     if (_probing) return const SplashPage();
     if (_loggedIn) {
-      return HomePage(storage: widget.storage, client: widget.client);
+      return HomePage(
+        storage: widget.storage,
+        client: widget.client,
+        loadEntries: widget.loadEntries,
+        syncRepository: widget.syncRepository,
+        trashRepository: _trash,
+        storageSettings: _storageSettings,
+        onLoggedOut: () => setState(() {
+          _loggedIn = false;
+          _loginError = null;
+        }),
+      );
     }
     return LoginPage(
       storage: widget.storage,

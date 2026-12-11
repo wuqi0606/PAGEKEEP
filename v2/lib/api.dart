@@ -105,8 +105,34 @@ class ApiClient {
                       as String?) ??
                   '',
               durationSeconds: e['duration'] as int,
+              summary: (e['intro'] as String?) ?? '',
+              favTime: e['fav_time'] as int?,
             ))
         .toList();
+  }
+
+  /// 收藏箱的统一条目：拉全部收藏夹，再逐夹拉条目并按 #142 映射表降级。
+  Future<List<FavEntry>> favoriteEntries() async {
+    final List<Folder> folderList = await folders();
+    final List<FavEntry> entries = <FavEntry>[];
+    for (final Folder folder in folderList) {
+      final List<UnitVideo> videoList = await videos(folderId: folder.id);
+      for (final UnitVideo video in videoList) {
+        entries.add(FavEntry(
+          id: video.bvid,
+          title: video.title,
+          platform: 'B站',
+          summary: video.summary,
+          authorName: video.upName,
+          sourceFolderName: folder.title,
+          collectedAt: video.favTime == null
+              ? null
+              : DateTime.fromMillisecondsSinceEpoch(video.favTime! * 1000),
+          coverUrl: video.cover.isEmpty ? null : video.cover,
+        ));
+      }
+    }
+    return entries;
   }
 
   /// playurl（fnval=4048：MP4 + DASH 二选一）。

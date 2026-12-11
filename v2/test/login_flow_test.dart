@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:bookmarkhub_android/api.dart';
 import 'package:bookmarkhub_android/main.dart';
+import 'package:bookmarkhub_android/models.dart';
 import 'package:bookmarkhub_android/storage.dart';
 import 'package:bookmarkhub_android/ui.dart';
 
@@ -109,7 +110,13 @@ void main() {
       );
 
       await tester.pumpWidget(
-        MaterialApp(home: StartupGate(storage: storage, client: client)),
+        MaterialApp(
+          home: StartupGate(
+            storage: storage,
+            client: client,
+            loadEntries: () async => <FavEntry>[],
+          ),
+        ),
       );
       await tester.pumpAndSettle();
 
@@ -126,7 +133,13 @@ void main() {
       );
 
       await tester.pumpWidget(
-        MaterialApp(home: StartupGate(storage: storage, client: client)),
+        MaterialApp(
+          home: StartupGate(
+            storage: storage,
+            client: client,
+            loadEntries: () async => <FavEntry>[],
+          ),
+        ),
       );
       await tester.pumpAndSettle();
 

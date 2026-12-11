@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:bookmarkhub_android/api.dart';
+import 'package:bookmarkhub_android/models.dart';
 import 'package:bookmarkhub_android/storage.dart';
 import 'package:bookmarkhub_android/ui.dart';
 
@@ -13,7 +14,11 @@ Future<void> _pumpHome(WidgetTester tester, Size size) async {
   await tester.pumpWidget(
     MaterialApp(
       theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.orange),
-      home: HomePage(storage: AccountStorage(), client: ApiClient()),
+      home: HomePage(
+        storage: AccountStorage(),
+        client: ApiClient(),
+        loadEntries: () async => <FavEntry>[],
+      ),
     ),
   );
   await tester.pumpAndSettle();
@@ -77,10 +82,12 @@ void main() {
       2,
     );
 
-    final Finder settingsScrollable = find.descendant(
-      of: find.byType(SettingsPage),
-      matching: find.byType(Scrollable),
-    );
+    final Finder settingsScrollable = find
+        .descendant(
+          of: find.byType(SettingsPage),
+          matching: find.byType(Scrollable),
+        )
+        .first;
     expect(settingsScrollable, findsOneWidget);
     await tester.drag(settingsScrollable, const Offset(0, -120));
     await tester.pumpAndSettle();
