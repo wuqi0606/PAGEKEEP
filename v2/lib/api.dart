@@ -39,7 +39,8 @@ class ApiClient {
     );
     final Map<String, dynamic> j = jsonDecode(r.body) as Map<String, dynamic>;
     final List<Map<String, dynamic>> list =
-        ((j['data'] ?? const <dynamic>{})['list'] as List<dynamic>? ?? const <dynamic>[])
+        ((j['data'] ?? const <dynamic>{})['list'] as List<dynamic>? ??
+                const <dynamic>[])
             .cast<Map<String, dynamic>>();
     return list
         .map((Map<String, dynamic> e) => Folder(
@@ -63,9 +64,13 @@ class ApiClient {
     return medias
         .map((Map<String, dynamic> e) => UnitVideo(
               bvid: e['bvid'] as String,
-              title: (e['title'] as String).replaceAll('<em class="keyword">', '').replaceAll('</em>', ''),
+              title: (e['title'] as String)
+                  .replaceAll('<em class="keyword">', '')
+                  .replaceAll('</em>', ''),
               cover: e['cover'] as String,
-              upName: ((e['upper'] ?? const <String, dynamic>{})['name'] as String?) ?? '',
+              upName: ((e['upper'] ?? const <String, dynamic>{})['name']
+                      as String?) ??
+                  '',
               durationSeconds: e['duration'] as int,
             ))
         .toList();
@@ -73,18 +78,21 @@ class ApiClient {
 
   /// playurl（fnval=4048：MP4 + DASH 二选一）。
   Future<PlayUrl?> playUrl(String bvid) async {
-    final http.Response r =
-        await _get('https://api.bilibili.com/x/player/playurl?bvid=$bvid&cid=0&fnval=4048&qn=80');
+    final http.Response r = await _get(
+        'https://api.bilibili.com/x/player/playurl?bvid=$bvid&cid=0&fnval=4048&qn=80');
     final Map<String, dynamic> j = jsonDecode(r.body) as Map<String, dynamic>;
     if (j['code'] != 0) return null;
-    final Map<String, dynamic> dash =
-        (j['data'] ?? const <String, dynamic>{})['dash'] as Map<String, dynamic>? ?? const {};
+    final Map<String, dynamic> dash = (j['data'] ??
+            const <String, dynamic>{})['dash'] as Map<String, dynamic>? ??
+        const {};
     final List<Map<String, dynamic>> videos =
-        (dash['video'] as List<dynamic>? ?? const <dynamic>[]).cast<Map<String, dynamic>>();
+        (dash['video'] as List<dynamic>? ?? const <dynamic>[])
+            .cast<Map<String, dynamic>>();
     if (videos.isEmpty) return null;
     final Map<String, dynamic> v = videos.first;
     final List<Map<String, dynamic>> audios =
-        (dash['audio'] as List<dynamic>? ?? const <dynamic>[]).cast<Map<String, dynamic>>();
+        (dash['audio'] as List<dynamic>? ?? const <dynamic>[])
+            .cast<Map<String, dynamic>>();
     final Map<String, dynamic>? a = audios.isEmpty ? null : audios.first;
     return PlayUrl(
       videoUrl: v['baseUrl'] as String?,

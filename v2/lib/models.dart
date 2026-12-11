@@ -29,7 +29,10 @@ class UnitVideo {
 
 /// 播放直链结果（视频/音频分离）。
 class PlayUrl {
-  PlayUrl({required this.videoUrl, required this.audioUrl, required this.backupUrls});
+  PlayUrl(
+      {required this.videoUrl,
+      required this.audioUrl,
+      required this.backupUrls});
 
   final String? videoUrl;
   final String? audioUrl;

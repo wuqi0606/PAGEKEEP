@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
 import 'models.dart';
@@ -96,7 +96,7 @@ class FoldersPage extends StatefulWidget {
 }
 
 class _FoldersPageState extends State<FoldersPage> {
-  late Future<List<Folder>> _future = widget.client.folders();
+  late final Future<List<Folder>> _future = widget.client.folders();
 
   @override
   Widget build(BuildContext context) {
@@ -106,7 +106,9 @@ class _FoldersPageState extends State<FoldersPage> {
         future: _future,
         builder: (BuildContext context, AsyncSnapshot<List<Folder>> snap) {
           if (snap.hasError) return const Center(child: Text('加载失败，下拉重试'));
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          if (!snap.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
           final List<Folder> folders = snap.data!;
           if (folders.isEmpty) return const Center(child: Text('还没有收藏夹'));
           return ListView.builder(
@@ -115,7 +117,8 @@ class _FoldersPageState extends State<FoldersPage> {
               title: Text(folders[i].title),
               trailing: Text('${folders[i].mediaCount}'),
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => SyncUnitDetailPage(folderId: folders[i].id, client: widget.client),
+                builder: (_) => SyncUnitDetailPage(
+                    folderId: folders[i].id, client: widget.client),
               )),
             ),
           );
@@ -143,7 +146,8 @@ class SyncUnitsPage extends StatelessWidget {
 }
 
 class SyncUnitDetailPage extends StatelessWidget {
-  const SyncUnitDetailPage({super.key, required this.folderId, required this.client});
+  const SyncUnitDetailPage(
+      {super.key, required this.folderId, required this.client});
 
   final int folderId;
   final ApiClient client;
@@ -156,15 +160,19 @@ class SyncUnitDetailPage extends StatelessWidget {
         future: client.videos(folderId: folderId),
         builder: (BuildContext context, AsyncSnapshot<List<UnitVideo>> snap) {
           if (snap.hasError) return const Center(child: Text('加载失败'));
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          if (!snap.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
           final List<UnitVideo> videos = snap.data!;
           return ListView.builder(
             itemCount: videos.length,
             itemBuilder: (BuildContext context, int i) => ListTile(
-              title: Text(videos[i].title, maxLines: 2, overflow: TextOverflow.ellipsis),
+              title: Text(videos[i].title,
+                  maxLines: 2, overflow: TextOverflow.ellipsis),
               subtitle: Text(videos[i].upName),
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => VideoDetailPage(bvid: videos[i].bvid, client: client),
+                builder: (_) =>
+                    VideoDetailPage(bvid: videos[i].bvid, client: client),
               )),
             ),
           );
@@ -207,9 +215,9 @@ class LoginPage extends StatelessWidget {
           children: <Widget>[
             const Text('打开 B 站 App → 我的 → 设置 → 账号资料 → 复制 Cookie'),
             const SizedBox(height: 16),
-            TextField(
+            const TextField(
               maxLines: 4,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 border: OutlineInputBorder(),
                 labelText: '粘贴 Cookie',
               ),
@@ -285,7 +293,9 @@ class DataPrivacyPage extends StatelessWidget {
       body: ListView(
         children: const <Widget>[
           ListTile(title: Text('本机数据'), subtitle: Text('收藏/同步单元/设置只存在本机')),
-          ListTile(title: Text('Cookie'), subtitle: Text('仅本机保险箱（flutter_secure_storage）')),
+          ListTile(
+              title: Text('Cookie'),
+              subtitle: Text('仅本机保险箱（flutter_secure_storage）')),
           ListTile(title: Text('导出数据'), onTap: null),
           ListTile(title: Text('清空本机数据')),
         ],
@@ -326,7 +336,9 @@ class InboxPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(appBar: AppBar(title: const Text('待整理')), body: const Center(child: Text('占位')));
+    return Scaffold(
+        appBar: AppBar(title: const Text('待整理')),
+        body: const Center(child: Text('占位')));
   }
 }
 
@@ -335,7 +347,9 @@ class HistoryPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(appBar: AppBar(title: const Text('历史')), body: const Center(child: Text('占位')));
+    return Scaffold(
+        appBar: AppBar(title: const Text('历史')),
+        body: const Center(child: Text('占位')));
   }
 }
 
