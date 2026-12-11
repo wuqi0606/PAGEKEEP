@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
+import 'data_privacy.dart';
 import 'models.dart';
 import 'notifications.dart';
 import 'settings_storage.dart';
 import 'storage.dart';
 import 'sync_units.dart';
+import 'tag_management.dart';
 import 'trash.dart';
 
 // ── V2 20 屏骨架（占位版）──────────────────────────────────────────
@@ -45,6 +47,8 @@ class HomePage extends StatefulWidget {
     this.storageSettings,
     this.notificationSettings,
     this.permissionGateway,
+    this.tagRepository,
+    this.dataPrivacyController,
     this.onLoggedOut,
   });
 
@@ -66,6 +70,12 @@ class HomePage extends StatefulWidget {
   /// 通知设置与权限；测试可注入，默认内存实现。
   final NotificationSettingsRepository? notificationSettings;
   final NotificationPermissionGateway? permissionGateway;
+
+  /// 标签仓库；测试可注入，默认内存实现。
+  final TagRepository? tagRepository;
+
+  /// 数据与隐私控制器；测试可注入。
+  final DataPrivacyController? dataPrivacyController;
 
   /// 退出登录后的回调（由启动分流决定回到登录页）。
   final VoidCallback? onLoggedOut;
@@ -97,6 +107,8 @@ class _HomePageState extends State<HomePage> {
             InMemoryNotificationSettingsRepository(),
         permissionGateway: widget.permissionGateway ??
             const NoopNotificationPermissionGateway(),
+        tagRepository: widget.tagRepository,
+        dataPrivacyController: widget.dataPrivacyController,
         onLoggedOut: widget.onLoggedOut,
       ),
       const MorePage(),
@@ -918,6 +930,8 @@ class SettingsPage extends StatefulWidget {
     required this.storageSettings,
     required this.notificationSettings,
     required this.permissionGateway,
+    this.tagRepository,
+    this.dataPrivacyController,
     this.onLoggedOut,
   });
 
@@ -927,6 +941,8 @@ class SettingsPage extends StatefulWidget {
   final StorageSettingsRepository storageSettings;
   final NotificationSettingsRepository notificationSettings;
   final NotificationPermissionGateway permissionGateway;
+  final TagRepository? tagRepository;
+  final DataPrivacyController? dataPrivacyController;
   final VoidCallback? onLoggedOut;
 
   @override
@@ -934,6 +950,10 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
+  late final TagRepository _tagRepository =
+      widget.tagRepository ?? InMemoryTagRepository();
+  late final DataPrivacyController _dataPrivacyController =
+      widget.dataPrivacyController ?? InMemoryDataPrivacyController();
   Future<void> _logout() async {
     final bool? confirmed = await showDialog<bool>(
       context: context,
@@ -983,7 +1003,9 @@ class _SettingsPageState extends State<SettingsPage> {
           ListTile(
             title: const Text('数据与隐私'),
             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => const DataPrivacyPage(),
+              builder: (_) => DataPrivacyPage(
+                controller: _dataPrivacyController,
+              ),
             )),
           ),
           ListTile(
@@ -999,7 +1021,12 @@ class _SettingsPageState extends State<SettingsPage> {
                   RecycleBinPage(repository: widget.trashRepository),
             )),
           ),
-          ListTile(title: const Text('标签管理'), onTap: () {}),
+          ListTile(
+            title: const Text('标签管理'),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => TagManagementPage(repository: _tagRepository),
+            )),
+          ),
           ListTile(
             title: const Text('退出登录'),
             onTap: _logout,
@@ -1017,26 +1044,7 @@ class _SettingsPageState extends State<SettingsPage> {
 }
 
 // ── 数据与隐私 ────────────────────────────────────────────────────
-class DataPrivacyPage extends StatelessWidget {
-  const DataPrivacyPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('数据与隐私')),
-      body: ListView(
-        children: const <Widget>[
-          ListTile(title: Text('本机数据'), subtitle: Text('收藏/同步单元/设置只存在本机')),
-          ListTile(
-              title: Text('Cookie'),
-              subtitle: Text('仅本机保险箱（flutter_secure_storage）')),
-          ListTile(title: Text('导出数据'), onTap: null),
-          ListTile(title: Text('清空本机数据')),
-        ],
-      ),
-    );
-  }
-}
+// 页面与备份服务见 data_privacy.dart。
 
 // ── 网络与诊断 ────────────────────────────────────────────────────
 class NetworkDiagnosticPage extends StatelessWidget {

@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
+import 'data_privacy.dart';
 import 'db.dart';
 import 'models.dart';
 import 'notifications.dart';
 import 'settings_storage.dart';
 import 'storage.dart';
 import 'sync_units.dart';
+import 'tag_management.dart';
 import 'trash.dart';
 import 'ui.dart';
 
@@ -68,6 +70,8 @@ class StartupGate extends StatefulWidget {
     this.storageSettings,
     this.notificationSettings,
     this.permissionGateway,
+    this.tagRepository,
+    this.dataPrivacyController,
     this.library,
   });
 
@@ -87,6 +91,8 @@ class StartupGate extends StatefulWidget {
   /// 通知设置与权限；测试可注入。
   final NotificationSettingsRepository? notificationSettings;
   final NotificationPermissionGateway? permissionGateway;
+  final TagRepository? tagRepository;
+  final DataPrivacyController? dataPrivacyController;
 
   /// 书库（SQLite）；为空时测试用内存实现兜底。
   final Library? library;
@@ -108,6 +114,10 @@ class _StartupGateState extends State<StartupGate> {
           : KeyValueNotificationSettingsRepository(widget.library!.settings));
   late final NotificationPermissionGateway _permissionGateway =
       widget.permissionGateway ?? const NoopNotificationPermissionGateway();
+  late final TagRepository _tagRepository =
+      widget.tagRepository ?? InMemoryTagRepository();
+  late final DataPrivacyController _dataPrivacyController =
+      widget.dataPrivacyController ?? InMemoryDataPrivacyController();
 
   /// 默认加载器：从平台拉取后写入书库，再返回给收藏箱（真实落库路径）。
   Future<List<FavEntry>> _loadEntriesFromLibrary() async {
@@ -186,6 +196,8 @@ class _StartupGateState extends State<StartupGate> {
         storageSettings: _storageSettings,
         notificationSettings: _notificationSettings,
         permissionGateway: _permissionGateway,
+        tagRepository: _tagRepository,
+        dataPrivacyController: _dataPrivacyController,
         onLoggedOut: () => setState(() {
           _loggedIn = false;
           _loginError = null;
