@@ -12,9 +12,26 @@ dependencies:
   flutter_secure_storage: ^9.2.2
   web_socket_channel: ^3.0.1
   shared_preferences: ^2.3.2
+  path: ^1.9.0
+  path_provider: ^2.1.0
+  sqflite: ^2.4.0
+  sqflite_common_ffi: ^2.4.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
 flutter:
   uses-material-design: true
+
+# Windows 自带的 winsqlite3.dll 直接复用，避免离线环境下载预编译库；
+# Android 上实际走 sqflite 的平台实现，这里不需要下载 sqlite3 原生库。
+hooks:
+  user_defines:
+    sqlite3:
+      source:
+        windows: system
+        android: system
+        default: sqlite3
+      name:
+        windows: winsqlite3
+        android: sqlite3

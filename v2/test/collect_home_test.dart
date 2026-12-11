@@ -48,7 +48,33 @@ Future<void> _pump(
   if (settle) await tester.pumpAndSettle();
 }
 
+class _FakeApiClient extends ApiClient {
+  _FakeApiClient(this.entries);
+
+  final List<FavEntry> entries;
+
+  @override
+  Future<List<FavEntry>> favoriteEntries() async => entries;
+}
+
 void main() {
+  testWidgets('默认路径：不注入加载器时走 ApiClient.favoriteEntries',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(useMaterial3: true),
+        home: CollectHomePage(
+          client: _FakeApiClient(<FavEntry>[_entry('e1', '默认路径条目')]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('默认路径条目'), findsOneWidget);
+  });
+
   testWidgets('加载中显示进度，完成后按统一字段展示，缺字段有降级', (WidgetTester tester) async {
     final Completer<List<FavEntry>> completer = Completer<List<FavEntry>>();
     await _pump(tester, () => completer.future, settle: false);

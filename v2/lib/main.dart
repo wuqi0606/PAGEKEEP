@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
+import 'db.dart';
 import 'models.dart';
 import 'settings_storage.dart';
 import 'storage.dart';
@@ -8,18 +9,31 @@ import 'sync_units.dart';
 import 'trash.dart';
 import 'ui.dart';
 
-/// V2 入口：装配存储与客户端，交给启动分流决定进登录页还是外壳。
+/// V2 入口：装配存储、客户端与书库，交给启动分流决定进登录页还是外壳。
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(AppRoot(storage: AccountStorage(), client: ApiClient()));
+  final Library library = await Library.openDefault();
+  runApp(
+    AppRoot(
+      storage: AccountStorage(),
+      client: ApiClient(),
+      library: library,
+    ),
+  );
 }
 
 /// 主题与路由根。
 class AppRoot extends StatelessWidget {
-  const AppRoot({super.key, required this.storage, required this.client});
+  const AppRoot({
+    super.key,
+    required this.storage,
+    required this.client,
+    this.library,
+  });
 
   final AccountStorage storage;
   final ApiClient client;
+  final Library? library;
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +50,7 @@ class AppRoot extends StatelessWidget {
         useMaterial3: true,
         brightness: Brightness.dark,
       ),
-      home: StartupGate(storage: storage, client: client),
+      home: StartupGate(storage: storage, client: client, library: library),
     );
   }
 }
@@ -51,6 +65,7 @@ class StartupGate extends StatefulWidget {
     this.syncRepository,
     this.trashRepository,
     this.storageSettings,
+    this.library,
   });
 
   final AccountStorage storage;
@@ -66,15 +81,30 @@ class StartupGate extends StatefulWidget {
   final TrashRepository? trashRepository;
   final StorageSettingsRepository? storageSettings;
 
+  /// 书库（SQLite）；为空时测试用内存实现兜底。
+  final Library? library;
+
   @override
   State<StartupGate> createState() => _StartupGateState();
 }
 
 class _StartupGateState extends State<StartupGate> {
-  late final TrashRepository _trash =
-      widget.trashRepository ?? InMemoryTrashRepository();
+  late final TrashRepository _trash = widget.trashRepository ??
+      widget.library?.trash ??
+      InMemoryTrashRepository();
   late final StorageSettingsRepository _storageSettings =
       widget.storageSettings ?? InMemoryStorageSettingsRepository();
+
+  /// 默认加载器：从平台拉取后写入书库，再返回给收藏箱（真实落库路径）。
+  Future<List<FavEntry>> _loadEntriesFromLibrary() async {
+    final Library? library = widget.library;
+    if (library == null) {
+      return widget.client.favoriteEntries();
+    }
+    final List<FavEntry> entries = await widget.client.favoriteEntries();
+    await library.items.saveAll(entries);
+    return library.items.loadAll();
+  }
 
   bool _probing = true;
   bool _loggedIn = false;
@@ -136,8 +166,8 @@ class _StartupGateState extends State<StartupGate> {
       return HomePage(
         storage: widget.storage,
         client: widget.client,
-        loadEntries: widget.loadEntries,
-        syncRepository: widget.syncRepository,
+        loadEntries: widget.loadEntries ?? _loadEntriesFromLibrary,
+        syncRepository: widget.syncRepository ?? widget.library?.syncUnits,
         trashRepository: _trash,
         storageSettings: _storageSettings,
         onLoggedOut: () => setState(() {
