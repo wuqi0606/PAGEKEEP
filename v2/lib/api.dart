@@ -4,6 +4,16 @@ import 'package:http/http.dart' as http;
 
 import 'models.dart';
 
+/// 登录态探活的结果分类（对应业务口径 #138 §6 的四档失败分类）。
+enum ProbeKind { valid, notLoggedIn, riskControl, networkError }
+
+/// 一次登录态探活的结果。
+class ProbeResult {
+  const ProbeResult(this.kind);
+
+  final ProbeKind kind;
+}
+
 /// B 站只读 API 客户端：Cookie 登录态 + WBI 签名。
 ///
 /// 只读（GET），没有任何写接口。UA 对齐桌面端。
@@ -20,16 +30,39 @@ class ApiClient {
 
   void setCookie(String cookie) => _cookie = cookie.trim();
 
-  /// 登录态探活。
-  Future<bool> ping() async {
+  /// 登录态探活（成功即返回 true）。
+  Future<bool> ping() async => (await probe()).kind == ProbeKind.valid;
+
+  /// 登录态探活并分类：成功 / 未登录 / 被风控 / 网络失败。
+  Future<ProbeResult> probe() async {
+    final http.Response response;
     try {
-      final http.Response r = await _get(_navUrl);
-      if (r.statusCode != 200) return false;
-      final Map<String, dynamic> j = jsonDecode(r.body) as Map<String, dynamic>;
-      return j['code'] == 0;
+      response = await _get(_navUrl);
     } catch (_) {
-      return false;
+      return const ProbeResult(ProbeKind.networkError);
     }
+    Map<String, dynamic>? body;
+    try {
+      final Object? decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic>) body = decoded;
+    } catch (_) {
+      body = null;
+    }
+    final Object? code = body?['code'];
+    if (code is int) {
+      if (code == 0) return const ProbeResult(ProbeKind.valid);
+      if (code == -101) return const ProbeResult(ProbeKind.notLoggedIn);
+      if (code == -412 || code == -509) {
+        return const ProbeResult(ProbeKind.riskControl);
+      }
+    }
+    if (response.statusCode == 401) {
+      return const ProbeResult(ProbeKind.notLoggedIn);
+    }
+    if (response.statusCode == 403) {
+      return const ProbeResult(ProbeKind.riskControl);
+    }
+    return const ProbeResult(ProbeKind.networkError);
   }
 
   /// 我的收藏夹（含分组）。

@@ -9,7 +9,27 @@ import 'storage.dart';
 // ── V2 20 屏骨架（占位版）──────────────────────────────────────────
 // 每屏保留：标题、主列表/空态、入口按钮。第二轮起逐屏填真实组件。
 
-/// 首页外壳：底部 4 个 tab（收藏箱 / 同步单元 / 设置 / 更多）。
+/// 首页导航项：标签与图标只在这里定义一次，左侧栏与底部栏共用。
+class _NavItem {
+  const _NavItem({
+    required this.label,
+    required this.icon,
+    required this.selectedIcon,
+  });
+
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
+}
+
+const List<_NavItem> _navItems = <_NavItem>[
+  _NavItem(label: '收藏箱', icon: Icons.inbox, selectedIcon: Icons.inbox),
+  _NavItem(label: '同步单元', icon: Icons.repeat, selectedIcon: Icons.repeat),
+  _NavItem(label: '设置', icon: Icons.settings, selectedIcon: Icons.settings),
+  _NavItem(label: '更多', icon: Icons.more_horiz, selectedIcon: Icons.more_horiz),
+];
+
+/// 首页外壳：宽度 ≥600dp 用左侧栏，<600dp 用底部栏，两套共用同一份导航项。
 class HomePage extends StatefulWidget {
   const HomePage({super.key, required this.storage, required this.client});
 
@@ -23,28 +43,69 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   int _tab = 0;
 
+  // 页面只建一次：切宽度、切 tab 都复用同一批子树，不重建整棵树。
+  late final List<Widget> _pages;
+  final GlobalKey _pagesKey = GlobalKey(debugLabel: 'home-pages');
+
+  @override
+  void initState() {
+    super.initState();
+    _pages = <Widget>[
+      _HomeTab(client: widget.client),
+      const SyncUnitsPage(),
+      SettingsPage(storage: widget.storage, client: widget.client),
+      const MorePage(),
+    ];
+  }
+
+  void _selectTab(int index) => setState(() => _tab = index);
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: IndexedStack(
-        index: _tab,
-        children: <Widget>[
-          _HomeTab(client: widget.client),
-          const SyncUnitsPage(),
-          SettingsPage(storage: widget.storage, client: widget.client),
-          const MorePage(),
-        ],
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (int i) => setState(() => _tab = i),
-        destinations: const <NavigationDestination>[
-          NavigationDestination(icon: Icon(Icons.inbox), label: '收藏箱'),
-          NavigationDestination(icon: Icon(Icons.repeat), label: '同步单元'),
-          NavigationDestination(icon: Icon(Icons.settings), label: '设置'),
-          NavigationDestination(icon: Icon(Icons.more_horiz), label: '更多'),
-        ],
-      ),
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final bool wide = constraints.maxWidth >= 600;
+        return Scaffold(
+          body: Row(
+            children: <Widget>[
+              if (wide)
+                NavigationRail(
+                  extended: true,
+                  minExtendedWidth: 240,
+                  selectedIndex: _tab,
+                  onDestinationSelected: _selectTab,
+                  destinations: _navItems
+                      .map((_NavItem item) => NavigationRailDestination(
+                            icon: Icon(item.icon),
+                            selectedIcon: Icon(item.selectedIcon),
+                            label: Text(item.label),
+                          ))
+                      .toList(),
+                ),
+              Expanded(
+                child: IndexedStack(
+                  key: _pagesKey,
+                  index: _tab,
+                  children: _pages,
+                ),
+              ),
+            ],
+          ),
+          bottomNavigationBar: wide
+              ? null
+              : NavigationBar(
+                  selectedIndex: _tab,
+                  onDestinationSelected: _selectTab,
+                  destinations: _navItems
+                      .map((_NavItem item) => NavigationDestination(
+                            icon: Icon(item.icon),
+                            selectedIcon: Icon(item.selectedIcon),
+                            label: item.label,
+                          ))
+                      .toList(),
+                ),
+        );
+      },
     );
   }
 }
@@ -199,31 +260,209 @@ class VideoDetailPage extends StatelessWidget {
 }
 
 // ── 登录 ──────────────────────────────────────────────────────────
-class LoginPage extends StatelessWidget {
-  const LoginPage({super.key, required this.storage});
 
-  final AccountStorage storage;
+/// 业务口径 #138 §6 的四档失败文案（平台固定为 B 站）。
+const String loginMessageNotLoggedIn = '还没登录B站，先完成登录再来同步吧。';
+const String loginMessageExpired = 'B站的登录状态已过期：电脑端请重新粘贴一次 Cookie，安卓端请重新登录一次。';
+const String loginMessageRiskControl = 'B站暂时限制了访问，请过 30 分钟再试，别连着重试。';
+const String loginMessageNetwork = '网络连接失败，请检查网络后再试。';
+const String loginMessageFormat =
+    'Cookie 格式不对：请粘贴完整的一行 Cookie（key=value; key=value）。';
+const String loginMessageMissingSessdata =
+    'Cookie 格式不对：缺少必需的 SESSDATA，请重新复制完整 Cookie。';
+
+/// 启动页：冷启动读凭证、探活期间显示，避免长时间空白。
+class SplashPage extends StatelessWidget {
+  const SplashPage({super.key});
 
   @override
   Widget build(BuildContext context) {
+    return const Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            CircularProgressIndicator(),
+            SizedBox(height: 16),
+            Text('收藏箱'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 登录页：粘贴 Cookie → 校验 → 进外壳。校验中显示 loading 并防连点。
+class LoginPage extends StatefulWidget {
+  const LoginPage({
+    super.key,
+    required this.storage,
+    required this.client,
+    this.onLoggedIn,
+    this.initialError,
+    this.hadSavedCredential = false,
+  });
+
+  final AccountStorage storage;
+  final ApiClient client;
+  final VoidCallback? onLoggedIn;
+
+  /// 启动分流带上来的失败提示（已过期 / 被风控 / 网络失败）。
+  final String? initialError;
+
+  /// 启动时是否存在保存过的凭证：为 true 时「未登录」响应按「已过期」提示。
+  final bool hadSavedCredential;
+
+  @override
+  State<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends State<LoginPage> {
+  final TextEditingController _controller = TextEditingController();
+  bool _checking = false;
+  bool _hadSuccess = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _error = widget.initialError;
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  bool get _hasInput => _controller.text.trim().isNotEmpty;
+
+  /// 输入级校验：结构不对或缺必需字段时直接提示，不发请求。
+  String? _formatError(String raw) {
+    final List<String> parts = raw
+        .split(';')
+        .map((String part) => part.trim())
+        .where((String part) => part.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return loginMessageFormat;
+    final Map<String, String> fields = <String, String>{};
+    for (final String part in parts) {
+      final int eq = part.indexOf('=');
+      if (eq <= 0 || eq == part.length - 1) return loginMessageFormat;
+      fields[part.substring(0, eq).trim()] = part.substring(eq + 1).trim();
+    }
+    final String? sessdata = fields['SESSDATA'];
+    if (sessdata == null || sessdata.isEmpty) {
+      return loginMessageMissingSessdata;
+    }
+    return null;
+  }
+
+  Future<void> _submit() async {
+    if (_checking) return;
+    final String raw = _controller.text.trim();
+    if (raw.isEmpty) return;
+    final String? formatError = _formatError(raw);
+    if (formatError != null) {
+      setState(() => _error = formatError);
+      return;
+    }
+    setState(() {
+      _checking = true;
+      _error = null;
+    });
+    widget.client.setCookie(raw);
+    final ProbeResult result = await widget.client.probe();
+    if (!mounted) return;
+    if (result.kind == ProbeKind.valid) {
+      _hadSuccess = true;
+      await widget.storage.save(SavedAccount(cookie: raw, displayName: '已登录'));
+      if (!mounted) return;
+      setState(() => _checking = false);
+      widget.onLoggedIn?.call();
+      return;
+    }
+    setState(() {
+      _checking = false;
+      _error = _failureMessage(result.kind);
+    });
+  }
+
+  String _failureMessage(ProbeKind kind) {
+    switch (kind) {
+      case ProbeKind.notLoggedIn:
+        return (_hadSuccess || widget.hadSavedCredential)
+            ? loginMessageExpired
+            : loginMessageNotLoggedIn;
+      case ProbeKind.riskControl:
+        return loginMessageRiskControl;
+      case ProbeKind.networkError:
+        return loginMessageNetwork;
+      case ProbeKind.valid:
+        return '';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: const Text('登录 B 站')),
       body: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(24),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
             const Text('打开 B 站 App → 我的 → 设置 → 账号资料 → 复制 Cookie'),
+            if (_error != null) ...<Widget>[
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: scheme.errorContainer,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  _error!,
+                  style: TextStyle(color: scheme.onErrorContainer),
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
-            const TextField(
+            TextField(
+              controller: _controller,
+              enabled: !_checking,
               maxLines: 4,
-              decoration: InputDecoration(
+              decoration: const InputDecoration(
                 border: OutlineInputBorder(),
                 labelText: '粘贴 Cookie',
               ),
+              onChanged: (String _) => setState(() {}),
             ),
+            if (!_hasInput)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text('先粘贴 Cookie', style: TextStyle(fontSize: 12)),
+              ),
             const SizedBox(height: 16),
-            FilledButton(onPressed: () {}, child: const Text('登录')),
+            FilledButton(
+              onPressed: (_checking || !_hasInput) ? null : _submit,
+              child: _checking
+                  ? const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        SizedBox(width: 8),
+                        Text('正在校验…'),
+                      ],
+                    )
+                  : const Text('登录'),
+            ),
           ],
         ),
       ),
