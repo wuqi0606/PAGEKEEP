@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'adapters.dart';
+import 'content/zhihu_content.dart';
+import 'features/reader/zhihu_reader_page.dart';
 import 'api.dart';
 import 'data_privacy.dart';
 import 'http_transport.dart';
@@ -221,6 +223,7 @@ class HomePage extends StatefulWidget {
     this.linkAddRepository,
     this.searchEntries,
     this.renameItemTitle,
+    this.zhihuContentSource,
     this.themeMode,
     this.onThemeModeChange,
   });
@@ -236,6 +239,9 @@ class HomePage extends StatefulWidget {
 
   /// 按行主键改条目标题（#232）；为空则详情页不显示改标题入口。
   final Future<int> Function(String rowId, String newTitle)? renameItemTitle;
+
+  /// 知乎正文内容源（按需抓取 + 离线缓存）；为空时知乎阅读页只显示摘要。
+  final ZhihuContentSource? zhihuContentSource;
 
   /// 同步单元仓库；测试可注入，默认内存态实现。
   final SyncUnitRepository? syncRepository;
@@ -337,6 +343,7 @@ class _HomePageState extends State<HomePage> {
         linkAddRepository: widget.linkAddRepository,
         searchEntries: widget.searchEntries,
         renameItemTitle: widget.renameItemTitle,
+        zhihuContentSource: widget.zhihuContentSource,
       ),
       SyncUnitsPage(client: widget.client, repository: widget.syncRepository),
       SettingsPage(
@@ -503,6 +510,7 @@ class CollectHomePage extends StatefulWidget {
     this.linkAddRepository,
     this.searchEntries,
     this.renameItemTitle,
+    this.zhihuContentSource,
   });
 
   final ApiClient client;
@@ -521,6 +529,9 @@ class CollectHomePage extends StatefulWidget {
   /// 传进来的必须是 `ItemRepository.updateItemTitle` 这类**返回真实行数**的
   /// 实现——调用方据 `affected == 1` 判成败，命中 0 行**不算成功**。
   final Future<int> Function(String rowId, String newTitle)? renameItemTitle;
+
+  /// 知乎正文内容源（按需抓取 + 离线缓存）；为空时知乎阅读页只显示摘要。
+  final ZhihuContentSource? zhihuContentSource;
 
   @override
   State<CollectHomePage> createState() => _CollectHomePageState();
@@ -686,7 +697,23 @@ class _CollectHomePageState extends State<CollectHomePage> {
     );
   }
 
-  EntryDetailPage _detailPage(FavEntry entry, {bool embedded = false}) {
+  Widget _detailPage(FavEntry entry, {bool embedded = false}) {
+    if (entry.platformKey == 'zhihu' || entry.platform == '知乎') {
+      return ZhihuReaderPage(
+        entry: entry,
+        contentSource: widget.zhihuContentSource,
+        embedded: embedded,
+        onRenameTitle: (String newTitle) async {
+          final Future<int> Function(String, String)? save =
+              widget.renameItemTitle;
+          if (save == null) return false;
+          final int affected = await save(entry.rowId, newTitle);
+          if (affected != 1) return false;
+          if (mounted) await _reload();
+          return true;
+        },
+      );
+    }
     return EntryDetailPage(
       embedded: embedded,
       entry: EntryDetail(

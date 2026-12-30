@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'content/identity.dart';
 import 'http_transport.dart';
 
 /// 登录态判定四档（业务口径 #138 §6）。
@@ -495,34 +496,39 @@ class ZhihuAdapter extends PlatformAdapter {
             const <String, dynamic>{};
     final String nativeId = asText(content['id'] ?? object['id']);
     final String? questionId = _questionId(content, object);
-    // #142 §3.4：缺 questionId 就拼不出可跳转链接 → 按「不可跳转」处理。
-    final String url = questionId == null
-        ? ''
-        : 'https://www.zhihu.com/question/$questionId/answer/$nativeId';
+    final String type = _firstNonEmpty(<Object?>[
+      content['type'],
+      object['type'],
+    ]);
+    // answer 需要 questionId 才能拼出可跳转链接；文章/想法优先取平台自带链接。
+    String url = '';
+    if (type == 'article') {
+      url = _firstNonEmpty(<Object?>[content['url'], object['url']]);
+      if (url.isEmpty) url = 'https://zhuanlan.zhihu.com/p/$nativeId';
+    } else if (type == 'pin' || type == 'zvideo') {
+      url = _firstNonEmpty(<Object?>[content['url'], object['url']]);
+    } else if (questionId != null) {
+      url = 'https://www.zhihu.com/question/$questionId/answer/$nativeId';
+    }
     final Map<String, dynamic> author =
         (content['author'] as Map<String, dynamic>?) ??
             (object['author'] as Map<String, dynamic>?) ??
             const <String, dynamic>{};
-    final Map<String, dynamic>? contentQuestion =
-        content['question'] as Map<String, dynamic>?;
-    final Map<String, dynamic>? objectQuestion =
-        object['question'] as Map<String, dynamic>?;
     final String summary = nullIfEmpty(asText(content['excerpt'])) ??
         nullIfEmpty(asText(object['excerpt'])) ??
         '';
-    final String title = _firstNonEmpty(<Object?>[
-      content['title'],
-      contentQuestion?['title'],
-      object['title'],
-      objectQuestion?['title'],
-    ]);
+    final String resolvedTitle = resolveZhihuTitle(
+      content: content,
+      object: object,
+      summary: summary,
+    );
     return PlatformItem(
       platform: platform,
       nativeId: nativeId,
       sourceType: 'favorite',
       // answer 类没有顶层 title，标题取 question.title（如「如何看待……」）；
       // 文章类取 content.title；都没有时用摘要兜底，避免用户手动补标题。
-      title: title.isEmpty ? summary : title,
+      title: resolvedTitle.isEmpty ? summary : resolvedTitle,
       url: url,
       jumpUrl: buildJumpUrl(
         platform: platform,
@@ -542,7 +548,7 @@ class ZhihuAdapter extends PlatformAdapter {
       favoriteState: 'on',
       likeState: 'unknown',
       extra: <String, Object?>{
-        'type': content['type'],
+        'type': type.isEmpty ? 'answer' : type,
         'questionId': questionId,
         // #142 §3.4：extra 存收藏夹对象字段（isPublic、itemCount 等）。
         'isPublic': folder.isPublic,

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import 'api.dart';
+import 'content/zhihu_content.dart';
 import 'data_privacy.dart';
 import 'db.dart';
 import 'http_transport.dart';
@@ -108,6 +109,7 @@ class StartupGate extends StatefulWidget {
     this.dataPrivacyController,
     this.library,
     this.libraryPath,
+    this.zhihuContentSource,
     this.themeMode = ThemeMode.system,
     this.onThemeModeChange,
   });
@@ -140,6 +142,9 @@ class StartupGate extends StatefulWidget {
 
   /// 库文件路径（导入前拿来做文件级备份）。
   final String? libraryPath;
+
+  /// 知乎正文内容源；为空且存在书库时使用真实抓取 + SQLite 缓存。
+  final ZhihuContentSource? zhihuContentSource;
 
   @override
   State<StartupGate> createState() => _StartupGateState();
@@ -307,6 +312,13 @@ class _StartupGateState extends State<StartupGate> {
         linkAddRepository: widget.library?.linkAdd,
         searchEntries: _searchEntries,
         renameItemTitle: _renameItemTitle,
+        zhihuContentSource: widget.zhihuContentSource ??
+            (widget.library == null
+                ? null
+                : ZhihuContentService(
+                    cache: widget.library!.contentCache,
+                    credentials: widget.storage,
+                  )),
         themeMode: widget.themeMode,
         onThemeModeChange: widget.onThemeModeChange,
       );

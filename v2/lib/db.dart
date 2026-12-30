@@ -7,6 +7,7 @@ import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'adapters.dart';
+import 'content/content_cache.dart';
 import 'http_transport.dart';
 import 'link_add.dart';
 import 'models.dart';
@@ -20,8 +21,9 @@ import 'trash.dart';
 /// v4：新增 settings 键值表（通知开关等应用设置落库）；
 /// v5：新增 platform_value_snapshot 表（#179 B 方案：判断用户是否改过平台字段）；
 /// v6：新增 import_batches 表（#179 §3 的批次记录）；
-/// v7：新增 collections 与 collection_items 表（#169 备份格式里的集合与集合关联）。
-const int librarySchemaVersion = 7;
+/// v7：新增 collections 与 collection_items 表（#169 备份格式里的集合与集合关联）；
+/// v8：新增 item_content 表（知乎正文按需抓取后的离线缓存）。
+const int librarySchemaVersion = 8;
 const String libraryFileName = 'bookmarkhub.db';
 
 // ── #252：带占位符的文案常量（值逐字等于 copy/ui-strings.json 的登记文案）──
@@ -113,6 +115,9 @@ Future<Database> openLibraryDatabase(
         }
         if (oldVersion < 7) {
           await _createCollectionsTables(db);
+        }
+        if (oldVersion < 8) {
+          await createItemContentTable(db);
         }
         if (onUpgradeHook != null) {
           await onUpgradeHook(db, oldVersion);
@@ -220,6 +225,7 @@ Future<void> _createAll(Database db) async {
   await _createPlatformSnapshotTable(db);
   await _createImportBatchesTable(db);
   await _createCollectionsTables(db);
+  await createItemContentTable(db);
 }
 
 /// v5：平台值快照表（#179 §4.3 的 B 方案）。
@@ -1139,6 +1145,7 @@ class Library {
         syncUnits = SqliteSyncUnitRepository(db, credentials: credentials),
         syncStore = SqliteSyncItemStore(db),
         linkAdd = SqliteLinkAddRepository(db),
+        contentCache = SqliteContentCache(db),
         settings = SqliteKeyValueStore(db);
 
   final Database db;
@@ -1154,6 +1161,9 @@ class Library {
 
   /// 手动添加链接的存储（#199）。
   final SqliteLinkAddRepository linkAdd;
+
+  /// 平台正文离线缓存（v8）。
+  final SqliteContentCache contentCache;
 
   final KeyValueStore settings;
 

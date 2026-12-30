@@ -53,23 +53,31 @@ const Map<String, String> platformLabels = <String, String>{
 ///
 /// `note` 与 `tags` 也一并带出来：**内存侧检索**（[FavEntry.matches]）与库层
 /// `searchItems` 的字段范围必须一致，#181 §2.1 的七类里就有备注与标签名。
-FavEntry favEntryFromRow(Map<String, Object?> row) => FavEntry(
-      id: (row['nativeId'] as String?) ?? (row['id'] as String),
-      rowId: (row['id'] as String?) ?? '',
-      title: (row['title'] as String?) ?? '',
-      platform: platformLabels[row['platform']] ?? '未知平台',
-      summary: (row['summary'] as String?) ?? '',
-      authorName: (row['authorName'] as String?) ?? '',
-      sourceFolderName: (row['sourceFolderName'] as String?) ?? '',
-      note: (row['note'] as String?) ?? '',
-      tags: _decodeTags(row['tags']),
-      titleMissing: _decodeTitleMissing(row['extra']),
-      collectedAt: row['collectedAt'] == null
-          ? null
-          : DateTime.tryParse(row['collectedAt'] as String),
-      coverUrl: row['coverUrl'] as String?,
-      available: (row['status'] as String?) != 'gone',
-    );
+FavEntry favEntryFromRow(Map<String, Object?> row) {
+  final String platformKey = (row['platform'] as String?) ?? '';
+  final Map<String, Object?> extra = decodeExtraMap(row['extra']);
+  return FavEntry(
+    id: (row['nativeId'] as String?) ?? (row['id'] as String),
+    rowId: (row['id'] as String?) ?? '',
+    title: (row['title'] as String?) ?? '',
+    platform: platformLabels[platformKey] ?? '未知平台',
+    platformKey: platformKey,
+    url: (row['url'] as String?) ?? '',
+    contentType: (extra['type'] as String?) ?? '',
+    questionId: extra['questionId']?.toString(),
+    summary: (row['summary'] as String?) ?? '',
+    authorName: (row['authorName'] as String?) ?? '',
+    sourceFolderName: (row['sourceFolderName'] as String?) ?? '',
+    note: (row['note'] as String?) ?? '',
+    tags: _decodeTags(row['tags']),
+    titleMissing: extra['titleMissing'] == true,
+    collectedAt: row['collectedAt'] == null
+        ? null
+        : DateTime.tryParse(row['collectedAt'] as String),
+    coverUrl: row['coverUrl'] as String?,
+    available: (row['status'] as String?) != 'gone',
+  );
+}
 
 /// 解析 `items.extra` 列（JSON 对象）。
 ///
@@ -88,14 +96,6 @@ Map<String, Object?> decodeExtraMap(Object? raw) {
     return <String, Object?>{};
   }
 }
-
-/// `extra` 列里的 `titleMissing` 标记（#142 §6 / #231 §5.2）。
-///
-/// **这个标记由写入侧决定**（同步管线 `db.dart:424`、手动添加 `:760` 都已写），
-/// 展示侧只读、不自己再判一遍。坏数据当成「不缺」——宁可少标一个，也不要
-/// 给有真标题的条目打上「标题待补」。
-bool _decodeTitleMissing(Object? raw) =>
-    decodeExtraMap(raw)['titleMissing'] == true;
 
 /// `tags` 列存的是标签名的 JSON 数组；坏数据当成没有标签，不让它拖垮展示。
 List<String> _decodeTags(Object? raw) {
@@ -116,7 +116,11 @@ class FavEntry {
     required this.id,
     required this.title,
     required this.platform,
+    this.platformKey = '',
     this.rowId = '',
+    this.url = '',
+    this.contentType = '',
+    this.questionId,
     this.summary = '',
     this.authorName = '',
     this.sourceFolderName = '',
@@ -140,6 +144,16 @@ class FavEntry {
 
   /// 展示用平台名，如「B站」。
   final String platform;
+
+  /// 平台内部标识（bilibili / zhihu / ...）；来自数据库 platform 列。
+  final String platformKey;
+
+  /// 平台原始链接（打开原站、正文抓取都会用到）。
+  final String url;
+
+  /// 知乎等内容类型：answer / article / pin；其它平台为空。
+  final String contentType;
+  final String? questionId;
   final String summary;
   final String authorName;
   final String sourceFolderName;

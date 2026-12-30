@@ -1,0 +1,316 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:bookmarkhub_android/content/content_cache.dart';
+import 'package:bookmarkhub_android/content/document.dart';
+import 'package:bookmarkhub_android/content/html_blocks.dart';
+import 'package:bookmarkhub_android/content/identity.dart';
+import 'package:bookmarkhub_android/content/zhihu_content.dart';
+import 'package:bookmarkhub_android/features/reader/zhihu_reader_page.dart';
+import 'package:bookmarkhub_android/http_transport.dart';
+import 'package:bookmarkhub_android/models.dart';
+import 'package:bookmarkhub_android/sync_pipeline.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _FakeTransport implements HttpTransport {
+  _FakeTransport(this.response);
+  HttpTextResponse response;
+  Object? error;
+  final List<Uri> requests = <Uri>[];
+
+  @override
+  Future<HttpTextResponse> get(Uri uri,
+      {Map<String, String> headers = const <String, String>{}}) async {
+    requests.add(uri);
+    if (error != null) throw error!;
+    return response;
+  }
+}
+
+class _FakeCredentials implements CredentialStore {
+  _FakeCredentials(this.cookie);
+  String? cookie;
+
+  @override
+  Future<String?> loadCookie(String platform) async =>
+      platform == 'zhihu' ? cookie : null;
+}
+
+class _FakeZhihuSource implements ZhihuContentSource {
+  _FakeZhihuSource({this.fetched, this.error});
+  ContentDocument? initial;
+  ContentDocument? fetched;
+  Object? error;
+  int fetchCalls = 0;
+
+  @override
+  Future<ContentDocument?> cached(String itemId) async => initial;
+
+  @override
+  Future<ContentDocument> fetch(ZhihuContentTarget target) async {
+    fetchCalls++;
+    if (error != null) throw error!;
+    return fetched ?? initial!;
+  }
+}
+
+FavEntry _zhihuEntry({String title = '如何看待「e分之1」这种说法？'}) => FavEntry(
+      rowId: 'row-1',
+      id: '123456',
+      title: title,
+      authorName: '张三',
+      summary: '这是同步下来的摘要。',
+      platform: '知乎',
+      platformKey: 'zhihu',
+      url: 'https://www.zhihu.com/question/100/answer/123456',
+      contentType: 'answer',
+      questionId: '100',
+      sourceFolderName: '收藏夹',
+      collectedAt: DateTime(2026, 12, 30, 12, 30),
+      tags: const <String>['阅读', '认知'],
+      note: '本地备注内容',
+    );
+
+ContentDocument _doc() => ContentDocument(
+      platform: 'zhihu',
+      contentType: 'answer',
+      title: '如何看待「e分之1」这种说法？',
+      author: const ContentAuthor(name: '张三', headline: '数学爱好者'),
+      metrics: const ContentMetrics(voteCount: 42, commentCount: 7),
+      blocks: ZhihuHtmlParser.parse(
+        '<p>第一段正文，包含<b>加粗</b>与<a href="https://example.com">链接</a>。</p>'
+        '<blockquote><p>被引用的一段话。</p></blockquote>'
+        '<pre><code>code line</code></pre>'
+        '<ul><li>列表项一</li><li>列表项二</li></ul>'
+        '<h2>一个小标题</h2>',
+      ),
+      sourceUrl: 'https://www.zhihu.com/question/100/answer/123456',
+      publishedAt: '2026-12-29T10:00:00Z',
+    );
+
+void main() {
+  test('ContentDocument JSON 往返保留全部内容块', () {
+    final ContentDocument doc = _doc();
+    final ContentDocument restored =
+        ContentDocument.fromJson(jsonDecode(jsonEncode(doc.toJson())) as Map<String, dynamic>);
+    expect(restored.title, '如何看待「e分之1」这种说法？');
+    expect(restored.blocks.whereType<ParagraphBlock>(), isNotEmpty);
+    expect(restored.blocks.whereType<QuoteBlock>(), isNotEmpty);
+    expect(restored.blocks.whereType<CodeBlock>(), isNotEmpty);
+    expect(restored.blocks.whereType<ListBlock>(), isNotEmpty);
+    expect(restored.blocks.whereType<HeadingBlock>(), isNotEmpty);
+    expect(restored.metrics.voteCount, 42);
+    expect(restored.metrics.commentCount, 7);
+    expect(restored.readMinutes, greaterThanOrEqualTo(1));
+  });
+
+  test('知乎 HTML 解析保留段落、引用、代码、列表与标题', () {
+    final List<ContentBlock> blocks = ZhihuHtmlParser.parse(
+      '<div class="RichText"><p>正文<br>换行</p><h2>小标题</h2>'
+      '<blockquote>引用内容</blockquote><pre><code>void main() {}</code></pre>'
+      '<ol><li>一</li><li>二</li></ol>'
+      '<figure><img data-original="https://pic.example.com/a.jpg"><figcaption>图注</figcaption></figure>'
+      '<script>bad()</script></div>',
+    );
+    expect(blocks.length, greaterThanOrEqualTo(6));
+    final ParagraphBlock p = blocks.whereType<ParagraphBlock>().first;
+    expect(p.spans.map((ContentSpan s) => s.text).join(), contains('换行'));
+    final ImageBlock img = blocks.whereType<ImageBlock>().first;
+    expect(img.url, 'https://pic.example.com/a.jpg');
+    expect(img.caption, '图注');
+    expect(blocks.whereType<ListBlock>().first.ordered, isTrue);
+    final String all = blocks
+        .whereType<ParagraphBlock>()
+        .expand((ParagraphBlock b) => b.spans)
+        .map((ContentSpan s) => s.text)
+        .join();
+    expect(all.contains('bad'), isFalse);
+  });
+
+  test('标题身份解析按 正文标题 → 问题标题 → 摘要 优先级', () {
+    expect(
+      resolveZhihuTitle(
+        content: const <String, dynamic>{'question': <String, dynamic>{'title': '问题标题'}},
+        object: const <String, dynamic>{'title': '对象标题'},
+        summary: '摘要标题',
+      ),
+      '问题标题',
+    );
+    expect(
+      resolveZhihuTitle(
+        content: const <String, dynamic>{'title': '文章标题'},
+        object: const <String, dynamic>{'title': '对象标题'},
+        summary: '摘要标题',
+      ),
+      '文章标题',
+    );
+    expect(
+      resolveZhihuTitle(content: const <String, dynamic>{}, summary: '摘要标题'),
+      '摘要标题',
+    );
+  });
+
+  test('知乎正文客户端解析回答正文、作者与互动数据', () async {
+    final _FakeTransport transport = _FakeTransport(HttpTextResponse(
+      statusCode: 200,
+      body: jsonEncode(<String, Object?>{
+        'content_type': 'answer',
+        'content': '<p>回答<b>正文</b></p><figure><img src="https://pic.example.com/b.jpg"></figure>',
+        'excerpt': '摘要',
+        'voteup_count': 99,
+        'comment_count': 8,
+        'created_time': 1700000000,
+        'updated_time': 1700000100,
+        'author': <String, Object?>{
+          'name': '李四',
+          'headline': '答主签名',
+          'avatar_url_template': 'https://pic.example.com/{size}.jpg',
+        },
+        'question': <String, Object?>{'id': 100, 'title': '原问题标题'},
+      }),
+    ));
+    final ZhihuContentClient client = ZhihuContentClient(
+      transport: transport,
+      cookie: 'z_c0=token',
+    );
+    final ContentDocument doc = await client.fetch(const ZhihuContentTarget(
+      itemId: 'row-1',
+      nativeId: '123456',
+      contentType: 'answer',
+      questionId: '100',
+    ));
+    expect(doc.title, '原问题标题');
+    expect(doc.author.name, '李四');
+    expect(doc.author.avatarUrl, 'https://pic.example.com/xl.jpg');
+    expect(doc.metrics.voteCount, 99);
+    expect(doc.metrics.commentCount, 8);
+    expect(doc.blocks.whereType<ParagraphBlock>(), isNotEmpty);
+    expect(doc.blocks.whereType<ImageBlock>(), isNotEmpty);
+    expect(doc.contentStatus, 'full');
+    expect(doc.sourceUrl,
+        'https://www.zhihu.com/question/100/answer/123456');
+    expect(transport.requests.single.toString(),
+        contains('/api/v4/answers/123456'));
+  });
+
+  test('知乎正文客户端映射登录失效、风控与网络错误', () async {
+    final _FakeTransport transport = _FakeTransport(
+        const HttpTextResponse(statusCode: 200, body: '{}'));
+    final ZhihuContentClient client = ZhihuContentClient(
+      transport: transport,
+      cookie: 'z_c0=token',
+    );
+    const ZhihuContentTarget target = ZhihuContentTarget(
+      itemId: 'row-1',
+      nativeId: '1',
+      contentType: 'answer',
+    );
+    transport.response = const HttpTextResponse(statusCode: 401, body: '');
+    await expectLater(
+      client.fetch(target),
+      throwsA(isA<ZhihuContentException>().having(
+          (ZhihuContentException e) => e.kind,
+          'kind',
+          ZhihuContentFailureKind.authRequired)),
+    );
+    transport.response = const HttpTextResponse(statusCode: 403, body: '');
+    await expectLater(
+      client.fetch(target),
+      throwsA(isA<ZhihuContentException>().having(
+          (ZhihuContentException e) => e.kind,
+          'kind',
+          ZhihuContentFailureKind.riskControl)),
+    );
+    transport.error = const SocketException('offline');
+    await expectLater(
+      client.fetch(target),
+      throwsA(isA<ZhihuContentException>().having(
+          (ZhihuContentException e) => e.kind,
+          'kind',
+          ZhihuContentFailureKind.network)),
+    );
+  });
+
+  test('知乎正文服务读写 SQLite 内容缓存', () async {
+    final InMemoryContentCache cache = InMemoryContentCache();
+    final _FakeTransport transport = _FakeTransport(HttpTextResponse(
+      statusCode: 200,
+      body: jsonEncode(<String, Object?>{
+        'content_type': 'answer',
+        'content': '<p>服务正文</p>',
+        'voteup_count': 1,
+        'comment_count': 2,
+        'question': <String, Object?>{'title': '服务问题'},
+      }),
+    ));
+    final ZhihuContentService service = ZhihuContentService(
+      cache: cache,
+      credentials: _FakeCredentials('z_c0=token'),
+      transport: transport,
+    );
+    const ZhihuContentTarget target = ZhihuContentTarget(
+      itemId: 'row-1',
+      nativeId: '123456',
+      questionId: '100',
+      contentType: 'answer',
+      fallbackTitle: '兜底标题',
+    );
+    expect(await service.cached('row-1'), isNull);
+    final ContentDocument first = await service.fetch(target);
+    expect(first.title, '服务问题');
+    expect((await service.cached('row-1'))?.title, '服务问题');
+    final ContentDocument second = await service.fetch(target);
+    expect(second.title, '服务问题');
+    expect(transport.requests.length, 2);
+  });
+
+  testWidgets('知乎阅读页离线先展示摘要，抓取成功后渲染正文与本机信息', (WidgetTester tester) async {
+    final _FakeZhihuSource source = _FakeZhihuSource(
+      fetched: _doc(),
+      error: const ZhihuContentException(ZhihuContentFailureKind.network),
+    );
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData.light(),
+      home: ZhihuReaderPage(entry: _zhihuEntry(), contentSource: source),
+    ));
+    await tester.pump();
+    expect(find.text('这是同步下来的摘要。'), findsOneWidget);
+    expect(find.text('本机信息'), findsOneWidget);
+    expect(find.textContaining('本地备注内容'), findsOneWidget);
+    expect(find.text('阅读'), findsOneWidget);
+
+    source.error = null;
+    await tester.tap(find.byKey(const ValueKey<String>('zhihu-reader-refresh')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('第一段正文'), findsOneWidget);
+    expect(find.textContaining('被引用的一段话'), findsOneWidget);
+    expect(find.textContaining('code line'), findsOneWidget);
+    expect(find.text('赞同 42'), findsOneWidget);
+    expect(find.text('评论 7'), findsOneWidget);
+    expect(find.text('知乎回答'), findsOneWidget);
+    expect(find.text('离线缓存'), findsNothing);
+  });
+
+  testWidgets('知乎阅读页重命名调用回调并更新顶部标题', (WidgetTester tester) async {
+    String? saved;
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData.light(),
+      home: ZhihuReaderPage(
+        entry: _zhihuEntry(),
+        onRenameTitle: (String value) async {
+          saved = value;
+          return true;
+        },
+      ),
+    ));
+    await tester.tap(find.byKey(const ValueKey<String>('detail-rename-title')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '我自己的标题');
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(saved, '我自己的标题');
+    expect(find.text('我自己的标题'), findsWidgets);
+  });
+}
+
