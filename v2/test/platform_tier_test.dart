@@ -87,7 +87,7 @@ void main() {
       expect(SyncPlatform.bilibili.tier, PlatformTier.available);
       expect(SyncPlatform.zhihu.tier, PlatformTier.available);
       expect(SyncPlatform.xiaohongshu.tier, PlatformTier.needDevice);
-      expect(SyncPlatform.xiaoheihe.tier, PlatformTier.needAdapter);
+      expect(SyncPlatform.xiaoheihe.tier, PlatformTier.available);
       expect(SyncPlatform.tieba.tier, PlatformTier.unavailable);
     });
 
@@ -95,7 +95,7 @@ void main() {
       expect(SyncPlatform.bilibili.selectable, isTrue);
       expect(SyncPlatform.zhihu.selectable, isTrue);
       expect(SyncPlatform.xiaohongshu.selectable, isFalse);
-      expect(SyncPlatform.xiaoheihe.selectable, isFalse);
+      expect(SyncPlatform.xiaoheihe.selectable, isTrue);
       expect(SyncPlatform.tieba.selectable, isFalse);
     });
 
@@ -106,9 +106,9 @@ void main() {
 
     test('角标与说明卡文案按 #206 登记的 key 取', () {
       expect(SyncPlatform.xiaohongshu.tierBadge, '需应用内登录');
-      expect(SyncPlatform.xiaoheihe.tierBadge, '待适配');
+      expect(SyncPlatform.xiaoheihe.tierBadge, '');
       expect(SyncPlatform.tieba.tierBadge, '暂不支持');
-      expect(SyncPlatform.xiaoheihe.tierExplanation, tierNeedAdapter);
+      expect(SyncPlatform.xiaoheihe.tierExplanation, '');
       expect(SyncPlatform.tieba.tierExplanation, '贴吧暂不支持自动同步收藏。');
     });
 
@@ -133,7 +133,7 @@ void main() {
   });
 
   group('界面表现（#195 §4.1）', () {
-    testWidgets('五个平台都可见；三个不可用档灰显并带右侧角标', (WidgetTester tester) async {
+    testWidgets('五个平台都可见；两个不可用档灰显并带右侧角标', (WidgetTester tester) async {
       final SyncUnitRepository repo = InMemorySyncUnitRepository(
         credentials: _FakeCredentials(<String, String>{}),
         adapterProvider: (SyncPlatform p, String c) => null,
@@ -144,7 +144,7 @@ void main() {
         expect(find.text(label), findsOneWidget, reason: '$label 应可见');
       }
       expect(find.text('需应用内登录'), findsOneWidget);
-      expect(find.text('待适配'), findsOneWidget);
+      expect(find.text('待适配'), findsNothing);
       expect(find.text('暂不支持'), findsOneWidget);
     });
 
@@ -206,7 +206,7 @@ void main() {
       );
       await _pumpDialog(tester, repo);
 
-      for (final String label in <String>['小红书', '小黑盒', '贴吧']) {
+      for (final String label in <String>['小红书', '贴吧']) {
         await tester.tap(find.text(label));
         await tester.pumpAndSettle();
         await tester.tap(find.text(tierActionDismiss));
@@ -242,6 +242,28 @@ void main() {
       // 平台给的条目数（236）不写进界面——墨渊 2026-12-11 裁定。
       expect(find.textContaining('236 条'), findsNothing);
       expect(find.textContaining('5 条'), findsNothing);
+    });
+
+    testWidgets('小黑盒能列出收藏夹（同走可用档适配器）', (WidgetTester tester) async {
+      final _FakeAdapter adapter = _FakeAdapter(
+        platform: platformXiaoheihe,
+        folders: const <RemoteFolder>[
+          RemoteFolder(id: xiaoheiheAllFolderId, name: xiaoheiheAllFolderName),
+        ],
+      );
+      final SyncUnitRepository repo = InMemorySyncUnitRepository(
+        credentials: _FakeCredentials(
+            <String, String>{platformXiaoheihe: 'heybox_id=123'}),
+        adapterProvider: (SyncPlatform p, String c) => adapter,
+      );
+      await _pumpDialog(tester, repo);
+
+      await tester.tap(find.text('小黑盒'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(xiaoheiheAllFolderName), findsOneWidget);
+      expect(adapter.checkCalls, 1);
+      expect(adapter.listCalls, 1);
     });
 
     testWidgets('B站也能列出收藏夹（同一注入点）', (WidgetTester tester) async {

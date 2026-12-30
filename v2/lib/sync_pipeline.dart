@@ -551,9 +551,10 @@ class SyncCoordinator {
   static const List<String> supportedPlatforms = <String>[
     platformBilibili,
     platformZhihu,
+    platformXiaoheihe,
   ];
 
-  /// 默认适配器工厂：B站与知乎各一个。
+  /// 默认适配器工厂：B站、知乎与小黑盒各一个。
   static Map<String, AdapterFactory> defaultAdapterFactories(
     HttpTransport transport,
   ) =>
@@ -562,6 +563,8 @@ class SyncCoordinator {
             BilibiliAdapter(transport: transport, cookie: cookie),
         platformZhihu: (String cookie) =>
             ZhihuAdapter(transport: transport, cookie: cookie),
+        platformXiaoheihe: (String cookie) =>
+            XiaoheiheAdapter(transport: transport, cookie: cookie),
       };
 
   /// 已登录（有 Cookie）的平台的适配器；没登录的平台直接跳过，不发请求。

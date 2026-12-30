@@ -46,11 +46,36 @@ void main() {
       );
     });
 
-    test('平台登录地址覆盖 B站与知乎', () {
+    test('小黑盒登录判定：账号 ID 与登录令牌两组都要有', () {
+      expect(
+        hasLoginAuthCookie(platformXiaoheihe, <Cookie>[
+          Cookie(name: 'heybox_id', value: '123'),
+        ]),
+        isFalse,
+      );
+      expect(
+        hasLoginAuthCookie(platformXiaoheihe, <Cookie>[
+          Cookie(name: 'heybox_id', value: '123'),
+          Cookie(name: 'user_pkey', value: 'token'),
+        ]),
+        isTrue,
+      );
+      expect(
+        hasLoginAuthCookie(platformXiaoheihe, <Cookie>[
+          Cookie(name: 'user_heybox_id', value: '123'),
+          Cookie(name: 'x_xhh_tokenid', value: 'token'),
+        ]),
+        isTrue,
+      );
+    });
+
+    test('平台登录地址覆盖 B站、知乎与小黑盒', () {
       expect(loginWebUrls[platformBilibili], isNotNull);
       expect(loginWebUrls[platformZhihu], isNotNull);
+      expect(loginWebUrls[platformXiaoheihe], 'https://login.xiaoheihe.cn/');
       expect(loginWebCookieHosts[platformBilibili], isNotEmpty);
       expect(loginWebCookieHosts[platformZhihu], isNotEmpty);
+      expect(loginWebCookieHosts[platformXiaoheihe], isNotEmpty);
     });
   });
 }

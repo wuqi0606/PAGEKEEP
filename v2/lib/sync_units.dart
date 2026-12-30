@@ -218,13 +218,13 @@ const String syncCountItems = '{count} 条';
 ///
 /// 与 #136 的技术三档不冲突：#136 说「能不能采」，这里说「我现在能不能用」。
 enum PlatformTier {
-  /// 可用：正常勾选与同步（B站、知乎）。
+  /// 可用：正常勾选与同步（B站、知乎、小黑盒）。
   available,
 
   /// 需真机：技术上能做，但只能在安卓应用内 WebView 里做（小红书）。
   needDevice,
 
-  /// 需适配：接口存在，但需要本仓尚未实现的能力（小黑盒）。
+  /// 需适配：接口存在，但需要本仓尚未实现的能力（当前无平台使用）。
   needAdapter,
 
   /// 不可行：用户登录态下也拿不到该列表（贴吧）。
@@ -254,11 +254,10 @@ extension SyncPlatformInfo on SyncPlatform {
     switch (this) {
       case SyncPlatform.bilibili:
       case SyncPlatform.zhihu:
+      case SyncPlatform.xiaoheihe:
         return PlatformTier.available;
       case SyncPlatform.xiaohongshu:
         return PlatformTier.needDevice;
-      case SyncPlatform.xiaoheihe:
-        return PlatformTier.needAdapter;
       case SyncPlatform.tieba:
         return PlatformTier.unavailable;
     }
@@ -456,10 +455,11 @@ PlatformAdapter? defaultAdapterProvider(
       return BilibiliAdapter(transport: transport, cookie: cookie);
     case SyncPlatform.zhihu:
       return ZhihuAdapter(transport: transport, cookie: cookie);
-    case SyncPlatform.xiaohongshu:
     case SyncPlatform.xiaoheihe:
+      return XiaoheiheAdapter(transport: transport, cookie: cookie);
+    case SyncPlatform.xiaohongshu:
     case SyncPlatform.tieba:
-      // 这三档本轮不可用，不给适配器（也就不会有任何请求）。
+      // 这两档本轮不可用，不给适配器（也就不会有任何请求）。
       return null;
   }
 }

@@ -15,10 +15,11 @@ import 'package:bookmarkhub_android/ui.dart';
 const String _fakeCookie = 'SESSDATA=FAKE_SESS_VALUE_123; bili_jct=FAKE_CSRF';
 
 class _FakeStorage extends AccountStorage {
-  _FakeStorage({this.saved, this.zhihuCookie});
+  _FakeStorage({this.saved, this.zhihuCookie, this.xiaoheiheCookie});
 
   SavedAccount? saved;
   String? zhihuCookie;
+  String? xiaoheiheCookie;
   bool cleared = false;
 
   @override
@@ -36,17 +37,22 @@ class _FakeStorage extends AccountStorage {
   }
 
   @override
-  Future<String?> loadCookie(String platform) async =>
-      platform == platformZhihu ? zhihuCookie : null;
+  Future<String?> loadCookie(String platform) async {
+    if (platform == platformZhihu) return zhihuCookie;
+    if (platform == platformXiaoheihe) return xiaoheiheCookie;
+    return null;
+  }
 
   @override
   Future<void> saveCookie(String platform, String cookie) async {
     if (platform == platformZhihu) zhihuCookie = cookie;
+    if (platform == platformXiaoheihe) xiaoheiheCookie = cookie;
   }
 
   @override
   Future<void> clearCookie(String platform) async {
     if (platform == platformZhihu) zhihuCookie = null;
+    if (platform == platformXiaoheihe) xiaoheiheCookie = null;
   }
 
   @override
@@ -99,6 +105,7 @@ Future<void> _pumpLogin(
   bool hadSavedCredential = false,
   VoidCallback? onLoggedIn,
   LoginWebLoginOpener? opener,
+  HttpTransport? transport,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -106,6 +113,7 @@ Future<void> _pumpLogin(
       home: LoginPage(
         storage: storage ?? _FakeStorage(),
         client: client,
+        transport: transport,
         initialError: initialError,
         hadSavedCredential: hadSavedCredential,
         onLoggedIn: onLoggedIn,
@@ -265,6 +273,93 @@ void main() {
       expect(find.text(loginMessageNetwork), findsOneWidget);
       expect(storage.zhihuCookie, 'z_c0=KEEP');
     });
+
+    testWidgets('冷启动只有小黑盒有效凭证：直接进外壳，不要求重新登录', (WidgetTester tester) async {
+      final _FakeStorage storage =
+          _FakeStorage(xiaoheiheCookie: 'heybox_id=123; user_pkey=TOKEN');
+      final _FakeClient client = _FakeClient(<ProbeResult>[]);
+      final _FakeTransport transport = _FakeTransport(
+        const HttpTextResponse(
+          statusCode: 200,
+          body: '{"status":"ok","result":{"total":0}}',
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StartupGate(
+            storage: storage,
+            client: client,
+            transport: transport,
+            loadEntries: () async => <FavEntry>[],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HomePage), findsOneWidget);
+      expect(find.byType(LoginPage), findsNothing);
+      expect(client.probeCalls, 0);
+      expect(storage.xiaoheiheCookie, 'heybox_id=123; user_pkey=TOKEN');
+      expect(transport.requests.single.host, 'api.xiaoheihe.cn');
+      expect(transport.requests.single.path, '/bbs/web/profile/favours');
+    });
+
+    testWidgets('冷启动小黑盒凭证过期：清小黑盒凭证并提示已过期', (WidgetTester tester) async {
+      final _FakeStorage storage =
+          _FakeStorage(xiaoheiheCookie: 'heybox_id=123; user_pkey=EXPIRED');
+      final _FakeClient client = _FakeClient(<ProbeResult>[]);
+      final _FakeTransport transport = _FakeTransport(
+        const HttpTextResponse(
+          statusCode: 200,
+          body: '{"status":"login","msg":"请先登录"}',
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StartupGate(
+            storage: storage,
+            client: client,
+            transport: transport,
+            loadEntries: () async => <FavEntry>[],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LoginPage), findsOneWidget);
+      expect(find.text(loginMessageExpired), findsOneWidget);
+      expect(storage.xiaoheiheCookie, isNull);
+    });
+
+    testWidgets('冷启动小黑盒探活网络失败：保留凭证并提示网络失败', (WidgetTester tester) async {
+      final _FakeStorage storage =
+          _FakeStorage(xiaoheiheCookie: 'heybox_id=123; user_pkey=KEEP');
+      final _FakeClient client = _FakeClient(<ProbeResult>[]);
+      final _FakeTransport transport = _FakeTransport(
+        const HttpTextResponse(
+          statusCode: 200,
+          body: '{"status":"failed","msg":"验证参数错误"}',
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StartupGate(
+            storage: storage,
+            client: client,
+            transport: transport,
+            loadEntries: () async => <FavEntry>[],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LoginPage), findsOneWidget);
+      expect(find.text(loginMessageNetwork), findsOneWidget);
+      expect(storage.xiaoheiheCookie, 'heybox_id=123; user_pkey=KEEP');
+    });
   });
 
   group('应用内登录页校验', () {
@@ -413,6 +508,35 @@ void main() {
       await _tapLogin(tester);
 
       expect(openedPlatform, platformZhihu);
+    });
+
+    testWidgets('切换小黑盒后校验并保存小黑盒凭证', (WidgetTester tester) async {
+      final _FakeStorage storage = _FakeStorage();
+      final _FakeClient client = _FakeClient(<ProbeResult>[]);
+      final _FakeTransport transport = _FakeTransport(
+        const HttpTextResponse(
+          statusCode: 200,
+          body: '{"status":"ok","result":{"total":0}}',
+        ),
+      );
+      await _pumpLogin(
+        tester,
+        client,
+        storage: storage,
+        transport: transport,
+        opener: (BuildContext context, LoginPlatform platform) async {
+          expect(platform.platform, platformXiaoheihe);
+          return 'heybox_id=123; user_pkey=TOKEN; x_xhh_tokenid=TOKEN';
+        },
+      );
+
+      await tester.tap(find.text(platformXiaoheiheLabel));
+      await tester.pump();
+      await _tapLogin(tester);
+
+      expect(client.probeCalls, 0);
+      expect(storage.xiaoheiheCookie, contains('heybox_id=123'));
+      expect(transport.requests.single.host, 'api.xiaoheihe.cn');
     });
   });
 }

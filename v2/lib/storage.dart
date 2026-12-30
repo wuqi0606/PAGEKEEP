@@ -78,6 +78,7 @@ class AccountStorage implements CredentialStore {
   Future<void> clearAll() async {
     await clear();
     await clearCookie(platformZhihu);
+    await clearCookie(platformXiaoheihe);
   }
 
   /// 读某平台的显示名。

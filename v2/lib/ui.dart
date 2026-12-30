@@ -116,6 +116,9 @@ const String platformBilibiliLabel = 'B站';
 /// `platform.zhihu`：登录平台显示名。
 const String platformZhihuLabel = '知乎';
 
+/// `platform.xiaoheihe`：登录平台显示名。
+const String platformXiaoheiheLabel = '小黑盒';
+
 /// `btn.paste_cookie_first`：未输入时的提示。
 const String btnPasteCookieFirst = '先粘贴 Cookie';
 
@@ -1590,6 +1593,12 @@ const List<LoginPlatform> loginPlatforms = <LoginPlatform>[
     requiredCookieKeys: <String>['z_c0'],
     hint: loginWebHintText,
   ),
+  LoginPlatform(
+    platform: platformXiaoheihe,
+    label: platformXiaoheiheLabel,
+    requiredCookieKeys: <String>['heybox_id'],
+    hint: loginWebHintText,
+  ),
 ];
 
 /// 登录页主按钮：打开应用内登录页。
@@ -1674,7 +1683,7 @@ class _LoginPageState extends State<LoginPage> {
     _error = widget.initialError;
   }
 
-  /// 登录态校验：B站走已有客户端，知乎走知乎适配器。
+  /// 登录态校验：B站走已有客户端，知乎与小黑盒走各自适配器。
   Future<LoginStatus> _probe(String cookie) async {
     if (_platform.platform == platformBilibili) {
       final ProbeResult result = await widget.client.probe();
@@ -1689,8 +1698,14 @@ class _LoginPageState extends State<LoginPage> {
           return LoginStatus.networkError;
       }
     }
+    final HttpTransport transport =
+        widget.transport ?? const RealHttpTransport();
+    if (_platform.platform == platformXiaoheihe) {
+      return XiaoheiheAdapter(transport: transport, cookie: cookie)
+          .checkLogin();
+    }
     final ZhihuAdapter adapter = ZhihuAdapter(
-      transport: widget.transport ?? const RealHttpTransport(),
+      transport: transport,
       cookie: cookie,
     );
     return adapter.checkLogin();

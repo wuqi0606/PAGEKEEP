@@ -259,10 +259,14 @@ class _StartupGateState extends State<StartupGate> {
     final SavedAccount? biliAccount = await widget.storage.load();
     final String? zhihuCookie =
         await widget.storage.loadCookie(platformZhihu);
+    final String? xiaoheiheCookie =
+        await widget.storage.loadCookie(platformXiaoheihe);
     final bool hasBili =
         biliAccount != null && biliAccount.cookie.trim().isNotEmpty;
     final bool hasZhihu = zhihuCookie != null && zhihuCookie.trim().isNotEmpty;
-    if (!hasBili && !hasZhihu) {
+    final bool hasXiaoheihe =
+        xiaoheiheCookie != null && xiaoheiheCookie.trim().isNotEmpty;
+    if (!hasBili && !hasZhihu && !hasXiaoheihe) {
       if (mounted) setState(() => _probing = false);
       return;
     }
@@ -302,6 +306,28 @@ class _StartupGateState extends State<StartupGate> {
       }
       if (status == LoginStatus.notLoggedIn) {
         await widget.storage.clearCookie(platformZhihu);
+      } else {
+        failure ??= status == LoginStatus.riskControl
+            ? ProbeKind.riskControl
+            : ProbeKind.networkError;
+      }
+    }
+    if (hasXiaoheihe) {
+      final XiaoheiheAdapter adapter = XiaoheiheAdapter(
+        transport: widget.transport ?? const RealHttpTransport(),
+        cookie: xiaoheiheCookie,
+      );
+      final LoginStatus status = await adapter.checkLogin();
+      if (!mounted) return;
+      if (status == LoginStatus.valid) {
+        setState(() {
+          _probing = false;
+          _loggedIn = true;
+        });
+        return;
+      }
+      if (status == LoginStatus.notLoggedIn) {
+        await widget.storage.clearCookie(platformXiaoheihe);
       } else {
         failure ??= status == LoginStatus.riskControl
             ? ProbeKind.riskControl

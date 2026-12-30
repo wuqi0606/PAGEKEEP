@@ -524,7 +524,8 @@ void main() {
       expect(adapters.single.platform, platformBilibili);
       // 两个平台都问过，但只有 B 站有 Cookie。
       expect(
-          credentials.readPlatforms, <String>[platformBilibili, platformZhihu]);
+          credentials.readPlatforms,
+          <String>[platformBilibili, platformZhihu, platformXiaoheihe]);
 
       final SyncBatch? batch = await coordinator.runAll();
       expect(batch, isNotNull);

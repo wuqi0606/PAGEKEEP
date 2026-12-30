@@ -35,6 +35,7 @@ const String loginWebCloseText = '关闭';
 const Map<String, String> loginWebUrls = <String, String>{
   platformBilibili: 'https://passport.bilibili.com/login',
   platformZhihu: 'https://www.zhihu.com/signin',
+  platformXiaoheihe: 'https://login.xiaoheihe.cn/',
 };
 
 /// 读取 Cookie 时查询的域名（按平台）。
@@ -44,12 +45,30 @@ const Map<String, List<String>> loginWebCookieHosts = <String, List<String>>{
     'https://passport.bilibili.com',
   ],
   platformZhihu: <String>['https://www.zhihu.com'],
+  platformXiaoheihe: <String>[
+    'https://www.xiaoheihe.cn',
+    'https://login.xiaoheihe.cn',
+    'https://api.xiaoheihe.cn',
+  ],
 };
 
 /// 判定登录成功所需的 Cookie 名（小写比较）。
 const Map<String, List<String>> loginWebAuthCookies = <String, List<String>>{
   platformBilibili: <String>['sessdata'],
   platformZhihu: <String>['z_c0'],
+  platformXiaoheihe: <String>['heybox_id', 'user_heybox_id'],
+};
+
+/// 需要同时满足的 Cookie 组（组内任一命中即可，组间必须全部满足）。
+///
+/// 小黑盒登录成功会同时落下账号 ID 与登录令牌；只检测账号 ID 会在页面尚未完成
+/// 跳转时过早截获。其它平台未登记时沿用 [loginWebAuthCookies] 的任一口径。
+const Map<String, List<List<String>>> loginWebAuthCookieGroups =
+    <String, List<List<String>>>{
+  platformXiaoheihe: <List<String>>[
+    <String>['heybox_id', 'user_heybox_id'],
+    <String>['user_pkey', 'pkey', 'x_xhh_tokenid'],
+  ],
 };
 
 /// Cookie 列表 → `name=value; name=value` 请求头；同名保留最后一个。
@@ -68,13 +87,19 @@ String buildCookieHeader(Iterable<Cookie> cookies) {
 
 /// 是否已经拿到该平台的登录态 Cookie（只读 Cookie 名，不看值）。
 bool hasLoginAuthCookie(String platform, Iterable<Cookie> cookies) {
+  final Set<String> names =
+      cookies.map((Cookie cookie) => cookie.name.toLowerCase()).toSet();
+  final List<List<String>>? groups = loginWebAuthCookieGroups[platform];
+  if (groups != null) {
+    return groups.every((List<String> group) => group
+        .map((String name) => name.toLowerCase())
+        .any(names.contains));
+  }
   final Set<String> wanted =
       (loginWebAuthCookies[platform] ?? const <String>[])
           .map((String name) => name.toLowerCase())
           .toSet();
   if (wanted.isEmpty) return false;
-  final Set<String> names =
-      cookies.map((Cookie cookie) => cookie.name.toLowerCase()).toSet();
   return wanted.any(names.contains);
 }
 
