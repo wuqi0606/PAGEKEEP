@@ -1,12 +1,13 @@
 import 'package:drift/drift.dart';
 import 'package:sqflite/sqflite.dart' show DatabaseException;
 
-import '../../adapters.dart';
-import '../../http_transport.dart';
-import '../../sync_pipeline.dart';
-import '../../sync_units.dart';
-import './database.dart';
-import './sync_item_store.dart';
+import 'package:bookmarkhub_android/data/platform/adapters.dart';
+import 'package:bookmarkhub_android/core/http_transport.dart';
+import 'package:bookmarkhub_android/domain/sync/sync_pipeline.dart';
+import 'package:bookmarkhub_android/sync_units.dart';
+import 'package:bookmarkhub_android/data/db/database.dart';
+import 'package:bookmarkhub_android/data/db/sync_item_store.dart';
+import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
 
 // ── 同步单元仓库 ───────────────────────────────────────────────────
 

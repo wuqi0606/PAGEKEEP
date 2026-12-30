@@ -9,7 +9,7 @@ library;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'tokens.dart';
+import 'package:bookmarkhub_android/ui/theme/tokens.dart';
 
 /// 组件状态常量（visual 组件状态规范 §4.1/§4.5 的固定取值）。
 class CmpStates {

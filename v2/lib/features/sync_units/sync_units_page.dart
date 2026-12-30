@@ -1,14 +1,14 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
-import '../../api.dart';
-import '../../sync_pipeline.dart';
-import '../../ui/theme/app_theme.dart';
-import '../../ui/theme/tokens.dart';
-import '../../ui/widgets/cmp.dart';
-import './sync_unit_strings.dart';
-import './sync_unit_models.dart';
-import './sync_unit_repository.dart';
-import './new_sync_unit_dialog.dart';
+import 'package:bookmarkhub_android/api.dart';
+import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
+import 'package:bookmarkhub_android/ui/theme/tokens.dart';
+import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
+import 'package:bookmarkhub_android/features/sync_units/sync_unit_strings.dart';
+import 'package:bookmarkhub_android/features/sync_units/sync_unit_models.dart';
+import 'package:bookmarkhub_android/features/sync_units/sync_unit_repository.dart';
+import 'package:bookmarkhub_android/features/sync_units/new_sync_unit_dialog.dart';
+import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
 
 // ── 同步单元页 ─────────────────────────────────────────────────────
 

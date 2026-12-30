@@ -9,9 +9,9 @@ import 'dart:async';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'adapters.dart';
-import 'ui/theme/tokens.dart';
-import 'ui/widgets/cmp.dart';
+import 'package:bookmarkhub_android/data/platform/adapters.dart';
+import 'package:bookmarkhub_android/ui/theme/tokens.dart';
+import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
 
 /// 登录页顶部加载提示。
 const String loginWebLoadingText = '正在加载登录页面…';

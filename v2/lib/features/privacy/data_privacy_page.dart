@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
-import '../../ui/theme/app_theme.dart';
-import '../../ui/theme/tokens.dart';
-import '../../ui/widgets/cmp.dart';
-import './privacy_strings.dart';
-import './backup_models.dart';
-import '../../data/data_privacy_controller.dart';
+import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
+import 'package:bookmarkhub_android/ui/theme/tokens.dart';
+import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
+import 'package:bookmarkhub_android/features/privacy/privacy_strings.dart';
+import 'package:bookmarkhub_android/features/privacy/backup_models.dart';
+import 'package:bookmarkhub_android/data/data_privacy_controller.dart';
 
 // ── 数据与隐私页 ───────────────────────────────────────────────────
 

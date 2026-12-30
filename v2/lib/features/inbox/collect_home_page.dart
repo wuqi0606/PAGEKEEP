@@ -1,19 +1,19 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
-import '../../content/content_source.dart';
-import '../reader/zhihu_reader_page.dart';
-import '../reader/zhihu_reader_strings.dart';
-import '../../api.dart';
-import '../../item_detail.dart';
-import '../../link_add.dart';
-import '../../models.dart';
-import '../../search.dart';
-import '../../sync_units.dart';
-import '../../tag_management.dart';
-import '../../ui/theme/app_theme.dart';
-import '../../ui/theme/tokens.dart';
-import '../../ui/widgets/cmp.dart';
-import '../../ui/strings.dart';
+import 'package:bookmarkhub_android/domain/content/content_source.dart';
+import 'package:bookmarkhub_android/features/reader/zhihu_reader_page.dart';
+import 'package:bookmarkhub_android/features/reader/zhihu_reader_strings.dart';
+import 'package:bookmarkhub_android/api.dart';
+import 'package:bookmarkhub_android/item_detail.dart';
+import 'package:bookmarkhub_android/link_add.dart';
+import 'package:bookmarkhub_android/domain/entries/entry.dart';
+import 'package:bookmarkhub_android/domain/search/search.dart';
+import 'package:bookmarkhub_android/sync_units.dart';
+import 'package:bookmarkhub_android/tag_management.dart';
+import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
+import 'package:bookmarkhub_android/ui/theme/tokens.dart';
+import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
+import 'package:bookmarkhub_android/ui/strings.dart';
 
 /// 收藏箱主屏：搜索栏 + 卡片/表格切换 + 同步横幅 + 条目列表。
 class CollectHomePage extends StatefulWidget {

@@ -5,9 +5,9 @@ import 'package:drift_sqflite/drift_sqflite.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import 'tables.dart';
+import 'package:bookmarkhub_android/data/db/tables.dart';
 
-export 'tables.dart';
+export 'package:bookmarkhub_android/data/db/tables.dart';
 
 part 'database.g.dart';
 

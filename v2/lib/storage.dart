@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-import 'adapters.dart';
-import 'sync_pipeline.dart';
+import 'package:bookmarkhub_android/data/platform/adapters.dart';
+import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
 
 /// 账号（cookie 登录）的本地保存：cookie 只在本机保险箱。
 class SavedAccount {

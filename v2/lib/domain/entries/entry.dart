@@ -3,7 +3,7 @@ library;
 
 import 'dart:convert';
 
-import 'search.dart';
+import 'package:bookmarkhub_android/domain/search/search.dart';
 
 /// 收藏夹/收藏夹分组。
 class Folder {

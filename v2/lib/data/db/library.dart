@@ -3,15 +3,15 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import '../../content/content_cache.dart';
-import '../../sync_pipeline.dart';
-import './database.dart';
-import './item_repository.dart';
-import './key_value_store.dart';
-import './link_add_repository.dart';
-import './sync_item_store.dart';
-import './sync_unit_repository.dart';
-import './trash_repository.dart';
+import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
+import 'package:bookmarkhub_android/data/content/sqlite_content_cache.dart';
+import 'package:bookmarkhub_android/data/db/database.dart';
+import 'package:bookmarkhub_android/data/db/item_repository.dart';
+import 'package:bookmarkhub_android/data/db/key_value_store.dart';
+import 'package:bookmarkhub_android/data/db/link_add_repository.dart';
+import 'package:bookmarkhub_android/data/db/sync_item_store.dart';
+import 'package:bookmarkhub_android/data/db/sync_unit_repository.dart';
+import 'package:bookmarkhub_android/data/db/trash_repository.dart';
 
 // ── 书库装配 ───────────────────────────────────────────────────────
 

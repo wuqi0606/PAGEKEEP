@@ -6,8 +6,8 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/app_theme.dart';
-import '../theme/tokens.dart';
+import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
+import 'package:bookmarkhub_android/ui/theme/tokens.dart';
 
 /// 内容区最大宽（宽屏布局规格 §1.2）。
 const double kCmpContentMaxWidth = 1120;

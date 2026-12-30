@@ -1,10 +1,10 @@
 import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:path/path.dart' as p;
-import '../features/privacy/privacy_strings.dart';
-import '../features/privacy/backup_models.dart';
-import './backup_service.dart';
-import './db/database.dart';
+import 'package:bookmarkhub_android/features/privacy/privacy_strings.dart';
+import 'package:bookmarkhub_android/features/privacy/backup_models.dart';
+import 'package:bookmarkhub_android/data/backup_service.dart';
+import 'package:bookmarkhub_android/data/db/database.dart';
 
 // ── 页面控制器（测试可注入）────────────────────────────────────────
 

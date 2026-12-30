@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
-import '../../ui/theme/app_theme.dart';
-import '../../ui/theme/tokens.dart';
-import '../../ui/widgets/cmp.dart';
-import './tag_strings.dart';
-import './tag_models.dart';
+import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
+import 'package:bookmarkhub_android/ui/theme/tokens.dart';
+import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
+import 'package:bookmarkhub_android/features/tags/tag_strings.dart';
+import 'package:bookmarkhub_android/features/tags/tag_models.dart';
 
 // ── 标签管理页 ─────────────────────────────────────────────────────
 

@@ -7,12 +7,12 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'drift_test_compat.dart';
 
-import 'package:bookmarkhub_android/adapters.dart';
+import 'package:bookmarkhub_android/data/platform/adapters.dart';
 import 'package:bookmarkhub_android/db.dart';
-import 'package:bookmarkhub_android/models.dart';
-import 'package:bookmarkhub_android/sync_pipeline.dart';
+import 'package:bookmarkhub_android/domain/entries/entry.dart';
 import 'package:bookmarkhub_android/sync_units.dart';
 import 'package:bookmarkhub_android/trash.dart';
+import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
 
 class _MemoryCredentials implements CredentialStore {
   @override

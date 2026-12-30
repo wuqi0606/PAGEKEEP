@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:bookmarkhub_android/api.dart';
-import 'package:bookmarkhub_android/models.dart';
+import 'package:bookmarkhub_android/domain/entries/entry.dart';
 import 'package:bookmarkhub_android/sync_units.dart';
 
 class _FakeRepo implements SyncUnitRepository {

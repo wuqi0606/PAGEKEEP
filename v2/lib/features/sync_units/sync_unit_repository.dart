@@ -1,10 +1,10 @@
 import 'dart:async';
-import '../../adapters.dart';
-import '../../http_transport.dart';
-import '../../sync_pipeline.dart';
-import './sync_unit_strings.dart';
-import './sync_unit_models.dart';
-import './sync_unit_service.dart';
+import 'package:bookmarkhub_android/data/platform/adapters.dart';
+import 'package:bookmarkhub_android/core/http_transport.dart';
+import 'package:bookmarkhub_android/features/sync_units/sync_unit_strings.dart';
+import 'package:bookmarkhub_android/features/sync_units/sync_unit_models.dart';
+import 'package:bookmarkhub_android/features/sync_units/sync_unit_service.dart';
+import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
 
 abstract class SyncUnitRepository {
   /// 乐观锁版本：打开弹窗时读到，保存时带回。

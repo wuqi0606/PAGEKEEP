@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:bookmarkhub_android/adapters.dart';
+import 'package:bookmarkhub_android/data/platform/adapters.dart';
 import 'package:bookmarkhub_android/api.dart';
-import 'package:bookmarkhub_android/sync_pipeline.dart';
 import 'package:bookmarkhub_android/sync_units.dart';
+import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
 
 /// 假适配器：记录调用次数，按需要返回登录态与收藏夹。
 class _FakeAdapter extends PlatformAdapter {

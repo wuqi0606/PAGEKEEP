@@ -1,5 +1,5 @@
-import './detail_strings.dart';
-import './entry_detail_models.dart';
+import 'package:bookmarkhub_android/features/inbox/detail_strings.dart';
+import 'package:bookmarkhub_android/features/inbox/entry_detail_models.dart';
 
 /// 打开动作执行器：安卓 scheme 优先、失败静默回退浏览器；PC 只有浏览器。
 class OpenPlatformService {

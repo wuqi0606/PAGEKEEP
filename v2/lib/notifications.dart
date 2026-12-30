@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'db.dart';
-import 'sync_result.dart';
-import 'ui/theme/app_theme.dart';
-import 'ui/theme/tokens.dart';
-import 'ui/widgets/cmp.dart';
+import 'package:bookmarkhub_android/db.dart';
+import 'package:bookmarkhub_android/sync_result.dart';
+import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
+import 'package:bookmarkhub_android/ui/theme/tokens.dart';
+import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
 
 // ── 文案（逐字照 #154）────────────────────────────────────────────
 

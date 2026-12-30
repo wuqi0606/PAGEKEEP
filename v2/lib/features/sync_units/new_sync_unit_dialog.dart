@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
-import '../../ui/theme/app_theme.dart';
-import '../../ui/theme/tokens.dart';
-import './sync_unit_strings.dart';
-import './sync_unit_models.dart';
-import './sync_unit_repository.dart';
-import './sync_units_page.dart';
+import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
+import 'package:bookmarkhub_android/ui/theme/tokens.dart';
+import 'package:bookmarkhub_android/features/sync_units/sync_unit_strings.dart';
+import 'package:bookmarkhub_android/features/sync_units/sync_unit_models.dart';
+import 'package:bookmarkhub_android/features/sync_units/sync_unit_repository.dart';
+import 'package:bookmarkhub_android/features/sync_units/sync_units_page.dart';
 
 enum _NewUnitStep { platform, folders, select, name }
 

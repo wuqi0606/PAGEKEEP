@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:bookmarkhub_android/api.dart';
-import 'package:bookmarkhub_android/models.dart';
+import 'package:bookmarkhub_android/domain/entries/entry.dart';
 import 'package:bookmarkhub_android/storage.dart';
 import 'package:bookmarkhub_android/ui.dart';
 import 'package:bookmarkhub_android/ui/theme/app_theme.dart';

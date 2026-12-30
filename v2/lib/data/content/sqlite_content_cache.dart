@@ -1,20 +1,10 @@
-/// 内容正文缓存：列表同步保持轻量，正文按需抓取后落到 `item_content` 表。
-library;
-
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
-import '../data/db/database.dart';
-import 'document.dart';
-
-abstract class ContentCache {
-  Future<ContentDocument?> read(String itemId);
-
-  Future<void> write(String itemId, ContentDocument document);
-
-  Future<void> delete(String itemId);
-}
+import 'package:bookmarkhub_android/data/db/database.dart';
+import 'package:bookmarkhub_android/domain/content/content_cache.dart';
+import 'package:bookmarkhub_android/domain/content/content_document.dart';
 
 class SqliteContentCache implements ContentCache {
   SqliteContentCache(this.db);
@@ -66,23 +56,5 @@ class SqliteContentCache implements ContentCache {
     await (db.delete(db.itemContents)
           ..where((ItemContents t) => t.itemId.equals(itemId)))
         .go();
-  }
-}
-
-/// 测试与无数据库场景用的内存缓存。
-class InMemoryContentCache implements ContentCache {
-  final Map<String, ContentDocument> _store = <String, ContentDocument>{};
-
-  @override
-  Future<ContentDocument?> read(String itemId) async => _store[itemId];
-
-  @override
-  Future<void> write(String itemId, ContentDocument document) async {
-    _store[itemId] = document;
-  }
-
-  @override
-  Future<void> delete(String itemId) async {
-    _store.remove(itemId);
   }
 }

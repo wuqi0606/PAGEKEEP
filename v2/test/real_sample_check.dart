@@ -21,10 +21,10 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'drift_test_compat.dart';
 
-import 'package:bookmarkhub_android/adapters.dart';
+import 'package:bookmarkhub_android/data/platform/adapters.dart';
 import 'package:bookmarkhub_android/db.dart';
-import 'package:bookmarkhub_android/http_transport.dart';
-import 'package:bookmarkhub_android/sync_pipeline.dart';
+import 'package:bookmarkhub_android/core/http_transport.dart';
+import 'package:bookmarkhub_android/domain/sync/sync_pipeline.dart';
 
 /// 人工验收用的凭证目录（只在运行时读，不进生产代码）。
 const String secretsDir = r'C:\Users\Lolit\chuchuang-secrets';

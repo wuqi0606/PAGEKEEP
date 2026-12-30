@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:bookmarkhub_android/content/document.dart';
+import 'package:bookmarkhub_android/domain/content/content_document.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

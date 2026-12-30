@@ -1,12 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import '../../link_add.dart';
-import '../../ui/theme/app_theme.dart';
-import '../../ui/theme/tokens.dart';
-import '../../ui/widgets/cmp.dart';
-import './detail_strings.dart';
-import './entry_detail_models.dart';
-import './open_platform_service.dart';
+import 'package:bookmarkhub_android/link_add.dart';
+import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
+import 'package:bookmarkhub_android/ui/theme/tokens.dart';
+import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
+import 'package:bookmarkhub_android/features/inbox/detail_strings.dart';
+import 'package:bookmarkhub_android/features/inbox/entry_detail_models.dart';
+import 'package:bookmarkhub_android/features/inbox/open_platform_service.dart';
 
 // ── 详情页 ─────────────────────────────────────────────────────────
 

@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import './tag_models.dart';
+import 'package:bookmarkhub_android/features/tags/tag_models.dart';
 
 class InMemoryTagRepository implements TagRepository {
   InMemoryTagRepository({

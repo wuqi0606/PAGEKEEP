@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
-import '../../link_add.dart';
-import '../../models.dart';
-import './database.dart';
+import 'package:bookmarkhub_android/link_add.dart';
+import 'package:bookmarkhub_android/domain/entries/entry.dart';
+import 'package:bookmarkhub_android/data/db/database.dart';
 
 // ── 条目仓库 ───────────────────────────────────────────────────────
 

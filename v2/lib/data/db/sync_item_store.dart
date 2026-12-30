@@ -1,9 +1,9 @@
 import 'package:drift/drift.dart';
 
-import '../../adapters.dart';
-import '../../sync_pipeline.dart';
-import './database.dart';
-import './mappers.dart';
+import 'package:bookmarkhub_android/data/platform/adapters.dart';
+import 'package:bookmarkhub_android/domain/sync/sync_pipeline.dart';
+import 'package:bookmarkhub_android/data/db/database.dart';
+import 'package:bookmarkhub_android/data/db/mappers.dart';
 
 // ── 同步写入仓库（#179 写入管线）────────────────────────────────────
 

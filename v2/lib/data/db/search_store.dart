@@ -1,8 +1,8 @@
 import 'package:drift/drift.dart';
 
-import '../../models.dart';
-import '../../search.dart';
-import './database.dart';
+import 'package:bookmarkhub_android/domain/entries/entry.dart';
+import 'package:bookmarkhub_android/domain/search/search.dart';
+import 'package:bookmarkhub_android/data/db/database.dart';
 
 // ── 检索数据层（#221 / #181 §3.1 的 LIKE 兜底路径）───────────────────
 

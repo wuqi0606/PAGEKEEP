@@ -8,7 +8,7 @@ library;
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 
-import 'document.dart';
+import 'package:bookmarkhub_android/domain/content/content_document.dart';
 
 class ZhihuHtmlParser {
   const ZhihuHtmlParser._();

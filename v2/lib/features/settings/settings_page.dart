@@ -1,20 +1,20 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
-import '../../api.dart';
-import '../../data_privacy.dart';
-import '../../login_webview.dart';
-import '../../notifications.dart';
-import '../../settings_storage.dart';
-import '../../storage.dart';
-import '../../sync_units.dart';
-import '../../tag_management.dart';
-import '../../trash.dart';
-import '../../ui/theme/app_theme.dart';
-import '../../ui/theme/tokens.dart';
-import '../../ui/widgets/cmp.dart';
-import '../../ui/strings.dart';
-import '../auth/login_page.dart';
-import '../more/more_page.dart';
+import 'package:bookmarkhub_android/api.dart';
+import 'package:bookmarkhub_android/data_privacy.dart';
+import 'package:bookmarkhub_android/login_webview.dart';
+import 'package:bookmarkhub_android/notifications.dart';
+import 'package:bookmarkhub_android/settings_storage.dart';
+import 'package:bookmarkhub_android/storage.dart';
+import 'package:bookmarkhub_android/sync_units.dart';
+import 'package:bookmarkhub_android/tag_management.dart';
+import 'package:bookmarkhub_android/trash.dart';
+import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
+import 'package:bookmarkhub_android/ui/theme/tokens.dart';
+import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
+import 'package:bookmarkhub_android/ui/strings.dart';
+import 'package:bookmarkhub_android/features/auth/login_page.dart';
+import 'package:bookmarkhub_android/features/more/more_page.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({

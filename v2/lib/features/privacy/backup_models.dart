@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
-import './privacy_strings.dart';
+import 'package:bookmarkhub_android/features/privacy/privacy_strings.dart';
 
 // ── 统计 ───────────────────────────────────────────────────────────
 

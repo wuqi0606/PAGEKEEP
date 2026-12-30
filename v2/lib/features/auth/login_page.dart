@@ -1,14 +1,14 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
-import '../../adapters.dart';
-import '../../api.dart';
-import '../../http_transport.dart';
-import '../../login_webview.dart';
-import '../../storage.dart';
-import '../../ui/theme/app_theme.dart';
-import '../../ui/theme/tokens.dart';
-import '../../ui/widgets/cmp.dart';
-import '../../ui/strings.dart';
+import 'package:bookmarkhub_android/data/platform/adapters.dart';
+import 'package:bookmarkhub_android/api.dart';
+import 'package:bookmarkhub_android/core/http_transport.dart';
+import 'package:bookmarkhub_android/login_webview.dart';
+import 'package:bookmarkhub_android/storage.dart';
+import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
+import 'package:bookmarkhub_android/ui/theme/tokens.dart';
+import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
+import 'package:bookmarkhub_android/ui/strings.dart';
 
 /// 登录页可选的平台：每个平台自己的必需 Cookie 字段（#138 §4.3 / §4.4）。
 class LoginPlatform {

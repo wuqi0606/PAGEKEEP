@@ -1,6 +1,6 @@
 import 'dart:io';
-import '../../adapters.dart';
-import './sync_unit_strings.dart';
+import 'package:bookmarkhub_android/data/platform/adapters.dart';
+import 'package:bookmarkhub_android/features/sync_units/sync_unit_strings.dart';
 
 // ── 数据模型 ───────────────────────────────────────────────────────
 

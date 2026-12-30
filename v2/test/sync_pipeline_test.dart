@@ -8,11 +8,12 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'drift_test_compat.dart';
 
-import 'package:bookmarkhub_android/adapters.dart';
+import 'package:bookmarkhub_android/data/platform/adapters.dart';
 import 'package:bookmarkhub_android/api.dart';
 import 'package:bookmarkhub_android/db.dart';
-import 'package:bookmarkhub_android/models.dart';
-import 'package:bookmarkhub_android/sync_pipeline.dart';
+import 'package:bookmarkhub_android/domain/entries/entry.dart';
+import 'package:bookmarkhub_android/domain/sync/sync_pipeline.dart';
+import 'package:bookmarkhub_android/data/platform/default_adapter_factories.dart';
 import 'package:bookmarkhub_android/ui.dart';
 
 import 'fake_transport.dart';
@@ -518,7 +519,7 @@ void main() {
       final SyncCoordinator coordinator = SyncCoordinator(
         credentials: credentials,
         store: store,
-        transport: transport,
+        adapterFactories: defaultAdapterFactories(transport),
       );
       final List<PlatformAdapter> adapters =
           await coordinator.loggedInAdapters();

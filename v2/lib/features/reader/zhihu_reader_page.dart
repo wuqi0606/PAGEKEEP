@@ -8,15 +8,15 @@ library;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../content/content_source.dart';
-import '../../content/document.dart';
-import '../../content/zhihu_content.dart';
-import '../../item_detail.dart';
-import '../../link_add.dart';
-import '../../models.dart';
-import '../../ui/theme/tokens.dart';
-import 'xiaoheihe_reader_strings.dart';
-import 'zhihu_reader_strings.dart';
+import 'package:bookmarkhub_android/domain/content/content_source.dart';
+import 'package:bookmarkhub_android/domain/content/content_document.dart';
+import 'package:bookmarkhub_android/data/content/zhihu_content.dart';
+import 'package:bookmarkhub_android/item_detail.dart';
+import 'package:bookmarkhub_android/link_add.dart';
+import 'package:bookmarkhub_android/domain/entries/entry.dart';
+import 'package:bookmarkhub_android/ui/theme/tokens.dart';
+import 'package:bookmarkhub_android/features/reader/xiaoheihe_reader_strings.dart';
+import 'package:bookmarkhub_android/features/reader/zhihu_reader_strings.dart';
 
 /// 阅读器平台类型：内容渲染共用一套纸页外壳，仅强调色与少数文案按平台区分。
 enum ReaderPlatform { zhihu, xiaoheihe }

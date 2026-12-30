@@ -7,7 +7,7 @@ library;
 
 import 'package:json_annotation/json_annotation.dart';
 
-part 'document.g.dart';
+part 'content_document.g.dart';
 
 /// 正文中的一段内联样式片段。
 @JsonSerializable()

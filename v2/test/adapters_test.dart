@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bookmarkhub_android/adapters.dart';
+import 'package:bookmarkhub_android/data/platform/adapters.dart';
 
 import 'fake_transport.dart';
 import 'fixtures.dart';

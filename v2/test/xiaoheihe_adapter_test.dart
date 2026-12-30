@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bookmarkhub_android/adapters.dart';
-import 'package:bookmarkhub_android/http_transport.dart';
-import 'package:bookmarkhub_android/xiaoheihe_signer.dart';
+import 'package:bookmarkhub_android/data/platform/adapters.dart';
+import 'package:bookmarkhub_android/core/http_transport.dart';
+import 'package:bookmarkhub_android/data/platform/xiaoheihe_signer.dart';
 
 class _QueueTransport implements HttpTransport {
   _QueueTransport(this.responses);

@@ -1,4 +1,4 @@
-import '../../models.dart';
+import 'package:bookmarkhub_android/domain/entries/entry.dart';
 
 // ── 草稿与结果 ───────────────────────────────────────────────────
 

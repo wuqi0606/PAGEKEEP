@@ -9,8 +9,8 @@ import 'drift_test_compat.dart';
 
 import 'package:bookmarkhub_android/api.dart';
 import 'package:bookmarkhub_android/db.dart';
-import 'package:bookmarkhub_android/models.dart';
-import 'package:bookmarkhub_android/search.dart';
+import 'package:bookmarkhub_android/domain/entries/entry.dart';
+import 'package:bookmarkhub_android/domain/search/search.dart';
 import 'package:bookmarkhub_android/ui.dart';
 
 Future<AppDatabase> _openDb() async {

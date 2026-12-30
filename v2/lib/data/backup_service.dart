@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:drift/drift.dart';
-import '../features/privacy/privacy_strings.dart';
-import '../features/privacy/backup_models.dart';
-import './db/database.dart';
-import './db/mappers.dart';
+import 'package:bookmarkhub_android/features/privacy/privacy_strings.dart';
+import 'package:bookmarkhub_android/features/privacy/backup_models.dart';
+import 'package:bookmarkhub_android/data/db/database.dart';
+import 'package:bookmarkhub_android/data/db/mappers.dart';
 
 // ── 真实库版：导出快照 / 导入合并 / 页面控制器 ─────────────────────
 

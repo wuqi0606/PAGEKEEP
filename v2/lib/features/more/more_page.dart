@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
-import '../../ui/theme/app_theme.dart';
-import '../../ui/theme/tokens.dart';
-import '../../ui/widgets/cmp.dart';
-import '../../ui/strings.dart';
+import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
+import 'package:bookmarkhub_android/ui/theme/tokens.dart';
+import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
+import 'package:bookmarkhub_android/ui/strings.dart';
 
 // ── 网络与诊断 ────────────────────────────────────────────────────
 class NetworkDiagnosticPage extends StatelessWidget {

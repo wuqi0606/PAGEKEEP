@@ -1,7 +1,7 @@
 import 'package:drift/drift.dart';
 
-import '../../sync_pipeline.dart';
-import './database.dart';
+import 'package:bookmarkhub_android/domain/sync/sync_pipeline.dart';
+import 'package:bookmarkhub_android/data/db/database.dart';
 
 /// 完整 items 行（25 列）→ drift companion，供新增/替换写入使用。
 ItemsCompanion itemCompanion(Map<String, Object?> row) => ItemsCompanion(

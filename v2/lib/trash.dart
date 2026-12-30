@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import 'ui/theme/app_theme.dart';
-import 'ui/theme/tokens.dart';
-import 'ui/widgets/cmp.dart';
+import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
+import 'package:bookmarkhub_android/ui/theme/tokens.dart';
+import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
 
 // ── 文案（逐字照 #149《回收站与设置存储业务口径及文案》）──────────
 

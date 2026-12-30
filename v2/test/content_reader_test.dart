@@ -1,18 +1,18 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:bookmarkhub_android/content/content_cache.dart';
-import 'package:bookmarkhub_android/content/content_source.dart';
-import 'package:bookmarkhub_android/content/document.dart';
-import 'package:bookmarkhub_android/content/html_blocks.dart';
-import 'package:bookmarkhub_android/content/identity.dart';
-import 'package:bookmarkhub_android/content/zhihu_content.dart';
+import 'package:bookmarkhub_android/domain/content/content_source.dart';
+import 'package:bookmarkhub_android/domain/content/content_document.dart';
+import 'package:bookmarkhub_android/data/content/html_blocks.dart';
+import 'package:bookmarkhub_android/domain/platform/identity.dart';
+import 'package:bookmarkhub_android/data/content/zhihu_content.dart';
 import 'package:bookmarkhub_android/features/reader/zhihu_reader_page.dart';
-import 'package:bookmarkhub_android/http_transport.dart';
-import 'package:bookmarkhub_android/models.dart';
-import 'package:bookmarkhub_android/sync_pipeline.dart';
+import 'package:bookmarkhub_android/core/http_transport.dart';
+import 'package:bookmarkhub_android/domain/entries/entry.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
+import 'support/in_memory_content_cache.dart';
 
 class _FakeTransport implements HttpTransport {
   _FakeTransport(this.response);

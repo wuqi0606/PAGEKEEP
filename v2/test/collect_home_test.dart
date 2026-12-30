@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:bookmarkhub_android/api.dart';
 import 'package:bookmarkhub_android/link_add.dart';
-import 'package:bookmarkhub_android/models.dart';
+import 'package:bookmarkhub_android/domain/entries/entry.dart';
 import 'package:bookmarkhub_android/item_detail.dart';
 import 'package:bookmarkhub_android/ui.dart';
 

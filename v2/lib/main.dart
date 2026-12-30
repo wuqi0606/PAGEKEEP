@@ -3,25 +3,26 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
-import 'adapters.dart';
-import 'api.dart';
-import 'content/xiaoheihe_content.dart';
-import 'content/zhihu_content.dart';
-import 'data_privacy.dart';
-import 'db.dart';
-import 'http_transport.dart';
-import 'models.dart';
-import 'notifications.dart';
-import 'search.dart';
-import 'settings_storage.dart';
-import 'storage.dart';
-import 'sync_pipeline.dart';
-import 'sync_units.dart';
-import 'tag_management.dart';
-import 'trash.dart';
-import 'ui/theme/app_theme.dart';
-import 'ui/theme/theme_mode_store.dart';
-import 'ui.dart';
+import 'package:bookmarkhub_android/data/platform/adapters.dart';
+import 'package:bookmarkhub_android/data/platform/default_adapter_factories.dart';
+import 'package:bookmarkhub_android/api.dart';
+import 'package:bookmarkhub_android/data/content/xiaoheihe_content.dart';
+import 'package:bookmarkhub_android/data/content/zhihu_content.dart';
+import 'package:bookmarkhub_android/data_privacy.dart';
+import 'package:bookmarkhub_android/db.dart';
+import 'package:bookmarkhub_android/core/http_transport.dart';
+import 'package:bookmarkhub_android/domain/entries/entry.dart';
+import 'package:bookmarkhub_android/notifications.dart';
+import 'package:bookmarkhub_android/domain/search/search.dart';
+import 'package:bookmarkhub_android/settings_storage.dart';
+import 'package:bookmarkhub_android/storage.dart';
+import 'package:bookmarkhub_android/domain/sync/sync_pipeline.dart';
+import 'package:bookmarkhub_android/sync_units.dart';
+import 'package:bookmarkhub_android/tag_management.dart';
+import 'package:bookmarkhub_android/trash.dart';
+import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
+import 'package:bookmarkhub_android/ui/theme/theme_mode_store.dart';
+import 'package:bookmarkhub_android/ui.dart';
 
 /// V2 入口：装配存储、客户端与书库，交给启动分流决定进登录页还是外壳。
 ///
@@ -228,7 +229,8 @@ class _StartupGateState extends State<StartupGate> {
       final SyncCoordinator coordinator = SyncCoordinator(
         credentials: widget.storage,
         store: library.syncStore,
-        transport: const RealHttpTransport(),
+        adapterFactories:
+            defaultAdapterFactories(const RealHttpTransport()),
       );
       await coordinator.runAll();
     } catch (_) {

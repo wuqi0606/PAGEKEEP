@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import './tag_strings.dart';
+import 'package:bookmarkhub_android/features/tags/tag_strings.dart';
 
 /// 8 个预设色（#156 `tag.color_rule`）。
 

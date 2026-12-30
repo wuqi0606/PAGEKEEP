@@ -1,14 +1,14 @@
 import 'dart:convert';
 
-import 'package:bookmarkhub_android/content/content_cache.dart';
-import 'package:bookmarkhub_android/content/content_source.dart';
-import 'package:bookmarkhub_android/content/document.dart';
-import 'package:bookmarkhub_android/content/xiaoheihe_content.dart';
+import 'package:bookmarkhub_android/domain/content/content_source.dart';
+import 'package:bookmarkhub_android/domain/content/content_document.dart';
+import 'package:bookmarkhub_android/data/content/xiaoheihe_content.dart';
 import 'package:bookmarkhub_android/features/reader/zhihu_reader_page.dart';
-import 'package:bookmarkhub_android/http_transport.dart';
-import 'package:bookmarkhub_android/models.dart';
+import 'package:bookmarkhub_android/core/http_transport.dart';
+import 'package:bookmarkhub_android/domain/entries/entry.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/in_memory_content_cache.dart';
 
 class _QueueTransport implements HttpTransport {
   _QueueTransport(this.responses);

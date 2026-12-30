@@ -1,8 +1,8 @@
 import 'dart:async';
-import '../../adapters.dart';
-import '../../http_transport.dart';
-import '../../sync_pipeline.dart';
-import './sync_unit_models.dart';
+import 'package:bookmarkhub_android/data/platform/adapters.dart';
+import 'package:bookmarkhub_android/core/http_transport.dart';
+import 'package:bookmarkhub_android/features/sync_units/sync_unit_models.dart';
+import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
 
 /// 生产默认的适配器提供方：真实 HTTP 取数。
 PlatformAdapter? defaultAdapterProvider(

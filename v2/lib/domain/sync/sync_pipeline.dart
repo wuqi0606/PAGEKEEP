@@ -1,19 +1,8 @@
 import 'dart:convert';
 
-import 'adapters.dart';
-import 'http_transport.dart';
+import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
+import 'package:bookmarkhub_android/domain/platform/platform.dart';
 
-/// 凭证来源：应用**自己的**凭证存储（登录页粘贴的 Cookie）。
-///
-/// 同步管线只从这里读凭证。人工验收时临时放在工作区外的凭证目录不是生产路径，
-/// 管线不碰它（`lib` 目录里不出现任何这类路径）。
-abstract class CredentialStore {
-  /// 读某平台的 Cookie；该平台没登录过返回 null。
-  Future<String?> loadCookie(String platform);
-}
-
-/// 平台适配器工厂：给 Cookie，返回一个适配器。
-typedef AdapterFactory = PlatformAdapter Function(String cookie);
 
 /// 批次终态（#179 §3.2）。
 ///
@@ -534,15 +523,13 @@ class SyncCoordinator {
   SyncCoordinator({
     required this.credentials,
     required this.store,
-    required this.transport,
-    Map<String, AdapterFactory>? adapterFactories,
+    required this.adapterFactories,
     this.pipelineFactory,
-  }) : _factories = adapterFactories ?? defaultAdapterFactories(transport);
+  });
 
   final CredentialStore credentials;
   final SyncItemStore store;
-  final HttpTransport transport;
-  final Map<String, AdapterFactory> _factories;
+  final Map<String, AdapterFactory> adapterFactories;
 
   /// 测试可注入自定义管线。
   final SyncPipeline Function(SyncItemStore store)? pipelineFactory;
@@ -554,26 +541,13 @@ class SyncCoordinator {
     platformXiaoheihe,
   ];
 
-  /// 默认适配器工厂：B站、知乎与小黑盒各一个。
-  static Map<String, AdapterFactory> defaultAdapterFactories(
-    HttpTransport transport,
-  ) =>
-      <String, AdapterFactory>{
-        platformBilibili: (String cookie) =>
-            BilibiliAdapter(transport: transport, cookie: cookie),
-        platformZhihu: (String cookie) =>
-            ZhihuAdapter(transport: transport, cookie: cookie),
-        platformXiaoheihe: (String cookie) =>
-            XiaoheiheAdapter(transport: transport, cookie: cookie),
-      };
-
   /// 已登录（有 Cookie）的平台的适配器；没登录的平台直接跳过，不发请求。
   Future<List<PlatformAdapter>> loggedInAdapters() async {
     final List<PlatformAdapter> adapters = <PlatformAdapter>[];
     for (final String platform in supportedPlatforms) {
       final String? cookie = await credentials.loadCookie(platform);
       if (cookie == null || cookie.isEmpty) continue;
-      final AdapterFactory? factory = _factories[platform];
+      final AdapterFactory? factory = adapterFactories[platform];
       if (factory == null) continue;
       adapters.add(factory(cookie));
     }

@@ -2,11 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:bookmarkhub_android/api.dart';
-import 'package:bookmarkhub_android/content/document.dart';
-import 'package:bookmarkhub_android/content/zhihu_content.dart';
+import 'package:bookmarkhub_android/domain/content/content_document.dart';
+import 'package:bookmarkhub_android/data/content/zhihu_content.dart';
 import 'package:bookmarkhub_android/features/reader/zhihu_reader_page.dart';
 import 'package:bookmarkhub_android/item_detail.dart';
-import 'package:bookmarkhub_android/models.dart';
+import 'package:bookmarkhub_android/domain/entries/entry.dart';
 import 'package:bookmarkhub_android/sync_units.dart';
 import 'package:bookmarkhub_android/ui.dart';
 import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
