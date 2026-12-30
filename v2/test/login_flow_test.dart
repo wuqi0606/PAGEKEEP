@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:bookmarkhub_android/adapters.dart';
 import 'package:bookmarkhub_android/api.dart';
+import 'package:bookmarkhub_android/login_webview.dart';
 import 'package:bookmarkhub_android/main.dart';
 import 'package:bookmarkhub_android/models.dart';
 import 'package:bookmarkhub_android/storage.dart';
@@ -59,6 +61,7 @@ Future<void> _pumpLogin(
   String? initialError,
   bool hadSavedCredential = false,
   VoidCallback? onLoggedIn,
+  LoginWebLoginOpener? opener,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -69,15 +72,15 @@ Future<void> _pumpLogin(
         initialError: initialError,
         hadSavedCredential: hadSavedCredential,
         onLoggedIn: onLoggedIn,
+        webLoginOpener: opener ??
+            (BuildContext context, LoginPlatform platform) async => _fakeCookie,
       ),
     ),
   );
 }
 
-Future<void> _pasteAndSubmit(WidgetTester tester, String cookie) async {
-  await tester.enterText(find.byType(TextField), cookie);
-  await tester.pump();
-  await tester.tap(find.byType(FilledButton));
+Future<void> _tapLogin(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey<String>('login-web-button')));
   await tester.pumpAndSettle();
 }
 
@@ -149,8 +152,16 @@ void main() {
     });
   });
 
-  group('登录凭证粘贴校验', () {
-    testWidgets('粘贴有效 Cookie 校验成功：保存凭证并回到外壳', (WidgetTester tester) async {
+  group('应用内登录页校验', () {
+    testWidgets('登录页不再提供 Cookie 输入框和粘贴入口', (WidgetTester tester) async {
+      await _pumpLogin(tester, _FakeClient(<ProbeResult>[]));
+
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text(btnPasteCookieFirst), findsNothing);
+      expect(find.text(loginOpenWebView), findsOneWidget);
+    });
+
+    testWidgets('应用内登录成功：校验通过后保存凭证并回到外壳', (WidgetTester tester) async {
       final _FakeStorage storage = _FakeStorage();
       final _FakeClient client = _FakeClient(
         <ProbeResult>[const ProbeResult(ProbeKind.valid)],
@@ -163,11 +174,28 @@ void main() {
         storage: storage,
         onLoggedIn: () => loggedIn = true,
       );
-      await _pasteAndSubmit(tester, _fakeCookie);
+      await _tapLogin(tester);
 
       expect(client.probeCalls, 1);
       expect(storage.saved?.cookie, _fakeCookie);
       expect(loggedIn, isTrue);
+    });
+
+    testWidgets('用户关闭登录页：不校验、不保存、不报错', (WidgetTester tester) async {
+      final _FakeStorage storage = _FakeStorage();
+      final _FakeClient client = _FakeClient(<ProbeResult>[]);
+
+      await _pumpLogin(
+        tester,
+        client,
+        storage: storage,
+        opener: (BuildContext context, LoginPlatform platform) async => null,
+      );
+      await _tapLogin(tester);
+
+      expect(client.probeCalls, 0);
+      expect(storage.saved, isNull);
+      expect(find.byType(LoginPage), findsOneWidget);
     });
 
     testWidgets('校验中显示 loading、按钮禁用，连点只发一次请求', (WidgetTester tester) async {
@@ -178,18 +206,24 @@ void main() {
       )..hold = hold;
 
       await _pumpLogin(tester, client, storage: storage);
-      await tester.enterText(find.byType(TextField), _fakeCookie);
+      await tester.tap(find.byKey(const ValueKey<String>('login-web-button')));
       await tester.pump();
-      await tester.tap(find.byType(FilledButton));
       await tester.pump();
 
-      expect(find.text('正在校验…'), findsOneWidget);
-      expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
-      expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
-          isNull);
+      expect(find.text(statusValidating), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(
+                find.byKey(const ValueKey<String>('login-web-button')))
+            .onPressed,
+        isNull,
+      );
 
       // 校验中再点一次，必须被忽略。
-      await tester.tap(find.byType(FilledButton));
+      await tester.tap(
+        find.byKey(const ValueKey<String>('login-web-button')),
+        warnIfMissed: false,
+      );
       await tester.pump();
       expect(client.probeCalls, 1);
 
@@ -198,25 +232,29 @@ void main() {
       expect(storage.saved?.cookie, _fakeCookie);
     });
 
-    testWidgets('输入为空时按钮禁用并提示先粘贴 Cookie', (WidgetTester tester) async {
-      await _pumpLogin(tester, _FakeClient(<ProbeResult>[]));
+    testWidgets('打开登录页异常：显示加载失败提示，可再次点击重试', (WidgetTester tester) async {
+      final _FakeClient client = _FakeClient(
+        <ProbeResult>[const ProbeResult(ProbeKind.valid)],
+      );
+      bool first = true;
+      await _pumpLogin(
+        tester,
+        client,
+        opener: (BuildContext context, LoginPlatform platform) async {
+          if (first) {
+            first = false;
+            throw StateError('webview failed');
+          }
+          return _fakeCookie;
+        },
+      );
+      await _tapLogin(tester);
 
-      expect(find.text('先粘贴 Cookie'), findsOneWidget);
-      expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
-          isNull);
-    });
-
-    testWidgets('格式不对：结构错误不发请求，缺 SESSDATA 单独提示', (WidgetTester tester) async {
-      final _FakeClient client = _FakeClient(<ProbeResult>[]);
-      await _pumpLogin(tester, client);
-
-      await _pasteAndSubmit(tester, '这不是一段 Cookie');
-      expect(find.text(loginMessageFormat), findsOneWidget);
+      expect(find.text(loginWebFailedText), findsOneWidget);
       expect(client.probeCalls, 0);
 
-      await _pasteAndSubmit(tester, 'bili_jct=FAKE_CSRF');
-      expect(find.text(loginMessageMissingSessdata), findsOneWidget);
-      expect(client.probeCalls, 0);
+      await _tapLogin(tester);
+      expect(client.probeCalls, 1);
     });
 
     testWidgets('四档失败提示：未登录 / 已过期 / 被风控 / 网络失败', (WidgetTester tester) async {
@@ -232,7 +270,7 @@ void main() {
           client,
           hadSavedCredential: hadSavedCredential,
         );
-        await _pasteAndSubmit(tester, _fakeCookie);
+        await _tapLogin(tester);
         expect(find.text(expected), findsOneWidget);
       }
 
@@ -241,6 +279,25 @@ void main() {
           hadSavedCredential: true);
       await expectFailure(ProbeKind.riskControl, loginMessageRiskControl);
       await expectFailure(ProbeKind.networkError, loginMessageNetwork);
+    });
+
+    testWidgets('切换平台后打开对应平台的登录页', (WidgetTester tester) async {
+      final _FakeClient client = _FakeClient(<ProbeResult>[]);
+      String? openedPlatform;
+      await _pumpLogin(
+        tester,
+        client,
+        opener: (BuildContext context, LoginPlatform platform) async {
+          openedPlatform = platform.platform;
+          return null;
+        },
+      );
+
+      await tester.tap(find.text(platformZhihuLabel));
+      await tester.pump();
+      await _tapLogin(tester);
+
+      expect(openedPlatform, platformZhihu);
     });
   });
 }

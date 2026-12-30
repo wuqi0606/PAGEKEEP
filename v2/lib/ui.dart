@@ -8,6 +8,7 @@ import 'data_privacy.dart';
 import 'http_transport.dart';
 import 'item_detail.dart';
 import 'link_add.dart';
+import 'login_webview.dart';
 import 'models.dart';
 import 'notifications.dart';
 import 'search.dart';
@@ -169,8 +170,7 @@ const String itemRowFolder = '{sourceFolderName} · ';
 const String failNotLoggedInSync = '还没登录{platform}，先完成登录再来同步吧。';
 
 /// `fail.auth_expired_pc_android`：登录过期（PC 与安卓两端）。
-const String failAuthExpiredPcAndroid =
-    '{platform}的登录状态已过期：电脑端请重新粘贴一次 Cookie，安卓端请重新登录一次。';
+const String failAuthExpiredPcAndroid = '{platform}的登录状态已过期，请重新登录一次。';
 
 /// `fail.rate_limited_30min_long`：平台限流（长版）。
 const String failRateLimited30minLong = '{platform}暂时限制了访问，请过 30 分钟再试，别连着重试。';
@@ -1368,7 +1368,7 @@ class _CollectHomePageState extends State<CollectHomePage> {
 
 /// 业务口径 #138 §6 的四档失败文案（平台固定为 B 站）。
 const String loginMessageNotLoggedIn = '还没登录B站，先完成登录再来同步吧。';
-const String loginMessageExpired = 'B站的登录状态已过期：电脑端请重新粘贴一次 Cookie，安卓端请重新登录一次。';
+const String loginMessageExpired = 'B站的登录状态已过期，请重新登录一次。';
 const String loginMessageRiskControl = 'B站暂时限制了访问，请过 30 分钟再试，别连着重试。';
 const String loginMessageNetwork = '网络连接失败，请检查网络后再试。';
 const String loginMessageFormat =
@@ -1405,7 +1405,7 @@ class LoginPlatform {
   final String label;
   final List<String> requiredCookieKeys;
 
-  /// 告诉用户去哪复制 Cookie。
+  /// 登录方式提示。
   final String hint;
 }
 
@@ -1415,18 +1415,30 @@ const List<LoginPlatform> loginPlatforms = <LoginPlatform>[
     platform: platformBilibili,
     label: platformBilibiliLabel,
     requiredCookieKeys: <String>['SESSDATA'],
-    hint: '打开 B 站 App → 我的 → 设置 → 账号资料 → 复制 Cookie',
+    hint: loginWebHintText,
   ),
   LoginPlatform(
     platform: platformZhihu,
     label: platformZhihuLabel,
     requiredCookieKeys: <String>['z_c0'],
-    hint: '浏览器登录知乎 → F12 → 应用 → Cookie → 复制 z_c0',
+    hint: loginWebHintText,
   ),
 ];
 
-/// 登录页 Cookie 输入框标签。
-const String cookieInputLabel = '粘贴 Cookie';
+/// 登录页主按钮：打开应用内登录页。
+const String loginOpenWebView = '打开登录页面';
+
+/// 打开登录页期间的提示。
+const String loginWebOpeningText = '正在打开登录页面…';
+
+/// 登录页底部说明（凭证只留在本机）。
+const String loginPrivacyNote = '登录在应用内页面完成，凭证只保存在本机。';
+
+/// 通过应用内页面完成登录并返回 Cookie 头的函数；测试可注入假实现。
+typedef LoginWebLoginOpener = Future<String?> Function(
+  BuildContext context,
+  LoginPlatform platform,
+);
 
 /// 启动页：冷启动读凭证、探活期间显示，避免长时间空白。
 class SplashPage extends StatelessWidget {
@@ -1449,7 +1461,7 @@ class SplashPage extends StatelessWidget {
   }
 }
 
-/// 登录页：选平台 → 粘贴 Cookie → 校验 → 进外壳。校验中显示 loading 并防连点。
+/// 登录页：选平台 → 应用内登录页完成登录 → 校验凭证 → 进外壳。
 class LoginPage extends StatefulWidget {
   const LoginPage({
     super.key,
@@ -1459,6 +1471,7 @@ class LoginPage extends StatefulWidget {
     this.initialError,
     this.hadSavedCredential = false,
     this.transport,
+    this.webLoginOpener,
   });
 
   final AccountStorage storage;
@@ -1474,13 +1487,16 @@ class LoginPage extends StatefulWidget {
   /// 知乎登录态校验用的取数实现；测试可注入假实现。
   final HttpTransport? transport;
 
+  /// 应用内登录页入口；默认打开内嵌 WebView，测试可注入假实现。
+  final LoginWebLoginOpener? webLoginOpener;
+
   @override
   State<LoginPage> createState() => _LoginPageState();
 }
 
 class _LoginPageState extends State<LoginPage> {
-  final TextEditingController _controller = TextEditingController();
   bool _checking = false;
+  bool _opening = false;
   bool _hadSuccess = false;
   String? _error;
   LoginPlatform _platform = loginPlatforms.first;
@@ -1489,37 +1505,6 @@ class _LoginPageState extends State<LoginPage> {
   void initState() {
     super.initState();
     _error = widget.initialError;
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  bool get _hasInput => _controller.text.trim().isNotEmpty;
-
-  /// 输入级校验：结构不对或缺必需字段时直接提示，不发请求。
-  String? _formatError(String raw) {
-    final List<String> parts = raw
-        .split(';')
-        .map((String part) => part.trim())
-        .where((String part) => part.isNotEmpty)
-        .toList();
-    if (parts.isEmpty) return loginMessageFormat;
-    final Map<String, String> fields = <String, String>{};
-    for (final String part in parts) {
-      final int eq = part.indexOf('=');
-      if (eq <= 0 || eq == part.length - 1) return loginMessageFormat;
-      fields[part.substring(0, eq).trim()] = part.substring(eq + 1).trim();
-    }
-    for (final String key in _platform.requiredCookieKeys) {
-      final String? value = fields[key];
-      if (value == null || value.isEmpty) {
-        return loginMessageMissingKeyFor(key);
-      }
-    }
-    return null;
   }
 
   /// 登录态校验：B站走已有客户端，知乎走知乎适配器。
@@ -1555,15 +1540,39 @@ class _LoginPageState extends State<LoginPage> {
     await widget.storage.saveDisplayName(_platform.platform, '已登录');
   }
 
-  Future<void> _submit() async {
-    if (_checking) return;
-    final String raw = _controller.text.trim();
-    if (raw.isEmpty) return;
-    final String? formatError = _formatError(raw);
-    if (formatError != null) {
-      setState(() => _error = formatError);
+  Future<void> _startWebLogin() async {
+    if (_checking || _opening) return;
+    final LoginPlatform target = _platform;
+    setState(() {
+      _opening = true;
+      _error = null;
+    });
+    String? cookie;
+    try {
+      cookie = widget.webLoginOpener != null
+          ? await widget.webLoginOpener!(context, target)
+          : await openLoginWebView(
+              context,
+              platform: target.platform,
+              label: target.label,
+            );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _opening = false;
+        _error = loginWebFailedText;
+      });
       return;
     }
+    if (!mounted) return;
+    setState(() => _opening = false);
+    final String raw = cookie?.trim() ?? '';
+    if (raw.isEmpty) return;
+    await _submit(raw);
+  }
+
+  Future<void> _submit(String raw) async {
+    if (_checking) return;
     setState(() {
       _checking = true;
       _error = null;
@@ -1577,6 +1586,7 @@ class _LoginPageState extends State<LoginPage> {
     if (status == LoginStatus.valid) {
       _hadSuccess = true;
       await _saveCredential(raw);
+      await clearLoginWebViewCookies();
       if (!mounted) return;
       setState(() => _checking = false);
       widget.onLoggedIn?.call();
@@ -1604,7 +1614,7 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-Widget _buildPlatformPicker() {
+  Widget _buildPlatformPicker() {
     return Wrap(
       spacing: AppSpacing.s2,
       runSpacing: AppSpacing.s2,
@@ -1612,7 +1622,7 @@ Widget _buildPlatformPicker() {
         return ChoiceChip(
           label: Text(option.label),
           selected: option.platform == _platform.platform,
-          onSelected: _checking
+          onSelected: (_checking || _opening)
               ? null
               : (bool selected) {
                   if (!selected) return;
@@ -1629,6 +1639,7 @@ Widget _buildPlatformPicker() {
   @override
   Widget build(BuildContext context) {
     final CmpPalette p = cmpPaletteOf(context);
+    final bool busy = _checking || _opening;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -1704,49 +1715,41 @@ Widget _buildPlatformPicker() {
                           ),
                         ],
                         const SizedBox(height: AppSpacing.s4),
-                        TextField(
-                          controller: _controller,
-                          enabled: !_checking,
-                          maxLines: 4,
-                          decoration: const InputDecoration(
-                            alignLabelWithHint: true,
-                            labelText: cookieInputLabel,
-                          ),
-                          onChanged: (String _) => setState(() {}),
-                        ),
-                        if (!_hasInput)
-                          Padding(
-                            padding: const EdgeInsets.only(top: AppSpacing.s2),
-                            child: Text(
-                              btnPasteCookieFirst,
-                              style: TextStyle(
-                                fontSize: AppTextSize.sm,
-                                color: p.muted,
-                              ),
-                            ),
-                          ),
-                        const SizedBox(height: AppSpacing.s4),
                         SizedBox(
                           height: 48,
                           child: FilledButton(
-                            onPressed:
-                                (_checking || !_hasInput) ? null : _submit,
-                            child: _checking
-                                ? const Row(
+                            key: const ValueKey<String>('login-web-button'),
+                            onPressed: busy ? null : _startWebLogin,
+                            child: busy
+                                ? Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: <Widget>[
-                                      SizedBox(
+                                      const SizedBox(
                                         width: 16,
                                         height: 16,
                                         child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            color: Colors.white),
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
                                       ),
-                                      SizedBox(width: AppSpacing.s2),
-                                      Text(statusValidating),
+                                      const SizedBox(width: AppSpacing.s2),
+                                      Text(
+                                        _checking
+                                            ? statusValidating
+                                            : loginWebOpeningText,
+                                      ),
                                     ],
                                   )
-                                : const Text(btnLogin),
+                                : const Text(loginOpenWebView),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.s3),
+                        Text(
+                          loginPrivacyNote,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: AppTextSize.xs,
+                            color: p.muted,
                           ),
                         ),
                       ],
@@ -1855,6 +1858,7 @@ class _SettingsPageState extends State<SettingsPage> {
     if (confirmed != true || !mounted) return;
     // 只清登录凭证；本地收藏、标签与设置不动。
     await widget.storage.clear();
+    await clearLoginWebViewCookies();
     widget.onLoggedOut?.call();
   }
 
