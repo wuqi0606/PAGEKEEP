@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'adapters.dart';
-import 'content/zhihu_content.dart';
+import 'content/content_source.dart';
 import 'features/reader/zhihu_reader_page.dart';
 import 'features/reader/zhihu_reader_strings.dart';
 import 'api.dart';
@@ -242,8 +242,8 @@ class HomePage extends StatefulWidget {
     this.onLoggedOut,
     this.linkAddRepository,
     this.searchEntries,
-    this.renameItemTitle,
     this.zhihuContentSource,
+    this.xiaoheiheContentSource,
     this.themeMode,
     this.onThemeModeChange,
   });
@@ -257,11 +257,11 @@ class HomePage extends StatefulWidget {
   /// 数据层检索（#221）；为空则退回对已加载列表做内存过滤。
   final Future<SearchOutcome> Function(String keyword)? searchEntries;
 
-  /// 按行主键改条目标题（#232）；为空则详情页不显示改标题入口。
-  final Future<int> Function(String rowId, String newTitle)? renameItemTitle;
-
   /// 知乎正文内容源（按需抓取 + 离线缓存）；为空时知乎阅读页只显示摘要。
-  final ZhihuContentSource? zhihuContentSource;
+  final ContentSource? zhihuContentSource;
+
+  /// 小黑盒正文内容源（按需抓取 + 离线缓存）；为空时小黑盒阅读页只显示摘要。
+  final ContentSource? xiaoheiheContentSource;
 
   /// 同步单元仓库；测试可注入，默认内存态实现。
   final SyncUnitRepository? syncRepository;
@@ -364,8 +364,8 @@ class _HomePageState extends State<HomePage> {
         syncRepository: widget.syncRepository,
         linkAddRepository: widget.linkAddRepository,
         searchEntries: widget.searchEntries,
-        renameItemTitle: widget.renameItemTitle,
         zhihuContentSource: widget.zhihuContentSource,
+        xiaoheiheContentSource: widget.xiaoheiheContentSource,
       ),
       SyncUnitsPage(
         client: widget.client,
@@ -545,8 +545,8 @@ class CollectHomePage extends StatefulWidget {
     this.syncRepository,
     this.linkAddRepository,
     this.searchEntries,
-    this.renameItemTitle,
     this.zhihuContentSource,
+    this.xiaoheiheContentSource,
   });
 
   final ApiClient client;
@@ -563,14 +563,11 @@ class CollectHomePage extends StatefulWidget {
   /// 数据层检索（#221）；为空则退回对已加载列表做内存过滤。
   final Future<SearchOutcome> Function(String keyword)? searchEntries;
 
-  /// 按行主键改条目标题（#232）。返回受影响行数；为空则不显示改标题入口。
-  ///
-  /// 传进来的必须是 `ItemRepository.updateItemTitle` 这类**返回真实行数**的
-  /// 实现——调用方据 `affected == 1` 判成败，命中 0 行**不算成功**。
-  final Future<int> Function(String rowId, String newTitle)? renameItemTitle;
-
   /// 知乎正文内容源（按需抓取 + 离线缓存）；为空时知乎阅读页只显示摘要。
-  final ZhihuContentSource? zhihuContentSource;
+  final ContentSource? zhihuContentSource;
+
+  /// 小黑盒正文内容源（按需抓取 + 离线缓存）；为空时小黑盒阅读页只显示摘要。
+  final ContentSource? xiaoheiheContentSource;
 
   @override
   State<CollectHomePage> createState() => _CollectHomePageState();
@@ -800,22 +797,20 @@ class _CollectHomePageState extends State<CollectHomePage> {
   Widget _detailPage(FavEntry entry,
       {bool embedded = false, VoidCallback? onClose}) {
     final String pageKey = _entryKey(entry);
-    if (entry.platformKey == 'zhihu' || entry.platform == '知乎') {
+    final bool isZhihu = entry.platformKey == 'zhihu' || entry.platform == '知乎';
+    final bool isXiaoheihe =
+        entry.platformKey == 'xiaoheihe' || entry.platform == '小黑盒';
+    if (isZhihu || isXiaoheihe) {
       return ZhihuReaderPage(
         key: ValueKey<String>('zhihu-reader-$pageKey'),
         entry: entry,
-        contentSource: widget.zhihuContentSource,
+        platform:
+            isXiaoheihe ? ReaderPlatform.xiaoheihe : ReaderPlatform.zhihu,
+        contentSource:
+            isXiaoheihe ? widget.xiaoheiheContentSource : widget.zhihuContentSource,
+        syncUnits: _detailSyncUnitsFor(entry),
         embedded: embedded,
         onClose: embedded ? onClose : null,
-        onRenameTitle: (String newTitle) async {
-          final Future<int> Function(String, String)? save =
-              widget.renameItemTitle;
-          if (save == null) return false;
-          final int affected = await save(entry.rowId, newTitle);
-          if (affected != 1) return false;
-          if (mounted) await _reload();
-          return true;
-        },
       );
     }
     final Widget detail = EntryDetailPage(
@@ -835,17 +830,6 @@ class _CollectHomePageState extends State<CollectHomePage> {
         sourceFolder: entry.sourceFolderName,
         syncUnits: _detailSyncUnitsFor(entry),
       ),
-      // 改标题的落点（#232）：**返回是否真的写成功**，由详情页判成败。
-      // 收藏箱这边只要刷新列表——重新从库里读（`_reload`），
-      // **不从内存对象改**，所以标记的去留天然以库为准。
-      onRenameTitle: (String newTitle) async {
-        final Future<int> Function(String, String)? save = widget.renameItemTitle;
-        if (save == null) return false;
-        final int affected = await save(entry.rowId, newTitle);
-        if (affected != 1) return false;
-        if (mounted) await _reload();
-        return true;
-      },
     );
     if (!embedded || onClose == null) return detail;
     final CmpPalette p = cmpPaletteOf(context);

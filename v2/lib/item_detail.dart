@@ -54,14 +54,6 @@ const String detailOpenSearch = '打开平台搜索页';
 const String detailOpenSearchNote = '原内容可能已删除，可在平台里搜标题';
 const String failOpenPlatform = '打不开浏览器，可以复制链接手动打开';
 
-// ── 改标题（#232 补的入口：帮助正文承诺「可以在详情页自己改」）──────────
-
-const String renameTitleAction = '改标题';
-const String renameTitleDialogTitle = '改标题';
-const String renameTitleFieldLabel = '标题';
-const String renameTitleCancel = '取消';
-const String renameTitleSave = '保存';
-const String renameTitleFailed = '标题没存上，请重试';
 const String failOpenPlatformUnsupported = '这台手机上没有可用的打开方式，可以复制链接';
 const String offlineOpenPlatform = '联网后可打开原平台';
 const String tabContent = '内容';
@@ -267,53 +259,6 @@ class OpenPlatformService {
 
 // ── 详情页 ─────────────────────────────────────────────────────────
 
-/// 改标题的输入对话框（#232）。
-///
-/// **controller 由这个 State 自己持有与释放**：放在调用方 `showDialog` 外面
-/// 建、外面 dispose，会在关闭动画还没跑完时释放，抛
-/// 「A TextEditingController was used after being disposed」。
-class _RenameTitleDialog extends StatefulWidget {
-  const _RenameTitleDialog({required this.initial});
-
-  final String initial;
-
-  @override
-  State<_RenameTitleDialog> createState() => _RenameTitleDialogState();
-}
-
-class _RenameTitleDialogState extends State<_RenameTitleDialog> {
-  late final TextEditingController _controller =
-      TextEditingController(text: widget.initial);
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text(renameTitleDialogTitle),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        decoration: const InputDecoration(labelText: renameTitleFieldLabel),
-      ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text(renameTitleCancel),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
-          child: const Text(renameTitleSave),
-        ),
-      ],
-    );
-  }
-}
-
 class EntryDetailPage extends StatefulWidget {
   const EntryDetailPage({
     super.key,
@@ -325,7 +270,6 @@ class EntryDetailPage extends StatefulWidget {
     this.onOpenScheme,
     this.onOpenSearch,
     this.onCopyLink,
-    this.onRenameTitle,
     this.embedded = false,
   });
 
@@ -341,13 +285,6 @@ class EntryDetailPage extends StatefulWidget {
   final VoidCallback? onOpenSearch;
   final Future<void> Function(String text)? onCopyLink;
 
-  /// 保存新标题（#232）。返回**是否真的写成功**——调用方判 `affected == 1`
-  /// 才算成功，命中 0 行必须返回 false，不能静默当作成功。
-  ///
-  /// 为 null 或 [EntryDetail.rowId] 为空时不出现改标题入口——条目标题是
-  /// 「标题待补」标记的出口，但**没有库行时不给假入口**。
-  final Future<bool> Function(String newTitle)? onRenameTitle;
-
   @override
   State<EntryDetailPage> createState() => _EntryDetailPageState();
 }
@@ -356,40 +293,7 @@ class _EntryDetailPageState extends State<EntryDetailPage> {
   int _tab = 0;
   String? _openFailure;
 
-  /// 改标题成功后本地生效的新标题（#232）。**只有写库成功才会被赋值**——
-  /// 写失败时保持原样，标记也保留（它由库里的 `extra.titleMissing` 决定）。
-  String? _renamedTitle;
-
   EntryDetail get entry => widget.entry;
-
-  /// 当前展示的标题：改过就显示新标题，否则显示条目原本的标题。
-  String get _title => _renamedTitle ?? entry.title;
-
-  /// 是否可以改标题：有保存回调、且这条有库行（`rowId` 非空）。
-  bool get _canRename => widget.onRenameTitle != null && entry.rowId.isNotEmpty;
-
-  /// 弹出输入框改标题；保存成功才更新界面，失败提示且标记保留。
-  Future<void> _renameTitle() async {
-    final Future<bool> Function(String)? save = widget.onRenameTitle;
-    if (save == null || !_canRename) return;
-    // controller 由对话框自己持有并在关闭时释放；**不在外面 dispose**——
-    // 对话框的关闭动画还在跑时释放会抛「used after being disposed」。
-    final String? input = await showDialog<String>(
-      context: context,
-      builder: (BuildContext context) => _RenameTitleDialog(initial: _title),
-    );
-    if (input == null || input.isEmpty) return;
-    final bool ok = await save(input);
-    if (!mounted) return;
-    if (!ok) {
-      // 写库没成功：**不改内存、标记保留**，只告诉用户。
-      _showMessage(renameTitleFailed);
-      return;
-    }
-    setState(() {
-      _renamedTitle = input;
-    });
-  }
 
   /// 评论接口未接入 → 不出现评论 tab；接好后按「保留 tab + 重试」的另一条规则。
   bool get _showComments => entry.commentsAvailable;
@@ -574,7 +478,7 @@ class _EntryDetailPageState extends State<EntryDetailPage> {
         children: <Widget>[
           Expanded(
             child: Text(
-              _title.isEmpty ? itemPlaceholderTitle : _title,
+              entry.title.isEmpty ? itemPlaceholderTitle : entry.title,
               style: TextStyle(
                 fontSize: AppTextSize.title,
                 height: 1.3,
@@ -583,12 +487,6 @@ class _EntryDetailPageState extends State<EntryDetailPage> {
               ),
             ),
           ),
-          if (_canRename)
-            TextButton(
-              key: const ValueKey<String>('detail-rename-title'),
-              onPressed: _renameTitle,
-              child: const Text(renameTitleAction),
-            ),
           if (entry.gone) ...<Widget>[
             const SizedBox(width: 4),
             const CmpStatusChip(label: statusGone, tone: CmpTone.danger),

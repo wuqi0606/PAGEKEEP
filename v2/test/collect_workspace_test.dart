@@ -173,9 +173,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey<String>('entry-card-x1')));
     await tester.pumpAndSettle();
 
-    final EntryDetailPage detail =
-        tester.widget<EntryDetailPage>(find.byType(EntryDetailPage));
-    expect(detail.entry.syncUnits, hasLength(1));
+    final ZhihuReaderPage reader =
+        tester.widget<ZhihuReaderPage>(find.byType(ZhihuReaderPage));
+    expect(reader.syncUnits, hasLength(1));
     expect(find.text(emptySyncUnitsTitle), findsNothing);
     expect(find.text('小黑盒收藏'), findsOneWidget);
     expect(find.text('小黑盒 · 全部收藏 · 2 条'), findsOneWidget);

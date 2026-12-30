@@ -10,34 +10,13 @@ import '../adapters.dart';
 import '../http_transport.dart';
 import '../sync_pipeline.dart';
 import 'content_cache.dart';
+import 'content_source.dart';
 import 'document.dart';
 import 'html_blocks.dart';
 import 'identity.dart';
 
 /// 打开知乎详情所需的最小定位信息。
-class ZhihuContentTarget {
-  const ZhihuContentTarget({
-    required this.itemId,
-    required this.nativeId,
-    this.contentType = 'answer',
-    this.questionId,
-    this.sourceUrl = '',
-    this.fallbackTitle = '',
-    this.fallbackAuthor = '',
-    this.fallbackSummary = '',
-  });
-
-  final String itemId;
-  final String nativeId;
-
-  /// answer / article / pin
-  final String contentType;
-  final String? questionId;
-  final String sourceUrl;
-  final String fallbackTitle;
-  final String fallbackAuthor;
-  final String fallbackSummary;
-}
+typedef ZhihuContentTarget = ContentTarget;
 
 class ZhihuContentException implements Exception {
   const ZhihuContentException(this.kind, [this.cause]);
@@ -52,11 +31,7 @@ class ZhihuContentException implements Exception {
 enum ZhihuContentFailureKind { authRequired, riskControl, network, empty }
 
 /// 阅读页依赖的知乎内容源。测试可注入内存假实现。
-abstract class ZhihuContentSource {
-  Future<ContentDocument?> cached(String itemId);
-
-  Future<ContentDocument> fetch(ZhihuContentTarget target);
-}
+abstract class ZhihuContentSource implements ContentSource {}
 
 /// 知乎正文客户端：只读 GET，带登录 Cookie。
 class ZhihuContentClient {
@@ -79,7 +54,7 @@ class ZhihuContentClient {
         if (cookie.isNotEmpty) 'Cookie': cookie,
       };
 
-  Future<ContentDocument> fetch(ZhihuContentTarget target) async {
+  Future<ContentDocument> fetch(ContentTarget target) async {
     if (cookie.trim().isEmpty) {
       throw const ZhihuContentException(ZhihuContentFailureKind.authRequired);
     }
@@ -136,7 +111,7 @@ class ZhihuContentClient {
   }
 
   ContentDocument _parseBody(
-    ZhihuContentTarget target,
+    ContentTarget target,
     String type,
     Map<String, dynamic> body,
   ) {
@@ -256,7 +231,7 @@ class ZhihuContentService implements ZhihuContentSource {
   Future<ContentDocument?> cached(String itemId) => cache.read(itemId);
 
   @override
-  Future<ContentDocument> fetch(ZhihuContentTarget target) async {
+  Future<ContentDocument> fetch(ContentTarget target) async {
     String cookie = _cookieOverride ?? '';
     if (cookie.isEmpty) {
       cookie = (await credentials?.loadCookie('zhihu')) ?? '';
@@ -272,7 +247,7 @@ class ZhihuContentService implements ZhihuContentSource {
 }
 
 /// 从展示条目构造知乎详情定位信息。
-ZhihuContentTarget zhihuTargetFromEntry({
+ContentTarget zhihuTargetFromEntry({
   required String itemId,
   required String nativeId,
   required String contentType,
@@ -282,7 +257,7 @@ ZhihuContentTarget zhihuTargetFromEntry({
   required String fallbackAuthor,
   required String fallbackSummary,
 }) =>
-    ZhihuContentTarget(
+    ContentTarget(
       itemId: itemId,
       nativeId: nativeId,
       contentType: contentType,

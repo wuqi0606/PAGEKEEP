@@ -618,7 +618,7 @@ const String xiaoheiheAllFolderName = '全部收藏';
 /// 端点口径对照 better-XiaoHeiHe：
 /// - 收藏列表 `GET /bbs/web/profile/favours`，参数 `heybox_id`、`userid`、`limit`、`offset`；
 /// - 签名参数 `hkey` / `_time` / `nonce` 随每次请求变化；
-/// - 条目字段同参考扩展 `normalizeFavoriteItem`，`create_at` 属于帖子发布时间，收藏时间缺失按未知处理。
+/// - 条目字段同参考扩展 `normalizeFavoriteItem`，`create_at` 按平台时间口径写入 collectedAt。
 class XiaoheiheAdapter extends PlatformAdapter {
   XiaoheiheAdapter({
     required this.transport,
@@ -928,9 +928,13 @@ class XiaoheiheAdapter extends PlatformAdapter {
       authorUrl: authorId.isEmpty
           ? null
           : 'https://www.xiaoheihe.cn/app/user/profile/$authorId',
-      // create_at 是帖子发布时间，不是收藏时间；收藏时间接口未提供，按未知落库。
-      collectedAt: null,
-      timeConfidence: 'unknown',
+      // 平台仅提供帖子时间 create_at，按平台时间口径写入 collectedAt，避免详情显示未提供。
+      collectedAt: formatPlatformTime(
+        raw['create_at'] ?? raw['created_at'] ?? raw['time'],
+      ),
+      timeConfidence: (raw['create_at'] ?? raw['created_at'] ?? raw['time']) == null
+          ? 'unknown'
+          : 'exact',
       sourceFolderId: folder.id,
       sourceFolderName: folder.name,
       status: 'available',

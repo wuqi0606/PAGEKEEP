@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:bookmarkhub_android/content/content_cache.dart';
+import 'package:bookmarkhub_android/content/content_source.dart';
 import 'package:bookmarkhub_android/content/document.dart';
 import 'package:bookmarkhub_android/content/html_blocks.dart';
 import 'package:bookmarkhub_android/content/identity.dart';
@@ -48,7 +49,7 @@ class _FakeZhihuSource implements ZhihuContentSource {
   Future<ContentDocument?> cached(String itemId) async => initial;
 
   @override
-  Future<ContentDocument> fetch(ZhihuContentTarget target) async {
+  Future<ContentDocument> fetch(ContentTarget target) async {
     fetchCalls++;
     if (error != null) throw error!;
     return fetched ?? initial!;
@@ -292,25 +293,14 @@ void main() {
     expect(find.text('离线缓存'), findsNothing);
   });
 
-  testWidgets('知乎阅读页重命名调用回调并更新顶部标题', (WidgetTester tester) async {
-    String? saved;
+  testWidgets('阅读页不提供改标题入口', (WidgetTester tester) async {
     await tester.pumpWidget(MaterialApp(
       theme: ThemeData.light(),
-      home: ZhihuReaderPage(
-        entry: _zhihuEntry(),
-        onRenameTitle: (String value) async {
-          saved = value;
-          return true;
-        },
-      ),
+      home: ZhihuReaderPage(entry: _zhihuEntry()),
     ));
-    await tester.tap(find.byKey(const ValueKey<String>('detail-rename-title')));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '我自己的标题');
-    await tester.tap(find.text('保存'));
-    await tester.pumpAndSettle();
-    expect(saved, '我自己的标题');
-    expect(find.text('我自己的标题'), findsWidgets);
+    expect(find.byKey(const ValueKey<String>('detail-rename-title')),
+        findsNothing);
+    expect(find.text('改标题'), findsNothing);
   });
 }
 

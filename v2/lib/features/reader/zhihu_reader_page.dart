@@ -1,23 +1,28 @@
-/// 知乎阅读页：平台内容层 + 本软件外壳层。
+/// 阅读页：平台内容层 + 本软件外壳层。
 ///
-/// 内容区按知乎的阅读层级呈现问题标题、答主、正文段落/图片/引用/代码与互动数据，
-/// 应用外壳负责顶部栏、本机信息栏（备注、标签、来源、重命名、复制链接）与
+/// 内容区按统一内容模型呈现标题、作者、正文段落/图片/引用/代码与互动数据，
+/// 应用外壳负责顶部栏、本机信息栏（备注、标签、来源、复制链接）与
 /// 亮暗主题下的自有「纸页」风格。
 library;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../content/content_source.dart';
 import '../../content/document.dart';
 import '../../content/zhihu_content.dart';
 import '../../item_detail.dart';
 import '../../link_add.dart';
 import '../../models.dart';
 import '../../ui/theme/tokens.dart';
+import 'xiaoheihe_reader_strings.dart';
 import 'zhihu_reader_strings.dart';
 
+/// 阅读器平台类型：内容渲染共用一套纸页外壳，仅强调色与少数文案按平台区分。
+enum ReaderPlatform { zhihu, xiaoheihe }
+
 /// 本应用阅读器自有配色：暖纸面 + 墨色文字 + 青绿应用强调色，
-/// 知乎蓝只用于平台内容区内的链接、互动数据与徽标。
+/// 平台强调色只用于平台内容区内的链接、互动数据与徽标。
 class _ReaderColors {
   const _ReaderColors({
     required this.page,
@@ -29,8 +34,8 @@ class _ReaderColors {
     required this.muted,
     required this.accent,
     required this.accentSoft,
-    required this.zhihuBlue,
-    required this.zhihuSoft,
+    required this.platformAccent,
+    required this.platformSoft,
     required this.quoteBg,
     required this.codeBg,
   });
@@ -44,44 +49,45 @@ class _ReaderColors {
   final Color muted;
   final Color accent;
   final Color accentSoft;
-  final Color zhihuBlue;
-  final Color zhihuSoft;
+  final Color platformAccent;
+  final Color platformSoft;
   final Color quoteBg;
   final Color codeBg;
 
-  static _ReaderColors of(BuildContext context) {
+  static _ReaderColors of(BuildContext context, ReaderPlatform platform) {
     final bool dark = Theme.of(context).brightness == Brightness.dark;
+    final bool xhh = platform == ReaderPlatform.xiaoheihe;
     if (dark) {
-      return const _ReaderColors(
-        page: Color(0xFF0F1115),
-        sheet: Color(0xFF181B22),
-        panel: Color(0xFF14171D),
-        border: Color(0xFF2C313B),
-        line: Color(0xFF2A2F39),
-        text: Color(0xFFECE9E2),
-        muted: Color(0xFF9B978F),
-        accent: Color(0xFF5EEAD4),
-        accentSoft: Color(0xFF12312D),
-        zhihuBlue: Color(0xFF77B7FF),
-        zhihuSoft: Color(0xFF14263D),
-        quoteBg: Color(0xFF1E232C),
-        codeBg: Color(0xFF20252E),
+      return _ReaderColors(
+        page: const Color(0xFF0F1115),
+        sheet: const Color(0xFF181B22),
+        panel: const Color(0xFF14171D),
+        border: const Color(0xFF2C313B),
+        line: const Color(0xFF2A2F39),
+        text: const Color(0xFFECE9E2),
+        muted: const Color(0xFF9B978F),
+        accent: const Color(0xFF5EEAD4),
+        accentSoft: const Color(0xFF12312D),
+        platformAccent: xhh ? const Color(0xFFFF9A6B) : const Color(0xFF77B7FF),
+        platformSoft: xhh ? const Color(0xFF3A2118) : const Color(0xFF14263D),
+        quoteBg: const Color(0xFF1E232C),
+        codeBg: const Color(0xFF20252E),
       );
     }
-    return const _ReaderColors(
+    return _ReaderColors(
       page: AppColors.bg,
-      sheet: Color(0xFFFFFDF8),
-      panel: Color(0xFFF9F6EF),
-      border: Color(0xFFE8E1D4),
-      line: Color(0xFFEDE6DA),
-      text: Color(0xFF1F1D1A),
-      muted: Color(0xFF7B756B),
-      accent: Color(0xFF0F766E),
-      accentSoft: Color(0xFFE4F3F0),
-      zhihuBlue: Color(0xFF056DE8),
-      zhihuSoft: Color(0xFFEAF3FF),
-      quoteBg: Color(0xFFF7F4EE),
-      codeBg: Color(0xFFF2EEE6),
+      sheet: const Color(0xFFFFFDF8),
+      panel: const Color(0xFFF9F6EF),
+      border: const Color(0xFFE8E1D4),
+      line: const Color(0xFFEDE6DA),
+      text: const Color(0xFF1F1D1A),
+      muted: const Color(0xFF7B756B),
+      accent: const Color(0xFF0F766E),
+      accentSoft: const Color(0xFFE4F3F0),
+      platformAccent: xhh ? const Color(0xFFD9552F) : const Color(0xFF056DE8),
+      platformSoft: xhh ? const Color(0xFFFFEDE6) : const Color(0xFFEAF3FF),
+      quoteBg: const Color(0xFFF7F4EE),
+      codeBg: const Color(0xFFF2EEE6),
     );
   }
 }
@@ -91,16 +97,18 @@ class ZhihuReaderPage extends StatefulWidget {
     super.key,
     required this.entry,
     this.contentSource,
+    this.platform = ReaderPlatform.zhihu,
+    this.syncUnits = const <DetailSyncUnit>[],
     this.embedded = false,
-    this.onRenameTitle,
     this.onCopyLink,
     this.onClose,
   });
 
   final FavEntry entry;
-  final ZhihuContentSource? contentSource;
+  final ContentSource? contentSource;
+  final ReaderPlatform platform;
+  final List<DetailSyncUnit> syncUnits;
   final bool embedded;
-  final Future<bool> Function(String newTitle)? onRenameTitle;
   final Future<void> Function(String text)? onCopyLink;
 
   /// 宽屏内嵌阅读时关闭当前条目的回调。
@@ -117,33 +125,32 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
   bool _fromCache = false;
   bool _cacheRefreshFailed = false;
   String? _errorText;
-  String? _localTitle;
   int _requestToken = 0;
 
   FavEntry get entry => widget.entry;
 
+  bool get _isXiaoheihe => widget.platform == ReaderPlatform.xiaoheihe;
+
   String _identityOf(FavEntry value) =>
       value.rowId.isNotEmpty ? 'row:${value.rowId}' : '${value.platformKey}:${value.id}';
 
-  String get _itemId =>
-      entry.rowId.isNotEmpty ? entry.rowId : 'zhihu:${entry.id}:favorite';
+  String get _itemId => entry.rowId.isNotEmpty
+      ? entry.rowId
+      : '${_isXiaoheihe ? 'xiaoheihe' : 'zhihu'}:${entry.id}:favorite';
 
   String get _displayTitle {
-    if (_localTitle != null) return _localTitle!;
     final String? docTitle = _doc?.title;
     if (docTitle != null && docTitle.trim().isNotEmpty) return docTitle;
     return entry.title.trim().isEmpty ? itemPlaceholderTitle : entry.title;
   }
 
-  String get _title => _displayTitle;
-
   String get _appBarTitle => _displayTitle;
 
-  ZhihuContentTarget get _target => ZhihuContentTarget(
+  ContentTarget get _target => ContentTarget(
         itemId: _itemId,
         nativeId: entry.id,
         contentType: entry.contentType.trim().isEmpty
-            ? 'answer'
+            ? (_isXiaoheihe ? 'link' : 'answer')
             : entry.contentType.trim(),
         questionId: entry.questionId,
         sourceUrl: entry.url,
@@ -170,13 +177,12 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
     _fromCache = false;
     _cacheRefreshFailed = false;
     _errorText = null;
-    _localTitle = null;
     _bootstrap();
   }
 
   Future<void> _bootstrap() async {
     final int token = ++_requestToken;
-    final ZhihuContentSource? source = widget.contentSource;
+    final ContentSource? source = widget.contentSource;
     if (source == null) {
       if (mounted) setState(() => _loading = false);
       return;
@@ -206,7 +212,7 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
 
   Future<void> _fetch({bool silent = false, int? token}) async {
     final int request = token ?? ++_requestToken;
-    final ZhihuContentSource? source = widget.contentSource;
+    final ContentSource? source = widget.contentSource;
     if (source == null) {
       if (mounted) setState(() => _loading = false);
       return;
@@ -252,36 +258,41 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
   }
 
   String _errorMessage(Object error) {
-    if (error is ZhihuContentException) {
+    ContentFailureKind? kind;
+    if (error is ContentException) {
+      kind = error.kind;
+    } else if (error is ZhihuContentException) {
       switch (error.kind) {
         case ZhihuContentFailureKind.authRequired:
-          return zhihuReaderLoginRequired;
+          kind = ContentFailureKind.authRequired;
+          break;
         case ZhihuContentFailureKind.riskControl:
-          return zhihuReaderRiskControl;
+          kind = ContentFailureKind.riskControl;
+          break;
         case ZhihuContentFailureKind.network:
-          return zhihuReaderNetworkError;
+          kind = ContentFailureKind.network;
+          break;
         case ZhihuContentFailureKind.empty:
-          return zhihuReaderEmpty;
+          kind = ContentFailureKind.empty;
+          break;
       }
     }
-    return zhihuReaderNetworkError;
-  }
-
-  Future<void> _renameTitle() async {
-    final Future<bool> Function(String)? save = widget.onRenameTitle;
-    if (save == null || entry.rowId.isEmpty) return;
-    final String? input = await showDialog<String>(
-      context: context,
-      builder: (BuildContext context) => _RenameDialog(initial: _title),
-    );
-    if (input == null || input.isEmpty) return;
-    final bool ok = await save(input);
-    if (!mounted) return;
-    if (!ok) {
-      _showMessage(renameTitleFailed);
-      return;
+    switch (kind) {
+      case ContentFailureKind.authRequired:
+        return _isXiaoheihe
+            ? xiaoheiheReaderLoginRequired
+            : zhihuReaderLoginRequired;
+      case ContentFailureKind.riskControl:
+        return _isXiaoheihe
+            ? xiaoheiheReaderRiskControl
+            : zhihuReaderRiskControl;
+      case ContentFailureKind.network:
+        return zhihuReaderNetworkError;
+      case ContentFailureKind.empty:
+        return zhihuReaderEmpty;
+      case null:
+        return zhihuReaderNetworkError;
     }
-    setState(() => _localTitle = input);
   }
 
   Future<void> _copyLink() async {
@@ -303,6 +314,7 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
   }
 
   String get _typeLabel {
+    if (_isXiaoheihe) return xiaoheiheReaderPostLabel;
     final String type = _doc?.contentType ?? entry.contentType;
     switch (type) {
       case 'article':
@@ -315,9 +327,15 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
     }
   }
 
+  String get _loadingText =>
+      _isXiaoheihe ? xiaoheiheReaderLoading : zhihuReaderLoading;
+
+  String get _authorUnknownText =>
+      _isXiaoheihe ? xiaoheiheReaderAuthorUnknown : zhihuReaderAuthorUnknown;
+
   @override
   Widget build(BuildContext context) {
-    final _ReaderColors rc = _ReaderColors.of(context);
+    final _ReaderColors rc = _ReaderColors.of(context, widget.platform);
     if (widget.embedded) {
       return ColoredBox(
         color: rc.page,
@@ -576,20 +594,20 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
     final Widget badge = Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
-        color: rc.zhihuSoft,
+        color: rc.platformSoft,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(Icons.article_outlined, size: 14, color: rc.zhihuBlue),
+          Icon(Icons.article_outlined, size: 14, color: rc.platformAccent),
           const SizedBox(width: 5),
           Text(
             _typeLabel,
             style: TextStyle(
               fontSize: AppTextSize.xs,
               fontWeight: FontWeight.w600,
-              color: rc.zhihuBlue,
+              color: rc.platformAccent,
             ),
           ),
         ],
@@ -643,7 +661,7 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      authorName.isEmpty ? zhihuReaderAuthorUnknown : authorName,
+                      authorName.isEmpty ? _authorUnknownText : authorName,
                       style: TextStyle(
                         fontSize: AppTextSize.body,
                         fontWeight: FontWeight.w600,
@@ -694,13 +712,13 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
 
   Widget _buildAvatar(_ReaderColors rc, String name, String avatarUrl) {
     final String initial =
-        name.trim().isEmpty ? '知' : name.trim().substring(0, 1);
+        name.trim().isEmpty ? (_isXiaoheihe ? '黑' : '知') : name.trim().substring(0, 1);
     final Widget fallback = Container(
       width: 40,
       height: 40,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: rc.zhihuSoft,
+        color: rc.platformSoft,
         shape: BoxShape.circle,
       ),
       child: Text(
@@ -708,7 +726,7 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
         style: TextStyle(
           fontSize: AppTextSize.body,
           fontWeight: FontWeight.w700,
-          color: rc.zhihuBlue,
+          color: rc.platformAccent,
         ),
       ),
     );
@@ -830,12 +848,12 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
               height: 22,
               child: CircularProgressIndicator(
                 strokeWidth: 2.2,
-                color: rc.zhihuBlue,
+                color: rc.platformAccent,
               ),
             ),
             const SizedBox(height: 12),
             Text(
-              zhihuReaderLoading,
+              _loadingText,
               style: TextStyle(fontSize: AppTextSize.bodySm, color: rc.muted),
             ),
           ],
@@ -908,7 +926,7 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
           color: rc.quoteBg,
           borderRadius: BorderRadius.circular(8),
           border: Border(
-            left: BorderSide(color: rc.zhihuBlue, width: 3),
+            left: BorderSide(color: rc.platformAccent, width: 3),
           ),
         ),
         child: _richText(rc, block.spans, baseStyle: _bodyStyle(rc)),
@@ -1016,9 +1034,9 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
       }
       if (span.href != null && span.href!.isNotEmpty) {
         style = style.copyWith(
-          color: rc.zhihuBlue,
+          color: rc.platformAccent,
           decoration: TextDecoration.underline,
-          decorationColor: rc.zhihuBlue.withValues(alpha: 0.5),
+          decorationColor: rc.platformAccent.withValues(alpha: 0.5),
         );
       }
       children.add(TextSpan(text: span.text, style: style));
@@ -1075,7 +1093,7 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: rc.zhihuSoft,
+        color: rc.platformSoft,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Wrap(
@@ -1087,14 +1105,14 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Icon(Icons.thumb_up_alt_rounded,
-                    size: 16, color: rc.zhihuBlue),
+                    size: 16, color: rc.platformAccent),
                 const SizedBox(width: 6),
                 Text(
                   zhihuReaderVotesText(metrics.voteCount!),
                   style: TextStyle(
                     fontSize: AppTextSize.bodySm,
                     fontWeight: FontWeight.w600,
-                    color: rc.zhihuBlue,
+                    color: rc.platformAccent,
                   ),
                 ),
               ],
@@ -1104,14 +1122,14 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Icon(Icons.chat_bubble_outline_rounded,
-                    size: 16, color: rc.zhihuBlue),
+                    size: 16, color: rc.platformAccent),
                 const SizedBox(width: 6),
                 Text(
                   zhihuReaderCommentsText(metrics.commentCount!),
                   style: TextStyle(
                     fontSize: AppTextSize.bodySm,
                     fontWeight: FontWeight.w600,
-                    color: rc.zhihuBlue,
+                    color: rc.platformAccent,
                   ),
                 ),
               ],
@@ -1122,8 +1140,6 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
   }
 
   Widget _buildLocalPanel(_ReaderColors rc) {
-    final bool canRename =
-        widget.onRenameTitle != null && entry.rowId.isNotEmpty;
     final String collectedAt = entry.collectedAt == null
         ? timeUnknown
         : _formatTime(entry.collectedAt!);
@@ -1158,17 +1174,6 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
             spacing: 8,
             runSpacing: 8,
             children: <Widget>[
-              if (canRename)
-                OutlinedButton.icon(
-                  key: const ValueKey<String>('detail-rename-title'),
-                  onPressed: _renameTitle,
-                  icon: const Icon(Icons.edit_outlined, size: 16),
-                  label: const Text(renameTitleAction),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: rc.accent,
-                    side: BorderSide(color: rc.accent.withValues(alpha: 0.4)),
-                  ),
-                ),
               if (entry.url.isNotEmpty || (_doc?.sourceUrl.isNotEmpty ?? false))
                 OutlinedButton.icon(
                   key: const ValueKey<String>('zhihu-reader-copy-link'),
@@ -1218,6 +1223,11 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
             Icons.schedule_rounded,
             detailCollectedAtValue.replaceAll('{collectedAt}', collectedAt),
           ),
+          if (widget.syncUnits.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 18),
+            for (final DetailSyncUnit unit in widget.syncUnits)
+              _panelUnitRow(rc, unit),
+          ],
           if (entry.tags.isNotEmpty) ...<Widget>[
             const SizedBox(height: 18),
             _panelSectionTitle(rc, zhihuReaderTagsTitle),
@@ -1280,6 +1290,46 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
         ),
       );
 
+  Widget _panelUnitRow(_ReaderColors rc, DetailSyncUnit unit) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(Icons.sync_rounded, size: 15, color: rc.muted),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  unit.name,
+                  style: TextStyle(
+                    fontSize: AppTextSize.bodySm,
+                    height: 1.5,
+                    color: rc.text,
+                  ),
+                ),
+                if (unit.lastSync.isNotEmpty)
+                  Text(
+                    unit.lastSync,
+                    style: TextStyle(
+                      fontSize: AppTextSize.xs,
+                      height: 1.4,
+                      color: rc.muted,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _panelRow(_ReaderColors rc, IconData icon, String text) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -1317,49 +1367,6 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
     final DateTime? parsed = DateTime.tryParse(raw);
     if (parsed != null) return _formatTime(parsed);
     return raw.length >= 10 ? raw.substring(0, 10) : raw;
-  }
-}
-
-class _RenameDialog extends StatefulWidget {
-  const _RenameDialog({required this.initial});
-
-  final String initial;
-
-  @override
-  State<_RenameDialog> createState() => _RenameDialogState();
-}
-
-class _RenameDialogState extends State<_RenameDialog> {
-  late final TextEditingController _controller =
-      TextEditingController(text: widget.initial);
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text(renameTitleDialogTitle),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        decoration: const InputDecoration(labelText: renameTitleFieldLabel),
-        onSubmitted: (String value) => Navigator.of(context).pop(value.trim()),
-      ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text(renameTitleCancel),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
-          child: const Text(renameTitleSave),
-        ),
-      ],
-    );
   }
 }
 

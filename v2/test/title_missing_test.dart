@@ -73,7 +73,6 @@ class _StubClient extends ApiClient {
 Future<void> _pumpHome(
   WidgetTester tester,
   List<FavEntry> entries, {
-  Future<int> Function(String, String)? rename,
   Size size = const Size(900, 900),
 }) async {
   tester.view.physicalSize = size;
@@ -85,7 +84,6 @@ Future<void> _pumpHome(
       home: CollectHomePage(
         client: _StubClient(),
         loadEntries: () async => entries,
-        renameItemTitle: rename,
       ),
     ),
   );
@@ -101,19 +99,15 @@ Future<void> _switchToTable(WidgetTester tester) async {
 /// 详情页的真实入口是「添加链接」对话框的「去看看」）。
 Future<void> _pumpDetail(
   WidgetTester tester,
-  EntryDetail entry, {
-  Future<bool> Function(String newTitle)? onRenameTitle,
-}) async {
+  EntryDetail entry,
+) async {
   tester.view.physicalSize = const Size(900, 900);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
       theme: ThemeData(useMaterial3: true),
-      home: EntryDetailPage(
-        entry: entry,
-        onRenameTitle: onRenameTitle,
-      ),
+      home: EntryDetailPage(entry: entry),
     ),
   );
   // 详情页里有 TabBar，pumpAndSettle 会等不到「完全静止」；用固定几次 pump。
@@ -175,7 +169,6 @@ void main() {
           titleMissing: entry.titleMissing,
           rowId: entry.rowId,
         ),
-        onRenameTitle: (String newTitle) async => true,
       );
       // 详情页里占位标题出现两处：AppBar 标题 + 正文标题。
       expect(find.text(itemPlaceholderTitle), findsNWidgets(2));
@@ -289,8 +282,8 @@ void main() {
       await db.close();
     });
 
-    // ── 界面层（假回调）：改成功后标记消失、标题换成新标题 ────────────
-    testWidgets('改标题成功后：详情页标记消失、标题变成新标题', (WidgetTester tester) async {
+    // ── 界面层：所有平台不再提供改标题入口 ────────────────────────────
+    testWidgets('详情页不出现改标题入口', (WidgetTester tester) async {
       await _pumpDetail(
         tester,
         const EntryDetail(
@@ -299,76 +292,16 @@ void main() {
           titleMissing: true,
           rowId: 'row-1',
         ),
-        onRenameTitle: (String newTitle) async => true,
       );
-
-      // 进来时：占位标题，不显示催办标记。
-      expect(find.textContaining(linkAddPendingTitle), findsNothing);
-
-      await tester
-          .tap(find.byKey(const ValueKey<String>('detail-rename-title')));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), '用户改过的标题');
-      await tester.tap(find.text(renameTitleSave));
-      await tester.pumpAndSettle();
-
-      // 断言界面上看得见的东西：新标题在，催办标记始终不出现。
-      expect(find.textContaining(linkAddPendingTitle), findsNothing);
-      expect(find.text('用户改过的标题'), findsOneWidget);
-    });
-
-    testWidgets('写库没命中（返回 false）时，界面不改标题、标记保留', (WidgetTester tester) async {
-      await _pumpDetail(
-        tester,
-        const EntryDetail(
-          title: itemPlaceholderTitle,
-          platform: 'B站',
-          titleMissing: true,
-          rowId: 'row-missing',
-        ),
-        onRenameTitle: (String newTitle) async => false,
-      );
-      await tester
-          .tap(find.byKey(const ValueKey<String>('detail-rename-title')));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), '用户改过的标题');
-      await tester.tap(find.text(renameTitleSave));
-      await tester.pumpAndSettle();
-
-      // 失败：标题仍是占位（AppBar 标题 + 正文标题共 2 处），
-      // 不显示催办标记，并给了失败提示、界面没变成新标题。
-      expect(find.textContaining(linkAddPendingTitle), findsNothing);
-      expect(find.text(itemPlaceholderTitle), findsNWidgets(2));
-      expect(find.text(renameTitleFailed), findsOneWidget);
-      expect(find.text('用户改过的标题'), findsNothing);
-    });
-
-    testWidgets('没有库行（rowId 为空）时不出现改标题入口', (WidgetTester tester) async {
-      await _pumpDetail(
-        tester,
-        const EntryDetail(
-          title: itemPlaceholderTitle,
-          platform: 'B站',
-          titleMissing: true,
-          // rowId 留空 = 从 API 直读、没有库行。
-        ),
-        onRenameTitle: (String newTitle) async => true,
-      );
-      // 入口不存在——**不拼假 id 去写库**。
       expect(find.byKey(const ValueKey<String>('detail-rename-title')),
           findsNothing);
-      expect(find.text(renameTitleAction), findsNothing);
-      // 仍不显示催办标记。
+      expect(find.text('改标题'), findsNothing);
       expect(find.textContaining(linkAddPendingTitle), findsNothing);
     });
   });
 
   group('detail 模块的文案常量与登记值', () {
-    test('改标题入口的文案是已定义的常量（不是内联字面量）', () {
-      expect(renameTitleAction, '改标题');
-      expect(renameTitleSave, '保存');
-      expect(renameTitleCancel, '取消');
-      // 原常量保留用于文案库对齐，界面不再展示。
+    test('占位与标题待补常量保留用于文案库对齐', () {
       expect(itemPlaceholderTitle, '（无标题）');
       expect(linkAddPendingTitle, '标题待补');
     });

@@ -214,8 +214,8 @@ void main() {
       expect(first.authorUrl, 'https://www.xiaoheihe.cn/app/user/profile/12345');
       expect(first.url, 'https://www.xiaoheihe.cn/app/bbs/link/7001');
       expect(first.jumpUrl, 'https://www.xiaoheihe.cn/app/bbs/link/7001');
-      expect(first.collectedAt, isNull);
-      expect(first.timeConfidence, 'unknown');
+      expect(first.collectedAt, formatEpochSeconds(1767000000));
+      expect(first.timeConfidence, 'exact');
       expect(first.sourceFolderId, xiaoheiheAllFolderId);
       expect(first.sourceFolderName, xiaoheiheAllFolderName);
       expect(first.extra['topic'], '艾尔登法环');

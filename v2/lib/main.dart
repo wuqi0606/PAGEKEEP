@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 
 import 'adapters.dart';
 import 'api.dart';
+import 'content/xiaoheihe_content.dart';
 import 'content/zhihu_content.dart';
 import 'data_privacy.dart';
 import 'db.dart';
@@ -111,6 +112,7 @@ class StartupGate extends StatefulWidget {
     this.library,
     this.libraryPath,
     this.zhihuContentSource,
+    this.xiaoheiheContentSource,
     this.transport,
     this.themeMode = ThemeMode.system,
     this.onThemeModeChange,
@@ -147,6 +149,9 @@ class StartupGate extends StatefulWidget {
 
   /// 知乎正文内容源；为空且存在书库时使用真实抓取 + SQLite 缓存。
   final ZhihuContentSource? zhihuContentSource;
+
+  /// 小黑盒正文内容源；为空且存在书库时使用真实抓取 + SQLite 缓存。
+  final XiaoheiheContentService? xiaoheiheContentSource;
 
   /// 启动探活与知乎正文抓取使用的取数实现；测试可注入假实现。
   final HttpTransport? transport;
@@ -208,15 +213,6 @@ class _StartupGateState extends State<StartupGate> {
       );
     }
     return searchItems(library.db, keyword);
-  }
-
-  /// 详情页改标题（#232）：按行主键更新，**返回受影响行数**。
-  ///
-  /// 没有库时返回 0（改不动），调用方据此判失败、不假装成功。
-  Future<int> _renameItemTitle(String rowId, String newTitle) async {
-    final Library? library = widget.library;
-    if (library == null) return 0;
-    return library.items.updateItemTitle(rowId, newTitle);
   }
 
   /// 默认加载器：按已登录的平台跑真实同步管线（拉取 + 按 #179 写进真实库），
@@ -376,11 +372,17 @@ class _StartupGateState extends State<StartupGate> {
         }),
         linkAddRepository: widget.library?.linkAdd,
         searchEntries: _searchEntries,
-        renameItemTitle: _renameItemTitle,
         zhihuContentSource: widget.zhihuContentSource ??
             (widget.library == null
                 ? null
                 : ZhihuContentService(
+                    cache: widget.library!.contentCache,
+                    credentials: widget.storage,
+                  )),
+        xiaoheiheContentSource: widget.xiaoheiheContentSource ??
+            (widget.library == null
+                ? null
+                : XiaoheiheContentService(
                     cache: widget.library!.contentCache,
                     credentials: widget.storage,
                   )),
