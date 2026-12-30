@@ -1139,21 +1139,6 @@ class _CollectHomePageState extends State<CollectHomePage> {
                                 ),
                               ),
                             ),
-                            // 标题段可省略，**标记段不参与省略**（#231 §2.2）：
-                            // 标题被省略也不能把标记吃掉。
-                            if (entry.titleMissing)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                    left: 4, top: 1),
-                                child: Text(
-                                  '· $linkAddPendingTitle',
-                                  style: TextStyle(
-                                    fontSize: AppTextSize.xs,
-                                    fontWeight: FontWeight.w600,
-                                    color: p.warn,
-                                  ),
-                                ),
-                              ),
                           ],
                         ),
                         const SizedBox(height: 6),
@@ -1307,19 +1292,6 @@ class _CollectHomePageState extends State<CollectHomePage> {
                               ),
                             ),
                           ),
-                          // 标题段可省略，**标记段不参与省略**（#231 §2.2）。
-                          if (entry.titleMissing)
-                            Padding(
-                              padding: const EdgeInsets.only(left: 4),
-                              child: Text(
-                                '· $linkAddPendingTitle',
-                                style: TextStyle(
-                                  fontSize: AppTextSize.xs,
-                                  fontWeight: FontWeight.w600,
-                                  color: p.warn,
-                                ),
-                              ),
-                            ),
                         ],
                       ),
                     ),

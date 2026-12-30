@@ -400,13 +400,7 @@ void main() {
 
       final SyncBatch batch = await SyncPipeline(store: store).run(
         sources: <SyncSource>[
-          SyncSource.allFolders(ZhihuAdapter(
-            transport: _zhihuFake(<Map<String, Object?>>[
-              zhihuAnswer(id: 3, questionId: 555),
-            ]),
-            cookie: 'z_c0=x',
-            isAndroid: false,
-          )),
+          SyncSource.allFolders(_TitleAdapter(title: '')),
         ],
       );
       expect(batch.added, 1);
@@ -419,6 +413,30 @@ void main() {
       final Map<String, dynamic> extra =
           jsonDecode(row['extra'] as String) as Map<String, dynamic>;
       expect(extra['titleMissing'], isTrue);
+      await db.close();
+    });
+
+    test('旧库占位标题在下一次同步拿到真标题后自动回填，无需手动改', () async {
+      final String path = await _tempPath();
+      final Database db = await _open(path);
+      final SqliteSyncItemStore store = SqliteSyncItemStore(db);
+
+      await SyncPipeline(store: store).run(
+        sources: <SyncSource>[SyncSource.allFolders(_TitleAdapter(title: ''))],
+      );
+      expect((await _row(db, 'zhihu:3:favorite'))['title'], placeholderTitle);
+
+      final SyncBatch second = await SyncPipeline(store: store).run(
+        sources: <SyncSource>[
+          SyncSource.allFolders(_TitleAdapter(title: '自动回填的标题')),
+        ],
+      );
+      expect(second.updated, 1);
+      final Map<String, Object?> row = await _row(db, 'zhihu:3:favorite');
+      expect(row['title'], '自动回填的标题');
+      final Map<String, dynamic> extra =
+          jsonDecode(row['extra'] as String) as Map<String, dynamic>;
+      expect(extra['titleMissing'], isNull);
       await db.close();
     });
   });
@@ -578,7 +596,8 @@ void main() {
       final FavEntry zhihu = entries.firstWhere(
         (FavEntry e) => e.platform == '知乎',
       );
-      expect(zhihu.title, placeholderTitle);
+      expect(zhihu.title, '如何看待「e分之1」这种说法？');
+      expect(zhihu.titleMissing, isFalse);
       expect(zhihu.authorName, '17岁亚当');
       expect(zhihu.sourceFolderName, '我的收藏');
       await db.close();
@@ -660,4 +679,45 @@ void main() {
       await db.close();
     });
   });
+}
+
+
+/// 测试用适配器：可控制标题是否为空，用来验证标题占位与自动回填。
+class _TitleAdapter extends PlatformAdapter {
+  _TitleAdapter({required this.title});
+
+  final String title;
+
+  @override
+  String get platform => 'zhihu';
+
+  @override
+  String get label => '知乎';
+
+  @override
+  List<String> get requiredCookieKeys => const <String>['z_c0'];
+
+  @override
+  Future<LoginStatus> checkLogin() async => LoginStatus.valid;
+
+  @override
+  Future<List<RemoteFolder>> listFolders() async =>
+      const <RemoteFolder>[RemoteFolder(id: '1001', name: '我的收藏')];
+
+  @override
+  Future<FetchPage> fetchPage(RemoteFolder folder, int page) async {
+    if (page > 1) return const FetchPage(items: <PlatformItem>[]);
+    return FetchPage(items: <PlatformItem>[
+      PlatformItem(
+        platform: platform,
+        nativeId: '3',
+        sourceType: 'favorite',
+        title: title,
+        url: 'https://www.zhihu.com/question/555/answer/3',
+        jumpUrl: 'https://www.zhihu.com/question/555/answer/3',
+        sourceFolderId: folder.id,
+        sourceFolderName: folder.name,
+      ),
+    ]);
+  }
 }

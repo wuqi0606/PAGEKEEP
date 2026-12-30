@@ -63,7 +63,7 @@ FakeResponse biliPage(
 /// 字段布局照真实响应：顶层只有 `content` 与 `created`，条目的字段都在
 /// `content` 里（`content.id` / `content.created_time` 是秒级时间戳 /
 /// `content.question.id` / `content.author.name` / `content.excerpt`）。
-/// answer 类没有 title 字段。
+/// answer 类没有顶层 title，标题取 `content.question.title`。
 Map<String, Object?> zhihuAnswer({
   int id = 1987230940272013480,
   int? questionId = 1986615844910932809,
@@ -72,6 +72,7 @@ Map<String, Object?> zhihuAnswer({
   String excerpt = '因为e分之1就是所谓的倒霉常数。',
   String thumbnail = '',
   String? title,
+  String? questionTitle = '如何看待「e分之1」这种说法？',
 }) {
   return <String, Object?>{
     'content': <String, Object?>{
@@ -93,7 +94,11 @@ Map<String, Object?> zhihuAnswer({
       'voteup_count': 16663,
       'comment_count': 828,
       'excerpt': excerpt,
-      if (questionId != null) 'question': <String, Object?>{'id': questionId},
+      if (questionId != null)
+        'question': <String, Object?>{
+          'id': questionId,
+          if (questionTitle != null) 'title': questionTitle,
+        },
     },
     'created': '2025-12-24T10:39:37Z',
   };

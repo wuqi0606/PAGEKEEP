@@ -360,9 +360,6 @@ class _EntryDetailPageState extends State<EntryDetailPage> {
   /// 写失败时保持原样，标记也保留（它由库里的 `extra.titleMissing` 决定）。
   String? _renamedTitle;
 
-  /// 本次会话里是否已经改过标题（改过就不再显示「标题待补」）。
-  bool _renamed = false;
-
   EntryDetail get entry => widget.entry;
 
   /// 当前展示的标题：改过就显示新标题，否则显示条目原本的标题。
@@ -370,9 +367,6 @@ class _EntryDetailPageState extends State<EntryDetailPage> {
 
   /// 是否可以改标题：有保存回调、且这条有库行（`rowId` 非空）。
   bool get _canRename => widget.onRenameTitle != null && entry.rowId.isNotEmpty;
-
-  /// 标题缺不缺：原本缺、且这次会话里还没改过。
-  bool get _titleMissing => entry.titleMissing && !_renamed;
 
   /// 弹出输入框改标题；保存成功才更新界面，失败提示且标记保留。
   Future<void> _renameTitle() async {
@@ -394,7 +388,6 @@ class _EntryDetailPageState extends State<EntryDetailPage> {
     }
     setState(() {
       _renamedTitle = input;
-      _renamed = true;
     });
   }
 
@@ -602,25 +595,6 @@ class _EntryDetailPageState extends State<EntryDetailPage> {
           ],
         ],
       ),
-      // 详情页的「标题待补」标记：**标题下方单独一行**（#231 §3），muted、
-      // 不是错误态、**不可点**（用 Text 而不是按钮）。
-      if (_titleMissing) ...<Widget>[
-        const SizedBox(height: 4),
-        Row(
-          children: <Widget>[
-            Icon(Icons.info_outline, size: 14, color: p.warn),
-            const SizedBox(width: 4),
-            Text(
-              linkAddPendingTitle,
-              style: TextStyle(
-                fontSize: AppTextSize.sm,
-                fontWeight: FontWeight.w600,
-                color: p.warn,
-              ),
-            ),
-          ],
-        ),
-      ],
       const SizedBox(height: AppSpacing.s3),
       CmpSurface(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

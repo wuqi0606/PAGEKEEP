@@ -1,4 +1,5 @@
-// #232 验收断言 TM-01…TM-06：占位标题与「标题待补」标记落到界面。
+// 标题缺失数据仍保留占位与 extra.titleMissing，界面不再催办用户手动补标题；
+// 改标题只作为主动重命名入口，真库写成功后仍清掉 extra.titleMissing。
 //
 // 期望值一律独立算出来：文案从 link_add.dart 的常量引用（与 copy/ui-strings.json
 // 逐字相同），命中/标题写死具体值，**不用被测对象自己的返回值拼期望**。
@@ -121,8 +122,8 @@ Future<void> _pumpDetail(
 }
 
 void main() {
-  group('TM-01/TM-03 列表两套版式的标记', () {
-    testWidgets('占位条目在卡片视图与表格视图都显示「标题待补」', (WidgetTester tester) async {
+  group('列表两套版式不显示标题催办标记', () {
+    testWidgets('占位条目在卡片视图与表格视图都不显示「标题待补」', (WidgetTester tester) async {
       await _pumpHome(tester, <FavEntry>[
         const FavEntry(
           id: 'p1',
@@ -131,12 +132,13 @@ void main() {
           titleMissing: true,
         ),
       ]);
-      // 卡片视图
-      // #268：列表标记按规格 §2.2 形如「· 标题待补」，`·` 是结构字符拼在字符串里。
-      expect(find.text('· $linkAddPendingTitle'), findsOneWidget);
+      // 卡片视图：标题仍显示占位，但不出现催办标记。
+      expect(find.text(itemPlaceholderTitle), findsOneWidget);
+      expect(find.textContaining(linkAddPendingTitle), findsNothing);
       // 表格视图
       await _switchToTable(tester);
-      expect(find.text('· $linkAddPendingTitle'), findsOneWidget);
+      expect(find.text(itemPlaceholderTitle), findsOneWidget);
+      expect(find.textContaining(linkAddPendingTitle), findsNothing);
     });
 
     testWidgets('有真标题的条目，列表两套版式都没有标记', (WidgetTester tester) async {
@@ -144,15 +146,15 @@ void main() {
         const FavEntry(id: 'r1', title: '真标题条目', platform: 'B站'),
       ]);
       expect(find.text('真标题条目'), findsOneWidget);
-      expect(find.text('· $linkAddPendingTitle'), findsNothing);
+      expect(find.textContaining(linkAddPendingTitle), findsNothing);
       await _switchToTable(tester);
       expect(find.text('真标题条目'), findsOneWidget);
-      expect(find.text('· $linkAddPendingTitle'), findsNothing);
+      expect(find.textContaining(linkAddPendingTitle), findsNothing);
     });
   });
 
-  group('TM-02 详情页标记', () {
-    testWidgets('详情页标题下方也显示标记，与列表同时存在', (WidgetTester tester) async {
+  group('详情页不显示标题催办标记', () {
+    testWidgets('详情页只显示占位标题，与列表一致不显示催办标记', (WidgetTester tester) async {
       const FavEntry entry = FavEntry(
         id: 'p1',
         rowId: 'row-1',
@@ -160,11 +162,11 @@ void main() {
         platform: 'B站',
         titleMissing: true,
       );
-      // 列表一侧：卡片视图带标记。
+      // 列表一侧：卡片视图不显示催办标记。
       await _pumpHome(tester, <FavEntry>[entry]);
-      expect(find.text('· $linkAddPendingTitle'), findsOneWidget);
+      expect(find.textContaining(linkAddPendingTitle), findsNothing);
 
-      // 详情页一侧：同一条数据的标记也在（两根线都通）。
+      // 详情页一侧：不显示催办标记。
       await _pumpDetail(
         tester,
         EntryDetail(
@@ -177,12 +179,12 @@ void main() {
       );
       // 详情页里占位标题出现两处：AppBar 标题 + 正文标题。
       expect(find.text(itemPlaceholderTitle), findsNWidgets(2));
-      expect(find.text(linkAddPendingTitle), findsOneWidget);
+      expect(find.textContaining(linkAddPendingTitle), findsNothing);
     });
   });
 
-  group('TM-04 两种情形一眼能分辨', () {
-    testWidgets('占位与猜的标题，标记文字相同、标题文字不同', (WidgetTester tester) async {
+  group('两种缺失情形都不催办', () {
+    testWidgets('占位与猜的标题都只展示自身文字，不显示催办标记', (WidgetTester tester) async {
       await _pumpHome(tester, <FavEntry>[
         const FavEntry(
           id: 'p1',
@@ -197,8 +199,8 @@ void main() {
           titleMissing: true,
         ),
       ]);
-      // 两条都带标记。
-      expect(find.text('· $linkAddPendingTitle'), findsNWidgets(2));
+      // 两条都不显示催办标记。
+      expect(find.textContaining(linkAddPendingTitle), findsNothing);
       // 标题段一个显示占位、一个显示猜到的文字（写死具体值）。
       expect(find.text(itemPlaceholderTitle), findsOneWidget);
       expect(find.text('从分享文本猜的标题'), findsOneWidget);
@@ -207,8 +209,8 @@ void main() {
     });
   });
 
-  group('TM-05 标题被省略也不吃掉标记', () {
-    testWidgets('超长标题被省略时，标记仍然显示', (WidgetTester tester) async {
+  group('超长占位标题也不显示催办标记', () {
+    testWidgets('超长标题被省略时，不出现催办标记', (WidgetTester tester) async {
       final String longTitle = '很长的标题' * 30;
       await _pumpHome(tester, <FavEntry>[
         FavEntry(
@@ -218,14 +220,13 @@ void main() {
           titleMissing: true,
         ),
       ]);
-      // 标记段不参与省略：标题被 maxLines:1 截断，标记照样在。
-      expect(find.text('· $linkAddPendingTitle'), findsOneWidget);
+      expect(find.textContaining(linkAddPendingTitle), findsNothing);
       await _switchToTable(tester);
-      expect(find.text('· $linkAddPendingTitle'), findsOneWidget);
+      expect(find.textContaining(linkAddPendingTitle), findsNothing);
     });
   });
 
-  group('TM-06 详情页改标题后标记消失', () {
+  group('TM-06 详情页主动改标题与数据清理', () {
     // ── 数据层（真库）：库里真的改了、标记真的清了 ──────────────────
     //
     // 这几条**不放进组件测试**：组件测试跑在假时钟里，真实数据库 I/O 不会完成，
@@ -301,8 +302,8 @@ void main() {
         onRenameTitle: (String newTitle) async => true,
       );
 
-      // 进来时：占位标题 + 标记。
-      expect(find.text(linkAddPendingTitle), findsOneWidget);
+      // 进来时：占位标题，不显示催办标记。
+      expect(find.textContaining(linkAddPendingTitle), findsNothing);
 
       await tester
           .tap(find.byKey(const ValueKey<String>('detail-rename-title')));
@@ -311,8 +312,8 @@ void main() {
       await tester.tap(find.text(renameTitleSave));
       await tester.pumpAndSettle();
 
-      // 断言界面上看得见的东西：标记没了、新标题在（写死具体值）。
-      expect(find.text(linkAddPendingTitle), findsNothing);
+      // 断言界面上看得见的东西：新标题在，催办标记始终不出现。
+      expect(find.textContaining(linkAddPendingTitle), findsNothing);
       expect(find.text('用户改过的标题'), findsOneWidget);
     });
 
@@ -334,9 +335,9 @@ void main() {
       await tester.tap(find.text(renameTitleSave));
       await tester.pumpAndSettle();
 
-      // 失败：标记保留、标题仍是占位（AppBar 标题 + 正文标题共 2 处），
-      // 并给了失败提示、界面没变成新标题。
-      expect(find.text(linkAddPendingTitle), findsOneWidget);
+      // 失败：标题仍是占位（AppBar 标题 + 正文标题共 2 处），
+      // 不显示催办标记，并给了失败提示、界面没变成新标题。
+      expect(find.textContaining(linkAddPendingTitle), findsNothing);
       expect(find.text(itemPlaceholderTitle), findsNWidgets(2));
       expect(find.text(renameTitleFailed), findsOneWidget);
       expect(find.text('用户改过的标题'), findsNothing);
@@ -357,8 +358,8 @@ void main() {
       expect(find.byKey(const ValueKey<String>('detail-rename-title')),
           findsNothing);
       expect(find.text(renameTitleAction), findsNothing);
-      // 但标记照常显示。
-      expect(find.text(linkAddPendingTitle), findsOneWidget);
+      // 仍不显示催办标记。
+      expect(find.textContaining(linkAddPendingTitle), findsNothing);
     });
   });
 
@@ -367,7 +368,7 @@ void main() {
       expect(renameTitleAction, '改标题');
       expect(renameTitleSave, '保存');
       expect(renameTitleCancel, '取消');
-      // 占位与标记按名引用 link_add.dart 的常量。
+      // 原常量保留用于文案库对齐，界面不再展示。
       expect(itemPlaceholderTitle, '（无标题）');
       expect(linkAddPendingTitle, '标题待补');
     });

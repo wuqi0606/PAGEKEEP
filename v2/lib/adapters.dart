@@ -386,7 +386,8 @@ class BilibiliAdapter extends PlatformAdapter {
 ///
 /// 端点与字段口径来自 #189 实测与 #142 §3.4：
 /// - `favlists` 端点**只要 Cookie 就通，不需要 `x-zse-96`**（#189 §3.1 实测）；
-/// - 夹内条目 `answer` 类 `title` 为空是平台字段特性，按 #179 §6 空壳规则处理。
+/// - 夹内条目 `answer` 类的 `title` 来自 `question.title`，文章类取 `title`，
+///   两者都缺失时退回摘要，避免把平台正常条目当「无标题」。
 class ZhihuAdapter extends PlatformAdapter {
   ZhihuAdapter({
     required this.transport,
@@ -502,13 +503,26 @@ class ZhihuAdapter extends PlatformAdapter {
         (content['author'] as Map<String, dynamic>?) ??
             (object['author'] as Map<String, dynamic>?) ??
             const <String, dynamic>{};
+    final Map<String, dynamic>? contentQuestion =
+        content['question'] as Map<String, dynamic>?;
+    final Map<String, dynamic>? objectQuestion =
+        object['question'] as Map<String, dynamic>?;
+    final String summary = nullIfEmpty(asText(content['excerpt'])) ??
+        nullIfEmpty(asText(object['excerpt'])) ??
+        '';
+    final String title = _firstNonEmpty(<Object?>[
+      content['title'],
+      contentQuestion?['title'],
+      object['title'],
+      objectQuestion?['title'],
+    ]);
     return PlatformItem(
       platform: platform,
       nativeId: nativeId,
       sourceType: 'favorite',
-      // answer 类没有 title 字段（实测：data[] 顶层只有 content 与 created），
-      // 空标题按 #179 §6 空壳规则处理，不是数据错误。
-      title: asText(content['title']),
+      // answer 类没有顶层 title，标题取 question.title（如「如何看待……」）；
+      // 文章类取 content.title；都没有时用摘要兜底，避免用户手动补标题。
+      title: title.isEmpty ? summary : title,
       url: url,
       jumpUrl: buildJumpUrl(
         platform: platform,
@@ -516,7 +530,7 @@ class ZhihuAdapter extends PlatformAdapter {
         url: url,
         isAndroid: isAndroid,
       ),
-      summary: nullIfEmpty(asText(content['excerpt'])),
+      summary: nullIfEmpty(summary),
       coverUrl: nullIfEmpty(asText(content['thumbnail'])),
       authorName: nullIfEmpty(asText(author['name'])),
       authorUrl: nullIfEmpty(asText(author['url'])),
@@ -535,6 +549,14 @@ class ZhihuAdapter extends PlatformAdapter {
         'itemCount': folder.count,
       },
     );
+  }
+
+  static String _firstNonEmpty(List<Object?> values) {
+    for (final Object? value in values) {
+      final String text = asText(value).trim();
+      if (text.isNotEmpty) return text;
+    }
+    return '';
   }
 
   String? _questionId(

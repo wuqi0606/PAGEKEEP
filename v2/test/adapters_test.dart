@@ -246,7 +246,7 @@ void main() {
       );
     });
 
-    test('夹内条目按 #142 映射；answer 类没有 title 字段（由写入层按 #179 §6 补占位）', () async {
+    test('夹内条目按 #142 映射；answer 标题取 question.title，摘要仍保留', () async {
       final FakeTransport transport = FakeTransport(<(String, FakeResponse)>[
         (
           '/api/v4/collections/1001/items',
@@ -277,8 +277,8 @@ void main() {
       expect(item.nativeId, '1987230940272013480');
       expect(item.id, 'zhihu:1987230940272013480:favorite');
       expect(item.contentKey, 'zhihu:1987230940272013480');
-      // answer 类没有标题：这是平台字段特性，不是数据错误。
-      expect(item.title, isEmpty);
+      // answer 类没有顶层 title，标题取 content.question.title。
+      expect(item.title, '如何看待「e分之1」这种说法？');
       expect(
         item.url,
         'https://www.zhihu.com/question/1986615844910932809/answer/1987230940272013480',
@@ -293,6 +293,41 @@ void main() {
       expect(item.status, 'available');
       expect(item.favoriteState, 'on');
       expect(item.likeState, 'unknown');
+    });
+
+    test('文章类优先用 content.title；标题为空时用摘要兜底', () async {
+      Future<PlatformItem> fetchOne(Map<String, Object?> raw) async {
+        final FakeTransport transport = FakeTransport(<(String, FakeResponse)>[
+          (
+            '/api/v4/collections/1001/items',
+            FakeResponse.json(<String, Object?>{
+              'data': <Object?>[raw],
+              'paging': <String, Object?>{'is_end': true},
+            }),
+          ),
+        ]);
+        final ZhihuAdapter adapter = ZhihuAdapter(
+          transport: transport,
+          cookie: 'z_c0=x',
+          isAndroid: false,
+        );
+        return (await adapter.fetchItems(
+          const RemoteFolder(id: '1001', name: '我的收藏'),
+        )).single;
+      }
+
+      final PlatformItem article = await fetchOne(zhihuAnswer(
+        title: '文章标题',
+        questionTitle: '问题标题',
+      ));
+      expect(article.title, '文章标题');
+
+      final PlatformItem fallback = await fetchOne(zhihuAnswer(
+        questionTitle: null,
+        excerpt: '知乎回答摘要兜底',
+      ));
+      expect(fallback.title, '知乎回答摘要兜底');
+      expect(fallback.summary, '知乎回答摘要兜底');
     });
 
     test('缺 questionId 就没有可跳转链接（#142 §5.2 红线：拼不出就不给）', () async {

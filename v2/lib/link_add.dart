@@ -686,8 +686,8 @@ class _AddLinkDialogState extends State<AddLinkDialog> {
                         const SizedBox(height: AppSpacing.s2),
                         Text(
                           draft.title == null || draft.title!.isEmpty
-                              ? '$itemPlaceholderTitle · $linkAddPendingTitle'
-                              : '${draft.title} · $linkAddPendingTitle',
+                              ? itemPlaceholderTitle
+                              : draft.title!,
                           style: TextStyle(
                             fontSize: AppTextSize.bodySm,
                             color: p.muted,
