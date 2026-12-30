@@ -27,13 +27,12 @@ class _QueueTransport implements HttpTransport {
   }
 }
 
-Map<String, Object?> _okPage(List<Map<String, Object?>> links, {int? total}) =>
+Map<String, Object?> _okPage(List<Map<String, Object?>> links, {int totalPage = 1}) =>
     <String, Object?>{
       'status': 'ok',
-      'result': <String, Object?>{
-        'total': total ?? links.length,
-        'links': links,
-      },
+      'msg': '',
+      'result': links,
+      'total_page': totalPage,
     };
 
 HttpTextResponse _json(Object body) =>
@@ -177,14 +176,14 @@ void main() {
           <String, Object?>{'linkid': '${7100 + i}', 'title': '填充$i'},
       ];
       final _QueueTransport transport = _QueueTransport(<HttpTextResponse>[
-        _json(_okPage(firstPage, total: 21)),
+        _json(_okPage(firstPage, totalPage: 2)),
         _json(_okPage(<Map<String, Object?>>[
           <String, Object?>{
             'linkid': '7200',
             'title': '',
             'description': '<b>只有描述</b>',
           },
-        ], total: 21)),
+        ], totalPage: 2)),
       ]);
       final XiaoheiheAdapter adapter = XiaoheiheAdapter(
         transport: transport,
@@ -199,8 +198,9 @@ void main() {
 
       final FetchPage page1 = await adapter.fetchPage(folder, 1);
       expect(page1.items, hasLength(20));
+      // 真实响应首页可能不足 limit（20 < 100），应继续按顶层 total_page 翻页。
       expect(page1.hasMore, isTrue);
-      expect(transport.requests.first.queryParameters['limit'], '20');
+      expect(transport.requests.first.queryParameters['limit'], '100');
       expect(transport.requests.first.queryParameters['offset'], '0');
       expect(transport.requests.first.queryParameters['userid'], '555');
 
@@ -235,7 +235,7 @@ void main() {
       expect(page2.items, hasLength(1));
       expect(page2.items.single.title, '只有描述');
       expect(page2.hasMore, isFalse);
-      expect(transport.requests[1].queryParameters['offset'], '20');
+      expect(transport.requests[1].queryParameters['offset'], '100');
     });
 
     test('安卓端 jumpUrl 走 heybox scheme，桌面端回退网页', () {

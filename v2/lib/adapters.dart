@@ -783,7 +783,9 @@ class XiaoheiheAdapter extends PlatformAdapter {
 
   @override
   Future<FetchPage> fetchPage(RemoteFolder folder, int page) async {
-    const int pageSize = 20;
+    // 线上接口单页返回条数会少于 limit（被过滤/不可见的条目），
+    // 不能按「本页条数 < pageSize」判断结束；总页数在顶层 total_page。
+    const int pageSize = 100;
     final String heyboxId = _heyboxId;
     if (heyboxId.isEmpty) return const FetchPage(items: <PlatformItem>[]);
     final int offset = (page - 1) * pageSize;
@@ -814,9 +816,9 @@ class XiaoheiheAdapter extends PlatformAdapter {
       final PlatformItem? item = _toItem(raw, folder);
       if (item != null) items.add(item);
     }
-    final int total = _readTotal(rawResult);
-    final bool hasMore = rawList.length >= pageSize &&
-        (total <= 0 || offset + rawList.length < total);
+    final int totalPage = _readTotalPage(body);
+    final bool hasMore =
+        totalPage > 0 ? page < totalPage : rawList.length >= pageSize;
     return FetchPage(items: items, hasMore: hasMore);
   }
 
@@ -944,6 +946,12 @@ class XiaoheiheAdapter extends PlatformAdapter {
             thumbs.length > imgs.length ? thumbs.length : imgs.length,
       },
     );
+  }
+
+  static int _readTotalPage(Map<String, dynamic> body) {
+    final Object? value = body['total_page'] ?? body['totalPage'];
+    final int? parsed = value is int ? value : int.tryParse(asText(value));
+    return parsed != null && parsed >= 0 ? parsed : 0;
   }
 
   static int _readTotal(Object? rawResult) {
