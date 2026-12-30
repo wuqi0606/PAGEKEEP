@@ -3,24 +3,10 @@ library;
 
 import 'dart:convert';
 
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:drift/drift.dart';
 
+import '../data/db/database.dart';
 import 'document.dart';
-
-/// 创建正文缓存表（schema v8）。
-Future<void> createItemContentTable(Database db) async {
-  await db.execute('''
-    CREATE TABLE IF NOT EXISTS item_content (
-      item_id TEXT PRIMARY KEY,
-      platform TEXT NOT NULL,
-      content_type TEXT NOT NULL,
-      title TEXT,
-      payload_json TEXT NOT NULL,
-      fetched_at TEXT NOT NULL,
-      content_status TEXT NOT NULL
-    )
-  ''');
-}
 
 abstract class ContentCache {
   Future<ContentDocument?> read(String itemId);
@@ -33,28 +19,24 @@ abstract class ContentCache {
 class SqliteContentCache implements ContentCache {
   SqliteContentCache(this.db);
 
-  final Database db;
+  final AppDatabase db;
 
   @override
   Future<ContentDocument?> read(String itemId) async {
-    final List<Map<String, Object?>> rows = await db.query(
-      'item_content',
-      where: 'item_id = ?',
-      whereArgs: <Object?>[itemId],
-      limit: 1,
-    );
-    if (rows.isEmpty) return null;
-    final Object? raw = rows.first['payload_json'];
-    if (raw is! String || raw.isEmpty) return null;
+    final ItemContentRow? row = await (db.select(db.itemContents)
+          ..where((ItemContents t) => t.itemId.equals(itemId))
+          ..limit(1))
+        .getSingleOrNull();
+    if (row == null) return null;
+    final String raw = row.payloadJson;
+    if (raw.isEmpty) return null;
     try {
       final Object? decoded = jsonDecode(raw);
       if (decoded is! Map) return null;
       final ContentDocument doc = ContentDocument.fromJson(
         Map<String, dynamic>.from(decoded),
       );
-      return doc.copyWith(
-        fetchedAt: doc.fetchedAt ?? rows.first['fetched_at'] as String?,
-      );
+      return doc.copyWith(fetchedAt: doc.fetchedAt ?? row.fetchedAt);
     } catch (_) {
       return null;
     }
@@ -65,24 +47,25 @@ class SqliteContentCache implements ContentCache {
     final String fetchedAt =
         document.fetchedAt ?? DateTime.now().toUtc().toIso8601String();
     final ContentDocument stored = document.copyWith(fetchedAt: fetchedAt);
-    await db.insert(
-      'item_content',
-      <String, Object?>{
-        'item_id': itemId,
-        'platform': stored.platform,
-        'content_type': stored.contentType,
-        'title': stored.title,
-        'payload_json': jsonEncode(stored.toJson()),
-        'fetched_at': fetchedAt,
-        'content_status': stored.contentStatus,
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.into(db.itemContents).insert(
+          ItemContentsCompanion(
+            itemId: Value<String>(itemId),
+            platform: Value<String>(stored.platform),
+            contentType: Value<String>(stored.contentType),
+            title: Value<String?>(stored.title),
+            payloadJson: Value<String>(jsonEncode(stored.toJson())),
+            fetchedAt: Value<String>(fetchedAt),
+            contentStatus: Value<String>(stored.contentStatus),
+          ),
+          mode: InsertMode.replace,
+        );
   }
 
   @override
   Future<void> delete(String itemId) async {
-    await db.delete('item_content', where: 'item_id = ?', whereArgs: <Object?>[itemId]);
+    await (db.delete(db.itemContents)
+          ..where((ItemContents t) => t.itemId.equals(itemId)))
+        .go();
   }
 }
 

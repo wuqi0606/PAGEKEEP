@@ -11,6 +11,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'drift_test_compat.dart';
+
 import 'package:bookmarkhub_android/api.dart';
 import 'package:bookmarkhub_android/db.dart';
 import 'package:bookmarkhub_android/item_detail.dart';
@@ -18,7 +20,7 @@ import 'package:bookmarkhub_android/link_add.dart';
 import 'package:bookmarkhub_android/models.dart';
 import 'package:bookmarkhub_android/ui.dart';
 
-Future<Database> _openDb() async {
+Future<AppDatabase> _openDb() async {
   sqfliteFfiInit();
   final Directory dir = await Directory.systemTemp.createTemp('bh_232');
   return openLibraryWithBackup(
@@ -225,7 +227,7 @@ void main() {
     // 这几条**不放进组件测试**：组件测试跑在假时钟里，真实数据库 I/O 不会完成，
     // `pumpAndSettle` 会一直挂着（实测 10 分钟超时）。与 #221 那次同一个教训。
     test('真库：updateItemTitle 改标题并清掉 extra.titleMissing，从库里读回来验证', () async {
-      final Database db = await _openDb();
+      final AppDatabase db = await _openDb();
       await db.insert('items', _row(id: 'row-1', title: itemPlaceholderTitle));
 
       // 前置：造出来的这条确实是「标题待补」。
@@ -251,7 +253,7 @@ void main() {
     });
 
     test('真库：命中 0 行时返回 0（不存在的行改不动，原行不动）', () async {
-      final Database db = await _openDb();
+      final AppDatabase db = await _openDb();
       await db.insert('items', _row(id: 'row-1', title: itemPlaceholderTitle));
       final int affected =
           await SqliteItemRepository(db).updateItemTitle('不存在的主键', '新标题');
@@ -264,7 +266,7 @@ void main() {
     });
 
     test('真库：extra 里的其余字段原样保留，只去掉 titleMissing', () async {
-      final Database db = await _openDb();
+      final AppDatabase db = await _openDb();
       final Map<String, Object?> row =
           _row(id: 'row-2', title: itemPlaceholderTitle);
       // 手动添加的条目 extra 里还带 manual: true。

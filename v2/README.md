@@ -39,3 +39,28 @@ flutter build apk --debug
   `google()`/`mavenCentral()` 之前（坐标一致，CI 上同样可用）。
 - **Flutter SDK 路径**：`flutter.properties` 当前指向 `C:/Users/Lolit/devtools/flutter-gitee/flutter`，
   换机器时改这一行即可。
+
+## 数据层（drift）
+
+- 表结构与 schema 版本在 `lib/data/db/tables.dart`、`lib/data/db/database.dart`（`AppDatabase`，schema v8 不变）。
+- 生成代码 `lib/data/db/database.g.dart` 由 drift 生成，修改表定义或迁移后需重新生成：
+
+```powershell
+cd v2
+dart run build_runner build
+```
+
+- 连接沿用 `drift_sqflite`：Android/iOS 走 sqflite 平台实现，Windows/测试走 `sqflite_common_ffi`；
+  升级前的文件备份与失败回退仍由 `openLibraryWithBackup` 负责。
+- 检索（`json_each`、动态平台显示名 `CASE`）属于 drift 类型化查询无法直接表达的部分，
+  走 `AppDatabase.customSelect` 参数绑定；其余读写走 drift 类型化表/Companion。
+
+## 内容模型（sealed + json_serializable）
+
+- `lib/content/document.dart` 中 `ContentBlock` 为 `sealed class`，七种块变体均为 `final class`；
+  阅读页渲染与 `ContentDocument.readMinutes` 使用穷举 `switch`，新增块类型时由编译器提醒补分支。
+- `ContentSpan`、`ContentAuthor`、`ContentMetrics`、`ContentDocument` 的 JSON 映射由
+  `json_serializable` 生成到 `lib/content/document.g.dart`，修改模型字段后需重新执行上面的
+  `dart run build_runner build`。
+- 多态入口仍由手写 `ContentBlock.fromJson` 负责分派，未知 `type` 回退为 `ParagraphBlock`；
+  序列化继续省略默认样式与空可选字段，兼容历史 `item_content.payload_json` 缓存。

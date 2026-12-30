@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'drift_test_compat.dart';
+
 import 'package:bookmarkhub_android/adapters.dart';
 import 'package:bookmarkhub_android/api.dart';
 import 'package:bookmarkhub_android/db.dart';
@@ -13,7 +15,7 @@ import 'package:bookmarkhub_android/link_add.dart';
 import 'package:bookmarkhub_android/models.dart';
 import 'package:bookmarkhub_android/ui.dart';
 
-Future<Database> _openDb() async {
+Future<AppDatabase> _openDb() async {
   sqfliteFfiInit();
   final Directory dir = await Directory.systemTemp.createTemp('bh_link_add');
   return openLibraryWithBackup(
@@ -102,7 +104,7 @@ void main() {
     });
 
     test('识别结果用户可以改平台，改了按那个平台的 id 规则重算', () async {
-      final Database db = await _openDb();
+      final AppDatabase db = await _openDb();
       final LinkAddService service =
           LinkAddService(SqliteLinkAddRepository(db));
       final LinkAddDraft? draft = service.parse(
@@ -151,7 +153,7 @@ void main() {
 
   group('去重（#199 §5.2）', () {
     test('同一条链接再添加一次：不重复插入，给「已收藏」提示', () async {
-      final Database db = await _openDb();
+      final AppDatabase db = await _openDb();
       final SqliteLinkAddRepository repository = SqliteLinkAddRepository(db);
       final LinkAddService service = LinkAddService(repository);
 
@@ -176,7 +178,7 @@ void main() {
 
   group('标题降级（#199 §4.1）', () {
     test('分享文本里链接前的文字当标题候选，并标「标题待补」', () async {
-      final Database db = await _openDb();
+      final AppDatabase db = await _openDb();
       final LinkAddService service =
           LinkAddService(SqliteLinkAddRepository(db));
       final LinkAddDraft? draft = service.parse(
@@ -195,7 +197,7 @@ void main() {
     });
 
     test('没有标题候选时用占位「（无标题）」，链接本身不丢', () async {
-      final Database db = await _openDb();
+      final AppDatabase db = await _openDb();
       final LinkAddService service =
           LinkAddService(SqliteLinkAddRepository(db));
       final LinkAddDraft? draft =
@@ -213,7 +215,7 @@ void main() {
 
   group('入库可见（#199 §4.4）', () {
     test('写进真实库后收藏箱立刻能看到，字段按 #199 §4.4', () async {
-      final Database db = await _openDb();
+      final AppDatabase db = await _openDb();
       final SqliteLinkAddRepository repository = SqliteLinkAddRepository(db);
       final LinkAddService service = LinkAddService(repository);
 

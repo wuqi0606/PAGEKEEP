@@ -5,7 +5,12 @@
 /// 「采集 + 解析」，不需要改动阅读器外壳。
 library;
 
+import 'package:json_annotation/json_annotation.dart';
+
+part 'document.g.dart';
+
 /// 正文中的一段内联样式片段。
+@JsonSerializable()
 class ContentSpan {
   const ContentSpan({
     required this.text,
@@ -15,31 +20,38 @@ class ContentSpan {
     this.href,
   });
 
+  factory ContentSpan.fromJson(Map<String, dynamic> json) =>
+      _$ContentSpanFromJson(json);
+
+  @JsonKey(defaultValue: '')
   final String text;
+
+  @JsonKey(fromJson: _decodeBool)
   final bool bold;
+
+  @JsonKey(fromJson: _decodeBool)
   final bool italic;
+
+  @JsonKey(fromJson: _decodeBool)
   final bool code;
+
   final String? href;
 
-  Map<String, Object?> toJson() => <String, Object?>{
-        'text': text,
-        if (bold) 'bold': true,
-        if (italic) 'italic': true,
-        if (code) 'code': true,
-        if (href != null && href!.isNotEmpty) 'href': href,
-      };
-
-  static ContentSpan fromJson(Map<String, dynamic> json) => ContentSpan(
-        text: (json['text'] as String?) ?? '',
-        bold: json['bold'] == true,
-        italic: json['italic'] == true,
-        code: json['code'] == true,
-        href: json['href'] as String?,
-      );
+  Map<String, Object?> toJson() {
+    final Map<String, Object?> json = _$ContentSpanToJson(this);
+    if (!bold) json.remove('bold');
+    if (!italic) json.remove('italic');
+    if (!code) json.remove('code');
+    if (href == null || href!.isEmpty) json.remove('href');
+    return json;
+  }
 }
 
 /// 正文内容块基类。
-abstract class ContentBlock {
+///
+/// 使用 `sealed` 约束全部变体都在本文件内定义，新增内容块时所有
+/// `switch (block)` 都会在编译期要求补齐分支，避免漏掉渲染或统计。
+sealed class ContentBlock {
   const ContentBlock();
 
   String get type;
@@ -94,7 +106,7 @@ abstract class ContentBlock {
   }
 }
 
-class ParagraphBlock extends ContentBlock {
+final class ParagraphBlock extends ContentBlock {
   const ParagraphBlock(this.spans);
 
   final List<ContentSpan> spans;
@@ -109,7 +121,7 @@ class ParagraphBlock extends ContentBlock {
       };
 }
 
-class HeadingBlock extends ContentBlock {
+final class HeadingBlock extends ContentBlock {
   const HeadingBlock({required this.text, this.level = 2});
 
   final String text;
@@ -126,7 +138,7 @@ class HeadingBlock extends ContentBlock {
       };
 }
 
-class QuoteBlock extends ContentBlock {
+final class QuoteBlock extends ContentBlock {
   const QuoteBlock({required this.spans});
 
   final List<ContentSpan> spans;
@@ -141,7 +153,7 @@ class QuoteBlock extends ContentBlock {
       };
 }
 
-class ImageBlock extends ContentBlock {
+final class ImageBlock extends ContentBlock {
   const ImageBlock({
     required this.url,
     this.width,
@@ -167,7 +179,7 @@ class ImageBlock extends ContentBlock {
       };
 }
 
-class CodeBlock extends ContentBlock {
+final class CodeBlock extends ContentBlock {
   const CodeBlock({required this.text, this.language});
 
   final String text;
@@ -184,7 +196,7 @@ class CodeBlock extends ContentBlock {
       };
 }
 
-class ListBlock extends ContentBlock {
+final class ListBlock extends ContentBlock {
   const ListBlock({required this.items, this.ordered = false});
 
   final List<String> items;
@@ -201,7 +213,7 @@ class ListBlock extends ContentBlock {
       };
 }
 
-class DividerBlock extends ContentBlock {
+final class DividerBlock extends ContentBlock {
   const DividerBlock();
 
   @override
@@ -212,6 +224,7 @@ class DividerBlock extends ContentBlock {
 }
 
 /// 作者信息。
+@JsonSerializable()
 class ContentAuthor {
   const ContentAuthor({
     this.name = '',
@@ -220,55 +233,57 @@ class ContentAuthor {
     this.url,
   });
 
+  @JsonKey(defaultValue: '')
   final String name;
+
+  @JsonKey(defaultValue: '')
   final String headline;
+
   final String? avatarUrl;
+
   final String? url;
 
   bool get isEmpty => name.isEmpty && headline.isEmpty;
 
-  Map<String, Object?> toJson() => <String, Object?>{
-        'name': name,
-        'headline': headline,
-        if (avatarUrl != null && avatarUrl!.isNotEmpty) 'avatarUrl': avatarUrl,
-        if (url != null && url!.isNotEmpty) 'url': url,
-      };
+  Map<String, Object?> toJson() {
+    final Map<String, Object?> json = _$ContentAuthorToJson(this);
+    if (avatarUrl == null || avatarUrl!.isEmpty) json.remove('avatarUrl');
+    if (url == null || url!.isEmpty) json.remove('url');
+    return json;
+  }
 
   static ContentAuthor fromJson(Map<String, dynamic>? json) {
     if (json == null) return const ContentAuthor();
-    return ContentAuthor(
-      name: (json['name'] as String?) ?? '',
-      headline: (json['headline'] as String?) ?? '',
-      avatarUrl: json['avatarUrl'] as String?,
-      url: json['url'] as String?,
-    );
+    return _$ContentAuthorFromJson(json);
   }
 }
 
 /// 内容互动数据。
+@JsonSerializable()
 class ContentMetrics {
   const ContentMetrics({this.voteCount, this.commentCount});
 
   final int? voteCount;
+
   final int? commentCount;
 
   bool get isEmpty => voteCount == null && commentCount == null;
 
-  Map<String, Object?> toJson() => <String, Object?>{
-        if (voteCount != null) 'voteCount': voteCount,
-        if (commentCount != null) 'commentCount': commentCount,
-      };
+  Map<String, Object?> toJson() {
+    final Map<String, Object?> json = _$ContentMetricsToJson(this);
+    if (voteCount == null) json.remove('voteCount');
+    if (commentCount == null) json.remove('commentCount');
+    return json;
+  }
 
   static ContentMetrics fromJson(Map<String, dynamic>? json) {
     if (json == null) return const ContentMetrics();
-    return ContentMetrics(
-      voteCount: (json['voteCount'] as num?)?.toInt(),
-      commentCount: (json['commentCount'] as num?)?.toInt(),
-    );
+    return _$ContentMetricsFromJson(json);
   }
 }
 
 /// 一条平台内容的完整阅读文档。
+@JsonSerializable(explicitToJson: true)
 class ContentDocument {
   const ContentDocument({
     required this.platform,
@@ -284,19 +299,37 @@ class ContentDocument {
     this.fetchedAt,
   });
 
+  static ContentDocument fromJson(Map<String, dynamic> json) =>
+      _$ContentDocumentFromJson(json);
+
+  @JsonKey(defaultValue: '')
   final String platform;
 
   /// answer / article / pin / link
+  @JsonKey(defaultValue: 'link')
   final String contentType;
+
+  @JsonKey(defaultValue: '')
   final String title;
+
+  @JsonKey(fromJson: _decodeAuthor)
   final ContentAuthor author;
+
+  @JsonKey(fromJson: _decodeMetrics)
   final ContentMetrics metrics;
+
+  @JsonKey(fromJson: _decodeBlocks, toJson: _encodeBlocks)
   final List<ContentBlock> blocks;
+
+  @JsonKey(defaultValue: '')
   final String sourceUrl;
+
   final String? publishedAt;
+
   final String? updatedAt;
 
   /// full = 已抓取正文；summary_only = 只有摘要兜底。
+  @JsonKey(defaultValue: 'full')
   final String contentStatus;
 
   /// 缓存写入时间（ISO 8601）。
@@ -306,22 +339,22 @@ class ContentDocument {
 
   int get readMinutes {
     final int chars = blocks.fold<int>(0, (int sum, ContentBlock block) {
-      if (block is ParagraphBlock) {
-        return sum +
-            block.spans.fold<int>(
-                0, (int s, ContentSpan span) => s + span.text.length);
-      }
-      if (block is QuoteBlock) {
-        return sum +
-            block.spans.fold<int>(
-                0, (int s, ContentSpan span) => s + span.text.length);
-      }
-      if (block is HeadingBlock) return sum + block.text.length;
-      if (block is CodeBlock) return sum + block.text.length;
-      if (block is ListBlock) {
-        return sum + block.items.fold<int>(0, (int s, String item) => s + item.length);
-      }
-      return sum;
+      return switch (block) {
+        ParagraphBlock(spans: final List<ContentSpan> spans) =>
+          sum +
+              spans.fold<int>(
+                  0, (int s, ContentSpan span) => s + span.text.length),
+        QuoteBlock(spans: final List<ContentSpan> spans) =>
+          sum +
+              spans.fold<int>(
+                  0, (int s, ContentSpan span) => s + span.text.length),
+        HeadingBlock(text: final String text) => sum + text.length,
+        ImageBlock() => sum,
+        CodeBlock(text: final String text) => sum + text.length,
+        ListBlock(items: final List<String> items) =>
+          sum + items.fold<int>(0, (int s, String item) => s + item.length),
+        DividerBlock() => sum,
+      };
     });
     return chars <= 0 ? 1 : (chars / 400).ceil();
   }
@@ -344,52 +377,35 @@ class ContentDocument {
         fetchedAt: fetchedAt ?? this.fetchedAt,
       );
 
-  Map<String, Object?> toJson() => <String, Object?>{
-        'platform': platform,
-        'contentType': contentType,
-        'title': title,
-        'author': author.toJson(),
-        'metrics': metrics.toJson(),
-        'blocks': blocks.map((ContentBlock block) => block.toJson()).toList(),
-        'sourceUrl': sourceUrl,
-        if (publishedAt != null) 'publishedAt': publishedAt,
-        if (updatedAt != null) 'updatedAt': updatedAt,
-        'contentStatus': contentStatus,
-        if (fetchedAt != null) 'fetchedAt': fetchedAt,
-      };
-
-  static ContentDocument fromJson(Map<String, dynamic> json) {
-    final List<ContentBlock> blocks = <ContentBlock>[];
-    final Object? rawBlocks = json['blocks'];
-    if (rawBlocks is List<Object?>) {
-      for (final Object? raw in rawBlocks) {
-        if (raw is Map) {
-          blocks.add(
-            ContentBlock.fromJson(Map<String, dynamic>.from(raw)),
-          );
-        }
-      }
-    }
-    return ContentDocument(
-      platform: (json['platform'] as String?) ?? '',
-      contentType: (json['contentType'] as String?) ?? 'link',
-      title: (json['title'] as String?) ?? '',
-      author: ContentAuthor.fromJson(
-        json['author'] is Map
-            ? Map<String, dynamic>.from(json['author'] as Map)
-            : null,
-      ),
-      metrics: ContentMetrics.fromJson(
-        json['metrics'] is Map
-            ? Map<String, dynamic>.from(json['metrics'] as Map)
-            : null,
-      ),
-      blocks: blocks,
-      sourceUrl: (json['sourceUrl'] as String?) ?? '',
-      publishedAt: json['publishedAt'] as String?,
-      updatedAt: json['updatedAt'] as String?,
-      contentStatus: (json['contentStatus'] as String?) ?? 'full',
-      fetchedAt: json['fetchedAt'] as String?,
-    );
+  Map<String, Object?> toJson() {
+    final Map<String, Object?> json = _$ContentDocumentToJson(this);
+    if (publishedAt == null) json.remove('publishedAt');
+    if (updatedAt == null) json.remove('updatedAt');
+    if (fetchedAt == null) json.remove('fetchedAt');
+    return json;
   }
 }
+
+bool _decodeBool(Object? raw) => raw == true;
+
+ContentAuthor _decodeAuthor(Object? raw) => ContentAuthor.fromJson(
+      raw is Map ? Map<String, dynamic>.from(raw) : null,
+    );
+
+ContentMetrics _decodeMetrics(Object? raw) => ContentMetrics.fromJson(
+      raw is Map ? Map<String, dynamic>.from(raw) : null,
+    );
+
+List<ContentBlock> _decodeBlocks(Object? raw) {
+  if (raw is! List<Object?>) return const <ContentBlock>[];
+  final List<ContentBlock> blocks = <ContentBlock>[];
+  for (final Object? item in raw) {
+    if (item is Map) {
+      blocks.add(ContentBlock.fromJson(Map<String, dynamic>.from(item)));
+    }
+  }
+  return blocks;
+}
+
+List<Map<String, Object?>> _encodeBlocks(List<ContentBlock> blocks) =>
+    blocks.map((ContentBlock block) => block.toJson()).toList();

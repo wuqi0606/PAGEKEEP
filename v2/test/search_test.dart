@@ -5,13 +5,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'drift_test_compat.dart';
+
 import 'package:bookmarkhub_android/api.dart';
 import 'package:bookmarkhub_android/db.dart';
 import 'package:bookmarkhub_android/models.dart';
 import 'package:bookmarkhub_android/search.dart';
 import 'package:bookmarkhub_android/ui.dart';
 
-Future<Database> _openDb() async {
+Future<AppDatabase> _openDb() async {
   sqfliteFfiInit();
   final Directory dir = await Directory.systemTemp.createTemp('bh_221');
   return openLibraryWithBackup(
@@ -22,7 +24,7 @@ Future<Database> _openDb() async {
 
 /// 造一条条目（字段名照 items 表）。
 Future<void> _insert(
-  Database db, {
+  AppDatabase db, {
   required String id,
   required String title,
   String summary = '',
@@ -86,10 +88,10 @@ Map<String, Object?> _row({
 }
 
 /// 批量插入（**一个事务里插完**——逐条 insert 会慢到跑不动）。
-Future<void> _insertMany(Database db, List<Map<String, Object?>> rows) async {
-  await db.transaction((Transaction txn) async {
+Future<void> _insertMany(AppDatabase db, List<Map<String, Object?>> rows) async {
+  await db.transaction(() async {
     for (final Map<String, Object?> row in rows) {
-      await txn.insert('items', row);
+      await db.insert('items', row);
     }
   });
 }
@@ -118,7 +120,7 @@ void main() {
 
   group('LIKE 兜底检索（#181 §3.1）', () {
     test('大小写不敏感：LIKE 显式 NOCASE', () async {
-      final Database db = await _openDb();
+      final AppDatabase db = await _openDb();
       await _insert(db, id: 'a', title: 'ZZZ 教程');
 
       // 期望值是**写死的具体值**（不是实现返回的字段）。
@@ -134,7 +136,7 @@ void main() {
     });
 
     test('正文中间命中可查（子串匹配）', () async {
-      final Database db = await _openDb();
+      final AppDatabase db = await _openDb();
       await _insert(db, id: 'a', title: '城市夜景延时摄影');
 
       // 「夜景」在「城市夜景延时摄影」中间 → 应命中。
@@ -146,7 +148,7 @@ void main() {
     });
 
     test('参与字段：标题 / 摘要 / 备注 / 标签各都能命中', () async {
-      final Database db = await _openDb();
+      final AppDatabase db = await _openDb();
       await _insert(db, id: 't', title: '标题里有甲', summary: '摘要里有乙');
       await _insert(db, id: 'n', title: '别的', note: '备注里有丙');
       await _insert(db, id: 'g', title: '别的', tags: '["标签里有丁"]');
@@ -159,7 +161,7 @@ void main() {
     });
 
     test('多词 AND：每个词都要命中', () async {
-      final Database db = await _openDb();
+      final AppDatabase db = await _openDb();
       await _insert(db, id: 'both', title: '城市 夜景 摄影');
       await _insert(db, id: 'one', title: '只有城市');
 
@@ -171,7 +173,7 @@ void main() {
     });
 
     test('空关键词不检索', () async {
-      final Database db = await _openDb();
+      final AppDatabase db = await _openDb();
       await _insert(db, id: 'a', title: '随便什么');
       final SearchOutcome outcome = await searchItems(db, '   ');
       expect(outcome.totalCount, 0);
@@ -183,7 +185,7 @@ void main() {
 
   group('两个上限与截断可感知（#221 第 2/3/5 条）', () {
     test('结果条数上限 500：超出被截断，命中总数仍正确', () async {
-      final Database db = await _openDb();
+      final AppDatabase db = await _openDb();
       // 造 520 条命中（超过 500）——一个事务里插完。
       await _insertMany(
         db,
@@ -213,7 +215,7 @@ void main() {
     });
 
     test('未超上限：结果完整、命中总数等于返回条数、不出现提示', () async {
-      final Database db = await _openDb();
+      final AppDatabase db = await _openDb();
       for (int i = 0; i < 3; i++) {
         await _insert(db, id: 'i$i', title: '命中词 条$i');
       }
@@ -232,7 +234,7 @@ void main() {
   group('扫描上限的判据（#221 墨渊口径：全表命中数 > 前 N 行内命中数）', () {
     // 这两条是同一个判据的两面，**期望值都用具体条数构造**，不看实现的返回值。
     test('库里 2,100 条但命中都在前 2,000 行内 → 扫描没截断，不出现「结果可能不完整」', () async {
-      final Database db = await _openDb();
+      final AppDatabase db = await _openDb();
       // 2,100 行 > 扫描上限 2,000；命中的 10 条全在 rowid 0..9，落在扫描范围内。
       await _insertMany(
         db,
@@ -254,7 +256,7 @@ void main() {
     });
 
     test('命中落在前 2,000 行之外 → 扫描真的截断了，出现「结果可能不完整」', () async {
-      final Database db = await _openDb();
+      final AppDatabase db = await _openDb();
       // 2,100 行；命中的 50 条全在 rowid 2,050..2,099，**整段在扫描上限之外**。
       await _insertMany(
         db,
@@ -277,7 +279,7 @@ void main() {
 
   group('七类字段（#181 §2.1 / 墨渊口径：库层补齐到七类）', () {
     test('七类各造一条：作者 / 备注 / 标签 / 来源夹 / 平台显示名都能命中', () async {
-      final Database db = await _openDb();
+      final AppDatabase db = await _openDb();
       // 每条条目的标题都固定，命中只可能来自被测的那一类字段。
       // 平台那条单独用 `zhihu`：`bilibili` 的标识串里含 `bi li`，搜英文词时会
       // 连带命中别的行，测「作者」这类英文写法时会把结果搅浑。
@@ -318,7 +320,7 @@ void main() {
     });
 
     test('平台标识串不参与匹配（#181 §2.2）：搜「bilibili」命中 0 条', () async {
-      final Database db = await _openDb();
+      final AppDatabase db = await _openDb();
       await _insert(db, id: 'p', title: '别的', platform: 'bilibili');
       // 期望值写死：标识串是内部串，§2.2 明确不参与匹配。
       expect((await searchItems(db, 'bilibili')).totalCount, 0);
@@ -327,7 +329,7 @@ void main() {
     });
 
     test('标签按元素比对：跨引号边界的词不该命中', () async {
-      final Database db = await _openDb();
+      final AppDatabase db = await _openDb();
       await _insert(db, id: 't', title: '别的', tags: '["甲","乙"]');
       // 命中单个标签名 → 1 条。
       expect((await searchItems(db, '甲')).totalCount, 1);
@@ -383,8 +385,8 @@ void main() {
 
   group('LIKE 通配符按字面比（白砚 #221 第 1 轮退回的那一处）', () {
     // 四条造数：普通标题 / 有下划线 / 含百分号 / 很多反斜杠。
-    Future<Database> seeded() async {
-      final Database db = await _openDb();
+    Future<AppDatabase> seeded() async {
+      final AppDatabase db = await _openDb();
       await _insertMany(db, <Map<String, Object?>>[
         _row(id: 'plain', title: '普通标题'),
         _row(id: 'under', title: '有_下线'),
@@ -395,7 +397,7 @@ void main() {
     }
 
     test('搜「_」只命中含下划线那一条（不是库里全部）', () async {
-      final Database db = await seeded();
+      final AppDatabase db = await seeded();
       final SearchOutcome outcome = await searchItems(db, '_');
       // 命中 id 写死：修复前这里会把四条全带出来（`_` 匹配任意单个字符）。
       expect(outcome.entries.map((FavEntry e) => e.id), <String>['under']);
@@ -404,7 +406,7 @@ void main() {
     });
 
     test('搜「%」只命中含百分号那一条（不是库里全部）', () async {
-      final Database db = await seeded();
+      final AppDatabase db = await seeded();
       final SearchOutcome outcome = await searchItems(db, '%');
       expect(outcome.entries.map((FavEntry e) => e.id), <String>['percent']);
       expect(outcome.totalCount, 1);
@@ -412,7 +414,7 @@ void main() {
     });
 
     test('搜「\\」能找到本身含反斜杠的那一条', () async {
-      final Database db = await seeded();
+      final AppDatabase db = await seeded();
       final SearchOutcome outcome = await searchItems(db, r'\');
       expect(outcome.entries.map((FavEntry e) => e.id), <String>['slash']);
       expect(outcome.totalCount, 1);
@@ -420,7 +422,7 @@ void main() {
     });
 
     test('通配符也走标签那一路：标签里的「_」按字面比', () async {
-      final Database db = await _openDb();
+      final AppDatabase db = await _openDb();
       await _insertMany(db, <Map<String, Object?>>[
         _row(id: 'tag-under', title: '别的', tags: '["甲_乙"]'),
         _row(id: 'tag-plain', title: '别的', tags: '["甲乙"]'),

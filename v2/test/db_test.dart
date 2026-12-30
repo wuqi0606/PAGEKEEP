@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'drift_test_compat.dart';
+
 import 'package:bookmarkhub_android/adapters.dart';
 import 'package:bookmarkhub_android/db.dart';
 import 'package:bookmarkhub_android/models.dart';
@@ -118,7 +120,7 @@ Future<String> _tempPath() async {
   return p.join(dir.path, 'library.db');
 }
 
-Future<Database> _open(String path) =>
+Future<AppDatabase> _open(String path) =>
     openLibraryWithBackup(path, factory: databaseFactoryFfi);
 
 /// 造一个 v1 旧库（只有条目与同步单元两张表）。
@@ -163,7 +165,7 @@ FavEntry _entry(String id, String title) => FavEntry(
 void main() {
   test('建库后有条目/同步单元/回收站/标签四张表，条目字段与 schema 对齐', () async {
     final String path = await _tempPath();
-    final Database db = await _open(path);
+    final AppDatabase db = await _open(path);
     final List<Map<String, Object?>> tables = await db.query(
       'sqlite_master',
       where: 'type = ?',
@@ -190,7 +192,7 @@ void main() {
 
   test('写入条目后关库，重新打开数据仍在（模拟重启）', () async {
     final String path = await _tempPath();
-    Database db = await _open(path);
+    AppDatabase db = await _open(path);
     final SqliteItemRepository repo = SqliteItemRepository(db);
     await repo.saveAll(<FavEntry>[_entry('BV1', '重启后还在')]);
     await db.close();
@@ -208,7 +210,7 @@ void main() {
     final String path = await _tempPath();
     final DateTime now = DateTime(2026, 12, 11, 10);
     final DateTime deletedAt = now.subtract(const Duration(days: 29));
-    Database db = await _open(path);
+    AppDatabase db = await _open(path);
     await SqliteTrashRepository(db, clock: () => now).add(TrashItem(
       id: 't1',
       title: '最后一天',
@@ -243,7 +245,7 @@ void main() {
 
   test('同步单元唯一约束在落库后仍生效（同库重开 + 数据库唯一索引）', () async {
     final String path = await _tempPath();
-    Database db = await _open(path);
+    AppDatabase db = await _open(path);
     SqliteSyncUnitRepository repo = SqliteSyncUnitRepository(db);
     final SaveUnitsResult first = await repo.saveUnits(<UnitDraft>[
       const UnitDraft(
@@ -291,7 +293,7 @@ void main() {
     final String path = await _tempPath();
     await _createLegacyV1(path);
 
-    final Database db = await _open(path);
+    final AppDatabase db = await _open(path);
     final List<Map<String, Object?>> version =
         await db.rawQuery('PRAGMA user_version');
     expect(version.single['user_version'], librarySchemaVersion);
@@ -329,7 +331,7 @@ void main() {
       openLibraryWithBackup(
         path,
         factory: databaseFactoryFfi,
-        onUpgradeHook: (Database db, int oldVersion) async {
+        onUpgradeHook: (AppDatabase db, int oldVersion) async {
           throw StateError('模拟迁移失败');
         },
       ),
@@ -349,7 +351,7 @@ void main() {
 
   test('已同步条目会自动补登记成同步单元，并回写真实条目数', () async {
     final String path = await _tempPath();
-    final Database db = await _open(path);
+    final AppDatabase db = await _open(path);
     await db.insert('items', <String, Object?>{
       'id': 'xiaoheihe:h1:link',
       'contentKey': 'xiaoheihe:h1',
@@ -387,7 +389,7 @@ void main() {
 
   test('syncUnit 通过真实同步管线写入条目并回写条目数', () async {
     final String path = await _tempPath();
-    final Database db = await _open(path);
+    final AppDatabase db = await _open(path);
     final SqliteSyncUnitRepository repo = SqliteSyncUnitRepository(
       db,
       credentials: _MemoryCredentials(),

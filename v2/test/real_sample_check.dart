@@ -19,6 +19,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'drift_test_compat.dart';
+
 import 'package:bookmarkhub_android/adapters.dart';
 import 'package:bookmarkhub_android/db.dart';
 import 'package:bookmarkhub_android/http_transport.dart';
@@ -104,7 +106,7 @@ class ReplayTransport implements HttpTransport {
   }
 }
 
-Future<Database> _openTempDb() async {
+Future<AppDatabase> _openTempDb() async {
   sqfliteFfiInit();
   final Directory dir = await Directory.systemTemp.createTemp('bh_real_sample');
   return openLibraryWithBackup(
@@ -204,7 +206,7 @@ void main() {
         .cast<Map<String, dynamic>>();
 
     // ── 跑真实写入管线（回放已录到的报文，不再打平台）────────────────
-    final Database db = await _openTempDb();
+    final AppDatabase db = await _openTempDb();
     final SqliteSyncItemStore store = SqliteSyncItemStore(db);
     final ReplayTransport biliReplay = ReplayTransport(biliRecord.captured);
 
@@ -310,7 +312,7 @@ void main() {
                 as List<dynamic>)
             .cast<Map<String, dynamic>>();
 
-    final Database zhihuDb = await _openTempDb();
+    final AppDatabase zhihuDb = await _openTempDb();
     final SqliteSyncItemStore zhihuStore = SqliteSyncItemStore(zhihuDb);
     final ReplayTransport zhihuReplay = ReplayTransport(zhihuRecord.captured);
     final SyncBatch zhihuBatch = await SyncPipeline(store: zhihuStore).run(

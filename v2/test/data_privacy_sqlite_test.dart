@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'drift_test_compat.dart';
+
 import 'package:bookmarkhub_android/data_privacy.dart';
 import 'package:bookmarkhub_android/db.dart';
 
@@ -12,7 +14,7 @@ import 'package:bookmarkhub_android/db.dart';
 class _Env {
   _Env(this.db, this.dir, this.dbPath);
 
-  final Database db;
+  final AppDatabase db;
   final Directory dir;
   final String dbPath;
 
@@ -20,7 +22,7 @@ class _Env {
     sqfliteFfiInit();
     final Directory dir = await Directory.systemTemp.createTemp('bh_201');
     final String dbPath = p.join(dir.path, 'library.db');
-    final Database db = await openLibraryWithBackup(
+    final AppDatabase db = await openLibraryWithBackup(
       dbPath,
       factory: databaseFactoryFfi,
     );
@@ -460,10 +462,10 @@ void main() {
       expect(expectedLink['collection'], '素材参考');
 
       // ② 删一条（连带它的关联）。
-      await env.db.delete('items',
+      await env.db.rawDelete('items',
           where: 'id = ?',
           whereArgs: <Object?>['bilibili:BV1GJ411x7h7:favorite']);
-      await env.db.delete('collection_items');
+      await env.db.rawDelete('collection_items');
       expect(await _count(env.db, 'items'), 0);
 
       // ③ 导入。
@@ -659,7 +661,7 @@ class _StringReader implements FileReader {
   Future<String> read() async => content;
 }
 
-Future<int> _count(Database db, String table) async {
+Future<int> _count(AppDatabase db, String table) async {
   final List<Map<String, Object?>> rows =
       await db.rawQuery('SELECT COUNT(*) AS n FROM $table');
   return (rows.first['n'] as int?) ?? 0;

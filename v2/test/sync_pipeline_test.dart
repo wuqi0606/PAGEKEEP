@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'drift_test_compat.dart';
+
 import 'package:bookmarkhub_android/adapters.dart';
 import 'package:bookmarkhub_android/api.dart';
 import 'package:bookmarkhub_android/db.dart';
@@ -22,7 +24,7 @@ Future<String> _tempPath() async {
   return p.join(dir.path, 'library.db');
 }
 
-Future<Database> _open(String path) =>
+Future<AppDatabase> _open(String path) =>
     openLibraryWithBackup(path, factory: databaseFactoryFfi);
 
 /// 造一个 B 站取数假实现：`totalItems` 条，分页给。
@@ -98,7 +100,7 @@ FakeTransport _zhihuFake(List<Map<String, Object?>> items) {
   ]);
 }
 
-Future<Map<String, Object?>> _row(Database db, String id) async {
+Future<Map<String, Object?>> _row(AppDatabase db, String id) async {
   final List<Map<String, Object?>> rows = await db.query(
     'items',
     where: 'id = ?',
@@ -109,7 +111,7 @@ Future<Map<String, Object?>> _row(Database db, String id) async {
   return rows.first;
 }
 
-Future<int> _itemCount(Database db) async {
+Future<int> _itemCount(AppDatabase db) async {
   final List<Map<String, Object?>> rows =
       await db.rawQuery('SELECT COUNT(*) AS n FROM items');
   return (rows.first['n'] as int?) ?? 0;
@@ -136,7 +138,7 @@ void main() {
   group('增量幂等（#159 §2.4）', () {
     test('连跑两次：第二次全是「跳过重复」，条目总数不变', () async {
       final String path = await _tempPath();
-      final Database db = await _open(path);
+      final AppDatabase db = await _open(path);
       final SqliteSyncItemStore store = SqliteSyncItemStore(db);
 
       // 第一轮：全量（首次同步）。
@@ -186,7 +188,7 @@ void main() {
 
     test('增量扫描按 #159 §4.1 停：连续 2 页无变更就停，条目数仍不变', () async {
       final String path = await _tempPath();
-      final Database db = await _open(path);
+      final AppDatabase db = await _open(path);
       final SqliteSyncItemStore store = SqliteSyncItemStore(db);
 
       await SyncPipeline(store: store).run(
@@ -224,7 +226,7 @@ void main() {
   group('字段所有权（#179 §4）', () {
     test('用户改过的标题不被覆盖；用户所有字段永不覆盖；平台覆盖其余字段', () async {
       final String path = await _tempPath();
-      final Database db = await _open(path);
+      final AppDatabase db = await _open(path);
       final SqliteSyncItemStore store = SqliteSyncItemStore(db);
 
       await SyncPipeline(store: store).run(
@@ -242,7 +244,7 @@ void main() {
       expect(row['tags'], '[]');
 
       // 用户改了标题、写了备注、加了标签。
-      await db.update(
+      await db.rawUpdate(
         'items',
         <String, Object?>{
           'title': '我改过的标题',
@@ -297,7 +299,7 @@ void main() {
 
     test('系统维护字段：importedAt 首次写入后不变，lastSeenAt 每次刷新', () async {
       final String path = await _tempPath();
-      final Database db = await _open(path);
+      final AppDatabase db = await _open(path);
       final SqliteSyncItemStore store = SqliteSyncItemStore(db);
 
       DateTime clock = DateTime.utc(2026, 12, 11, 10);
@@ -346,7 +348,7 @@ void main() {
   group('空壳规则（#179 §6）', () {
     test('title 与 url 都为空 → 不写库，计入 skipped', () async {
       final String path = await _tempPath();
-      final Database db = await _open(path);
+      final AppDatabase db = await _open(path);
       final SqliteSyncItemStore store = SqliteSyncItemStore(db);
 
       final SyncBatch batch = await SyncPipeline(store: store).run(
@@ -372,7 +374,7 @@ void main() {
 
     test('url 为空但 title 非空 → 不写库（点不开），计入 skipped', () async {
       final String path = await _tempPath();
-      final Database db = await _open(path);
+      final AppDatabase db = await _open(path);
       final SqliteSyncItemStore store = SqliteSyncItemStore(db);
 
       final SyncBatch batch = await SyncPipeline(store: store).run(
@@ -395,7 +397,7 @@ void main() {
 
     test('title 为空但 url 非空 → 写入占位标题，并在 extra 打标记', () async {
       final String path = await _tempPath();
-      final Database db = await _open(path);
+      final AppDatabase db = await _open(path);
       final SqliteSyncItemStore store = SqliteSyncItemStore(db);
 
       final SyncBatch batch = await SyncPipeline(store: store).run(
@@ -418,7 +420,7 @@ void main() {
 
     test('旧库占位标题在下一次同步拿到真标题后自动回填，无需手动改', () async {
       final String path = await _tempPath();
-      final Database db = await _open(path);
+      final AppDatabase db = await _open(path);
       final SqliteSyncItemStore store = SqliteSyncItemStore(db);
 
       await SyncPipeline(store: store).run(
@@ -444,7 +446,7 @@ void main() {
   group('批次记录（#179 §3.2）', () {
     test('一批一记录，四类计数之和等于 fetched', () async {
       final String path = await _tempPath();
-      final Database db = await _open(path);
+      final AppDatabase db = await _open(path);
       final SqliteSyncItemStore store = SqliteSyncItemStore(db);
 
       final SyncBatch batch = await SyncPipeline(store: store).run(
@@ -476,7 +478,7 @@ void main() {
 
     test('登录态失效：批次记 aborted，不写任何条目', () async {
       final String path = await _tempPath();
-      final Database db = await _open(path);
+      final AppDatabase db = await _open(path);
       final SqliteSyncItemStore store = SqliteSyncItemStore(db);
 
       final FakeTransport transport = FakeTransport(<(String, FakeResponse)>[
@@ -506,7 +508,7 @@ void main() {
   group('凭证来源', () {
     test('只从应用自己的凭证存储读；没登录的平台不发请求', () async {
       final String path = await _tempPath();
-      final Database db = await _open(path);
+      final AppDatabase db = await _open(path);
       final SqliteSyncItemStore store = SqliteSyncItemStore(db);
       final FakeCredentialStore credentials = FakeCredentialStore(
         <String, String>{platformBilibili: 'SESSDATA=from-app-store'},
@@ -565,7 +567,7 @@ void main() {
   group('结果在收藏箱看得见', () {
     test('写入后收藏箱读到条目：标题/作者/来源夹/收藏时间都对得上', () async {
       final String path = await _tempPath();
-      final Database db = await _open(path);
+      final AppDatabase db = await _open(path);
       final SqliteSyncItemStore store = SqliteSyncItemStore(db);
 
       await SyncPipeline(store: store).run(
@@ -609,7 +611,7 @@ void main() {
       late final List<FavEntry> entries;
       await tester.runAsync(() async {
         final String path = await _tempPath();
-        final Database db = await _open(path);
+        final AppDatabase db = await _open(path);
         final SqliteSyncItemStore store = SqliteSyncItemStore(db);
         await SyncPipeline(store: store).run(
           sources: <SyncSource>[
@@ -647,7 +649,7 @@ void main() {
   group('表结构', () {
     test('items 表列集合仍与 docs/item.schema.json 完全一致（25 列）', () async {
       final String path = await _tempPath();
-      final Database db = await _open(path);
+      final AppDatabase db = await _open(path);
       final List<Map<String, Object?>> info =
           await db.rawQuery('PRAGMA table_info(items)');
       final Set<String> columns =

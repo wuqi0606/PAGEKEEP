@@ -915,97 +915,91 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
   }
 
   Widget _buildBlock(_ReaderColors rc, ContentBlock block) {
-    if (block is ParagraphBlock) {
-      return _richText(rc, block.spans, baseStyle: _bodyStyle(rc));
-    }
-    if (block is QuoteBlock) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        decoration: BoxDecoration(
-          color: rc.quoteBg,
-          borderRadius: BorderRadius.circular(8),
-          border: Border(
-            left: BorderSide(color: rc.platformAccent, width: 3),
+    switch (block) {
+      case ParagraphBlock(spans: final List<ContentSpan> spans):
+        return _richText(rc, spans, baseStyle: _bodyStyle(rc));
+      case QuoteBlock(spans: final List<ContentSpan> spans):
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          decoration: BoxDecoration(
+            color: rc.quoteBg,
+            borderRadius: BorderRadius.circular(8),
+            border: Border(
+              left: BorderSide(color: rc.platformAccent, width: 3),
+            ),
           ),
-        ),
-        child: _richText(rc, block.spans, baseStyle: _bodyStyle(rc)),
-      );
-    }
-    if (block is HeadingBlock) {
-      final double size = block.level <= 2 ? 21 : 18;
-      return Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Text(
-          block.text,
-          style: TextStyle(
-            fontSize: size,
-            height: 1.45,
-            fontWeight: FontWeight.w700,
-            color: rc.text,
-          ),
-        ),
-      );
-    }
-    if (block is ImageBlock) {
-      return _buildImage(rc, block);
-    }
-    if (block is CodeBlock) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: rc.codeBg,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: rc.line),
-        ),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
+          child: _richText(rc, spans, baseStyle: _bodyStyle(rc)),
+        );
+      case HeadingBlock(text: final String text, level: final int level):
+        final double size = level <= 2 ? 21 : 18;
+        return Padding(
+          padding: const EdgeInsets.only(top: 8),
           child: Text(
-            block.text,
+            text,
             style: TextStyle(
-              fontFamily: 'monospace',
-              fontSize: 13,
-              height: 1.6,
+              fontSize: size,
+              height: 1.45,
+              fontWeight: FontWeight.w700,
               color: rc.text,
             ),
           ),
-        ),
-      );
-    }
-    if (block is ListBlock) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          for (int i = 0; i < block.items.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  SizedBox(
-                    width: 24,
-                    child: Text(
-                      block.ordered ? '${i + 1}.' : '·',
-                      style: _bodyStyle(rc),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      block.items[i],
-                      style: _bodyStyle(rc),
-                    ),
-                  ),
-                ],
+        );
+      case ImageBlock():
+        return _buildImage(rc, block);
+      case CodeBlock(text: final String text):
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: rc.codeBg,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: rc.line),
+          ),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Text(
+              text,
+              style: TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 13,
+                height: 1.6,
+                color: rc.text,
               ),
             ),
-        ],
-      );
+          ),
+        );
+      case ListBlock(items: final List<String> items, ordered: final bool ordered):
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            for (int i = 0; i < items.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    SizedBox(
+                      width: 24,
+                      child: Text(
+                        ordered ? '${i + 1}.' : '·',
+                        style: _bodyStyle(rc),
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        items[i],
+                        style: _bodyStyle(rc),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        );
+      case DividerBlock():
+        return Divider(color: rc.line, height: 28);
     }
-    if (block is DividerBlock) {
-      return Divider(color: rc.line, height: 28);
-    }
-    return const SizedBox.shrink();
   }
 
   TextStyle _bodyStyle(_ReaderColors rc) => TextStyle(

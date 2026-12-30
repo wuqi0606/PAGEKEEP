@@ -3,7 +3,7 @@ description: BookmarkHub Android 客户端（V2.0.10）
 publish_to: none
 version: 2.0.10+1
 environment:
-  sdk: ^3.5.0
+  sdk: ^3.8.0
 dependencies:
   flutter:
     sdk: flutter
@@ -19,10 +19,16 @@ dependencies:
   path_provider: ^2.1.0
   sqflite: ^2.4.0
   sqflite_common_ffi: ^2.4.0
+  drift: ^2.36.0
+  drift_sqflite: ^2.0.1
+  json_annotation: 4.12.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  drift_dev: ^2.36.0
+  build_runner: ^2.17.2
+  json_serializable: ^6.15.2
 flutter:
   uses-material-design: true
 

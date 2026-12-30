@@ -14,6 +14,10 @@ class ProbeResult {
   final ProbeKind kind;
 }
 
+/// 把 JSON 里的任意值收窄成非空 Map，供后续按键取值，避免对 dynamic 取值。
+Map<String, dynamic> _mapOf(Object? value) =>
+    value is Map<String, dynamic> ? value : const <String, dynamic>{};
+
 /// B 站只读 API 客户端：Cookie 登录态 + WBI 签名。
 ///
 /// 只读（GET），没有任何写接口。UA 对齐桌面端。
@@ -80,8 +84,7 @@ class ApiClient {
     );
     final Map<String, dynamic> j = jsonDecode(r.body) as Map<String, dynamic>;
     final List<Map<String, dynamic>> list =
-        ((j['data'] ?? const <dynamic>{})['list'] as List<dynamic>? ??
-                const <dynamic>[])
+        ((_mapOf(j['data'])['list'] as List<dynamic>?) ?? const <dynamic>[])
             .cast<Map<String, dynamic>>();
     return list
         .map((Map<String, dynamic> e) => Folder(
@@ -122,8 +125,7 @@ class ApiClient {
     );
     final Map<String, dynamic> j = jsonDecode(r.body) as Map<String, dynamic>;
     final List<Map<String, dynamic>> medias =
-        (((j['data'] ?? const <dynamic>{})['medias'] as List<dynamic>?) ??
-                const <dynamic>[])
+        ((_mapOf(j['data'])['medias'] as List<dynamic>?) ?? const <dynamic>[])
             .cast<Map<String, dynamic>>();
     return medias
         .map((Map<String, dynamic> e) => UnitVideo(
@@ -132,9 +134,7 @@ class ApiClient {
                   .replaceAll('<em class="keyword">', '')
                   .replaceAll('</em>', ''),
               cover: e['cover'] as String,
-              upName: ((e['upper'] ?? const <String, dynamic>{})['name']
-                      as String?) ??
-                  '',
+              upName: (_mapOf(e['upper'])['name'] as String?) ?? '',
               durationSeconds: e['duration'] as int,
               summary: (e['intro'] as String?) ?? '',
               favTime: e['fav_time'] as int?,
@@ -172,9 +172,9 @@ class ApiClient {
         'https://api.bilibili.com/x/player/playurl?bvid=$bvid&cid=0&fnval=4048&qn=80');
     final Map<String, dynamic> j = jsonDecode(r.body) as Map<String, dynamic>;
     if (j['code'] != 0) return null;
-    final Map<String, dynamic> dash = (j['data'] ??
-            const <String, dynamic>{})['dash'] as Map<String, dynamic>? ??
-        const {};
+    final Map<String, dynamic> dash =
+        (_mapOf(j['data'])['dash'] as Map<String, dynamic>?) ??
+            const <String, dynamic>{};
     final List<Map<String, dynamic>> videos =
         (dash['video'] as List<dynamic>? ?? const <dynamic>[])
             .cast<Map<String, dynamic>>();
