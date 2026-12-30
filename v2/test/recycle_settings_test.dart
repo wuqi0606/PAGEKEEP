@@ -2,14 +2,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:bookmarkhub_android/data/platform/adapters.dart';
-import 'package:bookmarkhub_android/api.dart';
-import 'package:bookmarkhub_android/main.dart';
+import 'support/legacy_api.dart';
 import 'package:bookmarkhub_android/domain/entries/entry.dart';
-import 'package:bookmarkhub_android/notifications.dart';
-import 'package:bookmarkhub_android/settings_storage.dart';
-import 'package:bookmarkhub_android/storage.dart';
-import 'package:bookmarkhub_android/trash.dart';
-import 'package:bookmarkhub_android/ui.dart';
+import 'package:bookmarkhub_android/domain/notifications/notification_models.dart';
+import 'package:bookmarkhub_android/features/settings/storage_card.dart';
+import 'package:bookmarkhub_android/data/auth/account_storage.dart';
+import 'package:bookmarkhub_android/features/trash/recycle_bin_page.dart';
+import 'package:bookmarkhub_android/ui/strings.dart';
+import 'package:bookmarkhub_android/app/home_shell.dart';
+import 'package:bookmarkhub_android/features/auth/login_page.dart';
+import 'package:bookmarkhub_android/domain/trash/trash_models.dart';
+import 'package:bookmarkhub_android/domain/settings/storage_settings.dart';
+import 'support/in_memory_storage_settings_repository.dart';
+import 'support/test_app.dart';
+import 'support/in_memory_notifications.dart';
 
 class _FakeStorage extends AccountStorage {
   _FakeStorage({this.saved});
@@ -33,16 +39,23 @@ class _FakeStorage extends AccountStorage {
   }
 
   @override
-  Future<String?> loadCookie(String platform) async =>
-      platform == platformZhihu ? zhihuCookie : null;
+  Future<String?> loadCookie(String platform) async {
+    if (platform == platformBilibili) return saved?.cookie;
+    if (platform == platformZhihu) return zhihuCookie;
+    return null;
+  }
 
   @override
   Future<void> saveCookie(String platform, String cookie) async {
+    if (platform == platformBilibili) {
+      saved = SavedAccount(cookie: cookie, displayName: '已登录');
+    }
     if (platform == platformZhihu) zhihuCookie = cookie;
   }
 
   @override
   Future<void> clearCookie(String platform) async {
+    if (platform == platformBilibili) saved = null;
     if (platform == platformZhihu) zhihuCookie = null;
   }
 
@@ -137,9 +150,8 @@ Future<void> _pumpSettings(
     MaterialApp(
       key: UniqueKey(),
       theme: ThemeData(useMaterial3: true),
-      home: SettingsPage(
+      home: testSettingsPage(
         storage: storage,
-        client: ApiClient(),
         trashRepository: trash,
         storageSettings: settings,
         notificationSettings: InMemoryNotificationSettingsRepository(),
@@ -371,7 +383,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: StartupGate(
+        home: testStartupGate(
           storage: storage,
           client: _FakeClient(ProbeKind.valid),
           loadEntries: () async => <FavEntry>[],

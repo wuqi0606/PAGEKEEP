@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:bookmarkhub_android/link_add.dart';
+import 'package:bookmarkhub_android/features/inbox/link_add_strings.dart';
 import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
 import 'package:bookmarkhub_android/ui/theme/tokens.dart';
 import 'package:bookmarkhub_android/ui/widgets/cmp.dart';

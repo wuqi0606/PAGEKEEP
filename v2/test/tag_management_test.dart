@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:bookmarkhub_android/tag_management.dart';
+import 'package:bookmarkhub_android/features/tags/tag_strings.dart';
+import 'package:bookmarkhub_android/features/tags/tag_models.dart';
+import 'package:bookmarkhub_android/features/tags/tag_repository.dart';
+import 'package:bookmarkhub_android/features/tags/tag_management_page.dart';
 
 class _FailsThenWorksRepo extends InMemoryTagRepository {
   _FailsThenWorksRepo({super.tags, super.links});

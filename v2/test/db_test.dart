@@ -8,11 +8,16 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'drift_test_compat.dart';
 
 import 'package:bookmarkhub_android/data/platform/adapters.dart';
-import 'package:bookmarkhub_android/db.dart';
+import 'package:bookmarkhub_android/data/db/database.dart';
+import 'package:bookmarkhub_android/data/db/item_repository.dart';
+import 'package:bookmarkhub_android/data/db/sync_item_store.dart';
+import 'package:bookmarkhub_android/data/db/trash_repository.dart';
+import 'package:bookmarkhub_android/data/db/sync_unit_store.dart';
 import 'package:bookmarkhub_android/domain/entries/entry.dart';
-import 'package:bookmarkhub_android/sync_units.dart';
-import 'package:bookmarkhub_android/trash.dart';
+import 'package:bookmarkhub_android/domain/sync/sync_unit.dart';
+import 'package:bookmarkhub_android/domain/sync/sync_unit_service.dart';
 import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
+import 'package:bookmarkhub_android/domain/trash/trash_models.dart';
 
 class _MemoryCredentials implements CredentialStore {
   @override
@@ -246,7 +251,7 @@ void main() {
   test('同步单元唯一约束在落库后仍生效（同库重开 + 数据库唯一索引）', () async {
     final String path = await _tempPath();
     AppDatabase db = await _open(path);
-    SqliteSyncUnitRepository repo = SqliteSyncUnitRepository(db);
+    SqliteSyncUnitStore repo = SqliteSyncUnitStore(db);
     final SaveUnitsResult first = await repo.saveUnits(<UnitDraft>[
       const UnitDraft(
         platform: SyncPlatform.bilibili,
@@ -259,7 +264,7 @@ void main() {
     await db.close();
 
     db = await _open(path);
-    repo = SqliteSyncUnitRepository(db);
+    repo = SqliteSyncUnitStore(db);
     expect(await repo.loadUnits(), hasLength(1));
     final SaveUnitsResult again = await repo.saveUnits(<UnitDraft>[
       const UnitDraft(
@@ -370,19 +375,25 @@ void main() {
       'extra': '{}',
     });
 
-    final SqliteSyncUnitRepository repo = SqliteSyncUnitRepository(db);
-    final List<SyncUnit> units = await repo.loadUnits();
+    final SqliteSyncUnitStore repo = SqliteSyncUnitStore(db);
+    final SyncUnitService service = SyncUnitService(
+      store: repo,
+      credentials: _MemoryCredentials(),
+      adapterFactories: const <String, AdapterFactory>{},
+      pipelineStore: SqliteSyncItemStore(db),
+    );
+    final List<SyncUnit> units = await service.loadUnits();
     expect(units, hasLength(1));
     expect(units.single.platform, SyncPlatform.xiaoheihe);
     expect(units.single.folderId, 'all');
     expect(units.single.name, '全部收藏');
     expect(units.single.itemCount, 1);
 
-    final List<SyncUnit> again = await repo.loadUnits();
+    final List<SyncUnit> again = await service.loadUnits();
     expect(again, hasLength(1), reason: '重复加载不能重复插入自动单元');
 
     await repo.deleteUnit(again.single.id);
-    final List<SyncUnit> afterDelete = await repo.loadUnits();
+    final List<SyncUnit> afterDelete = await service.loadUnits();
     expect(afterDelete, isEmpty, reason: '用户删除的自动单元不应被下次加载补回');
     await db.close();
   });
@@ -390,11 +401,13 @@ void main() {
   test('syncUnit 通过真实同步管线写入条目并回写条目数', () async {
     final String path = await _tempPath();
     final AppDatabase db = await _open(path);
-    final SqliteSyncUnitRepository repo = SqliteSyncUnitRepository(
-      db,
+    final SyncUnitService repo = SyncUnitService(
+      store: SqliteSyncUnitStore(db),
       credentials: _MemoryCredentials(),
-      adapterProvider: (SyncPlatform platform, String cookie) =>
-          platform == SyncPlatform.xiaoheihe ? _XiaoheiheFakeAdapter() : null,
+      adapterFactories: <String, AdapterFactory>{
+        'xiaoheihe': (String cookie) => _XiaoheiheFakeAdapter(),
+      },
+      pipelineStore: SqliteSyncItemStore(db),
     );
     await db.insert('sync_units', <String, Object?>{
       'id': 'u1',

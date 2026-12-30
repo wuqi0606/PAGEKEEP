@@ -4,9 +4,9 @@ import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
 import 'package:bookmarkhub_android/ui/theme/tokens.dart';
 import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
 import 'package:bookmarkhub_android/features/inbox/link_add_strings.dart';
-import 'package:bookmarkhub_android/features/inbox/link_add_url_utils.dart';
-import 'package:bookmarkhub_android/features/inbox/link_add_models.dart';
-import 'package:bookmarkhub_android/data/link_add_service.dart';
+import 'package:bookmarkhub_android/domain/link_add/link_add_url_utils.dart';
+import 'package:bookmarkhub_android/domain/link_add/link_add_models.dart';
+import 'package:bookmarkhub_android/domain/link_add/link_add_service.dart';
 
 // ── 添加链接对话框 ────────────────────────────────────────────────
 

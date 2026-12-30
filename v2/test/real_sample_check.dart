@@ -22,7 +22,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'drift_test_compat.dart';
 
 import 'package:bookmarkhub_android/data/platform/adapters.dart';
-import 'package:bookmarkhub_android/db.dart';
+import 'package:bookmarkhub_android/data/db/database.dart';
+import 'package:bookmarkhub_android/data/db/sync_item_store.dart';
 import 'package:bookmarkhub_android/core/http_transport.dart';
 import 'package:bookmarkhub_android/domain/sync/sync_pipeline.dart';
 

@@ -1,53 +1,66 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
-import 'package:bookmarkhub_android/api.dart';
-import 'package:bookmarkhub_android/data_privacy.dart';
-import 'package:bookmarkhub_android/login_webview.dart';
-import 'package:bookmarkhub_android/notifications.dart';
-import 'package:bookmarkhub_android/settings_storage.dart';
-import 'package:bookmarkhub_android/storage.dart';
-import 'package:bookmarkhub_android/sync_units.dart';
-import 'package:bookmarkhub_android/tag_management.dart';
-import 'package:bookmarkhub_android/trash.dart';
+import 'package:bookmarkhub_android/features/auth/login_webview.dart';
 import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
 import 'package:bookmarkhub_android/ui/theme/tokens.dart';
 import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
 import 'package:bookmarkhub_android/ui/strings.dart';
 import 'package:bookmarkhub_android/features/auth/login_page.dart';
 import 'package:bookmarkhub_android/features/more/more_page.dart';
+import 'package:bookmarkhub_android/features/notifications/notification_settings_page.dart';
+import 'package:bookmarkhub_android/features/notifications/notification_strings.dart';
+import 'package:bookmarkhub_android/features/privacy/data_privacy_page.dart';
+import 'package:bookmarkhub_android/features/privacy/privacy_strings.dart';
+import 'package:bookmarkhub_android/features/settings/storage_card.dart';
+import 'package:bookmarkhub_android/features/tags/tag_management_page.dart';
+import 'package:bookmarkhub_android/features/tags/tag_strings.dart';
+import 'package:bookmarkhub_android/features/trash/recycle_bin_page.dart';
+import 'package:bookmarkhub_android/domain/auth/account_session.dart';
+import 'package:bookmarkhub_android/domain/backup/data_privacy_controller.dart';
+import 'package:bookmarkhub_android/domain/notifications/notification_models.dart';
+import 'package:bookmarkhub_android/domain/settings/storage_settings.dart';
+import 'package:bookmarkhub_android/domain/sync/sync_unit_repository.dart';
+import 'package:bookmarkhub_android/domain/trash/trash_models.dart';
+import 'package:bookmarkhub_android/features/tags/tag_models.dart';
+import 'package:bookmarkhub_android/features/sync_units/sync_units_page.dart';
+
+/// 设置页所需依赖（由组合根提供，功能层不反向依赖 app 层）。
+class SettingsDeps {
+  const SettingsDeps({
+    required this.session,
+    required this.trashRepository,
+    required this.storageSettings,
+    required this.tagRepository,
+    required this.dataPrivacyController,
+    required this.notificationSettings,
+    required this.permissionGateway,
+    required this.syncUnitRepository,
+  });
+
+  final AccountSession session;
+  final TrashRepository trashRepository;
+  final StorageSettingsRepository storageSettings;
+  final TagRepository tagRepository;
+  final DataPrivacyController dataPrivacyController;
+  final NotificationSettingsRepository notificationSettings;
+  final NotificationPermissionGateway permissionGateway;
+  final SyncUnitRepository syncUnitRepository;
+}
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({
     super.key,
-    required this.storage,
-    required this.client,
-    required this.trashRepository,
-    required this.storageSettings,
-    required this.notificationSettings,
-    required this.permissionGateway,
-    this.tagRepository,
-    this.dataPrivacyController,
+    required this.deps,
     this.onLoggedOut,
     this.themeMode,
     this.onThemeModeChange,
     this.onOpenSyncUnits,
   });
 
-  final AccountStorage storage;
-  final ApiClient client;
-  final TrashRepository trashRepository;
-  final StorageSettingsRepository storageSettings;
-  final NotificationSettingsRepository notificationSettings;
-  final NotificationPermissionGateway permissionGateway;
-  final TagRepository? tagRepository;
-  final DataPrivacyController? dataPrivacyController;
+  final SettingsDeps deps;
   final VoidCallback? onLoggedOut;
-
-  /// 当前主题档；为空按跟随系统展示。
   final ThemeMode? themeMode;
   final ValueChanged<ThemeMode>? onThemeModeChange;
-
-  /// 点击「同步单元管理」：外壳内切到同步单元 tab；为空则整页进入。
   final VoidCallback? onOpenSyncUnits;
 
   @override
@@ -55,10 +68,7 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  late final TagRepository _tagRepository =
-      widget.tagRepository ?? InMemoryTagRepository();
-  late final DataPrivacyController _dataPrivacyController =
-      widget.dataPrivacyController ?? InMemoryDataPrivacyController();
+  SettingsDeps get _d => widget.deps;
 
   void _push(Widget page) {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
@@ -87,7 +97,7 @@ class _SettingsPageState extends State<SettingsPage> {
     );
     if (confirmed != true || !mounted) return;
     // 只清登录凭证；本地收藏、标签与设置不动。
-    await widget.storage.clearAll();
+    await _d.session.logout();
     await clearLoginWebViewCookies();
     widget.onLoggedOut?.call();
   }
@@ -174,8 +184,8 @@ class _SettingsPageState extends State<SettingsPage> {
                     icon: Icons.notifications_none_rounded,
                     title: navNotifications,
                     onTap: () => _push(NotificationSettingsPage(
-                      settings: widget.notificationSettings,
-                      permission: widget.permissionGateway,
+                      settings: _d.notificationSettings,
+                      permission: _d.permissionGateway,
                     )),
                   ),
                 ],
@@ -188,8 +198,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     title: settingsAddPlatformLogin,
                     tone: CmpTone.success,
                     onTap: () => _push(LoginPage(
-                      storage: widget.storage,
-                      client: widget.client,
+                      session: _d.session,
                       onLoggedIn: () => Navigator.of(context).pop(),
                     )),
                   ),
@@ -201,7 +210,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       if (widget.onOpenSyncUnits != null) {
                         widget.onOpenSyncUnits!();
                       } else {
-                        _push(SyncUnitsPage(client: widget.client));
+                        _push(SyncUnitsPage(repository: _d.syncUnitRepository));
                       }
                     },
                   ),
@@ -210,7 +219,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     title: navTagsManage,
                     tone: CmpTone.warn,
                     onTap: () => _push(TagManagementPage(
-                      repository: _tagRepository,
+                      repository: _d.tagRepository,
                     )),
                   ),
                   CmpSettingRow(
@@ -218,7 +227,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     title: recycleTitle,
                     tone: CmpTone.neutral,
                     onTap: () => _push(
-                      RecycleBinPage(repository: widget.trashRepository),
+                      RecycleBinPage(repository: _d.trashRepository),
                     ),
                   ),
                 ],
@@ -226,13 +235,13 @@ class _SettingsPageState extends State<SettingsPage> {
               CmpSectionCard(
                 title: settingsGroupData,
                 children: <Widget>[
-                  StorageCard(repository: widget.storageSettings),
+                  StorageCard(repository: _d.storageSettings),
                   CmpSettingRow(
                     icon: Icons.shield_outlined,
                     title: navDataPrivacy,
                     tone: CmpTone.success,
                     onTap: () => _push(
-                      DataPrivacyPage(controller: _dataPrivacyController),
+                      DataPrivacyPage(controller: _d.dataPrivacyController),
                     ),
                   ),
                 ],

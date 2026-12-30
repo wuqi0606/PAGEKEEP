@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:bookmarkhub_android/api.dart';
 import 'package:bookmarkhub_android/domain/entries/entry.dart';
-import 'package:bookmarkhub_android/sync_units.dart';
+import 'package:bookmarkhub_android/domain/sync/sync_unit.dart';
+import 'package:bookmarkhub_android/domain/sync/sync_unit_repository.dart';
+import 'package:bookmarkhub_android/features/sync_units/sync_unit_strings.dart';
+import 'package:bookmarkhub_android/features/sync_units/sync_units_page.dart';
 
 class _FakeRepo implements SyncUnitRepository {
   _FakeRepo({
@@ -109,7 +111,6 @@ Future<void> _pumpPage(WidgetTester tester, _FakeRepo repo) async {
       theme: ThemeData(useMaterial3: true),
       home: SyncUnitsPage(
         key: ValueKey<Object>(repo),
-        client: ApiClient(),
         repository: repo,
       ),
     ),

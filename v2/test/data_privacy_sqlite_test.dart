@@ -7,8 +7,10 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'drift_test_compat.dart';
 
-import 'package:bookmarkhub_android/data_privacy.dart';
-import 'package:bookmarkhub_android/db.dart';
+import 'package:bookmarkhub_android/domain/backup/backup_models.dart';
+import 'package:bookmarkhub_android/data/backup/backup_service.dart';
+import 'package:bookmarkhub_android/data/backup/data_privacy_controller.dart';
+import 'package:bookmarkhub_android/data/db/database.dart';
 
 /// 临时库与目录。
 class _Env {

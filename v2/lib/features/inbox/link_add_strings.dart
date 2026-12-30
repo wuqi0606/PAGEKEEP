@@ -1,3 +1,5 @@
+export 'package:bookmarkhub_android/domain/link_add/link_add_models.dart'
+    show itemPlaceholderTitle;
 
 // ── 文案（按 #206 登记在 copy/ 里的 key 名引用，文本与 ui-strings.csv 一致）──
 
@@ -31,8 +33,6 @@ const String linkAddDone = '已添加：{title}';
 /// `link.add.pending_title`：标题待补。
 const String linkAddPendingTitle = '标题待补';
 
-/// `item.placeholder_title`：标题占位。
-const String itemPlaceholderTitle = '（无标题）';
 
 /// `btn.cancel`：通用次按钮「取消」。
 ///

@@ -4,7 +4,12 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:bookmarkhub_android/data_privacy.dart';
+import 'package:bookmarkhub_android/features/privacy/privacy_strings.dart';
+import 'package:bookmarkhub_android/domain/backup/backup_models.dart';
+import 'package:bookmarkhub_android/data/backup/backup_service.dart';
+import 'package:bookmarkhub_android/features/privacy/data_privacy_page.dart';
+import 'support/in_memory_backup.dart';
+import 'package:bookmarkhub_android/domain/backup/data_privacy_controller.dart';
 
 class _StringReader implements FileReader {
   _StringReader(this.content);

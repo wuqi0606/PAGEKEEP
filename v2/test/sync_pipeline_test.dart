@@ -9,12 +9,13 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'drift_test_compat.dart';
 
 import 'package:bookmarkhub_android/data/platform/adapters.dart';
-import 'package:bookmarkhub_android/api.dart';
-import 'package:bookmarkhub_android/db.dart';
+import 'package:bookmarkhub_android/data/db/database.dart';
+import 'package:bookmarkhub_android/data/db/item_repository.dart';
+import 'package:bookmarkhub_android/data/db/sync_item_store.dart';
 import 'package:bookmarkhub_android/domain/entries/entry.dart';
 import 'package:bookmarkhub_android/domain/sync/sync_pipeline.dart';
 import 'package:bookmarkhub_android/data/platform/default_adapter_factories.dart';
-import 'package:bookmarkhub_android/ui.dart';
+import 'package:bookmarkhub_android/features/inbox/collect_home_page.dart';
 
 import 'fake_transport.dart';
 import 'fixtures.dart';
@@ -635,7 +636,6 @@ void main() {
         MaterialApp(
           theme: ThemeData(useMaterial3: true),
           home: CollectHomePage(
-            client: ApiClient(),
             loadEntries: () async => entries,
           ),
         ),

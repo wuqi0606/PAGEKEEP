@@ -1,24 +1,14 @@
-import 'dart:async';
 import 'package:material_ui/material_ui.dart';
-import 'package:bookmarkhub_android/domain/content/content_source.dart';
-import 'package:bookmarkhub_android/api.dart';
-import 'package:bookmarkhub_android/data_privacy.dart';
-import 'package:bookmarkhub_android/link_add.dart';
-import 'package:bookmarkhub_android/domain/entries/entry.dart';
-import 'package:bookmarkhub_android/notifications.dart';
-import 'package:bookmarkhub_android/domain/search/search.dart';
-import 'package:bookmarkhub_android/settings_storage.dart';
-import 'package:bookmarkhub_android/storage.dart';
-import 'package:bookmarkhub_android/sync_units.dart';
-import 'package:bookmarkhub_android/tag_management.dart';
-import 'package:bookmarkhub_android/trash.dart';
+import 'package:bookmarkhub_android/app/app_container.dart';
 import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
 import 'package:bookmarkhub_android/ui/theme/tokens.dart';
 import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
 import 'package:bookmarkhub_android/ui/strings.dart';
+import 'package:bookmarkhub_android/features/sync_units/sync_unit_strings.dart';
 import 'package:bookmarkhub_android/features/inbox/collect_home_page.dart';
 import 'package:bookmarkhub_android/features/settings/settings_page.dart';
 import 'package:bookmarkhub_android/features/more/more_page.dart';
+import 'package:bookmarkhub_android/features/sync_units/sync_units_page.dart';
 
 /// 首页导航项：标签与图标只在这里定义一次，左侧栏与底部栏共用。
 class _NavItem {
@@ -46,66 +36,19 @@ const List<_NavItem> _navItems = <_NavItem>[
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
-    required this.storage,
-    required this.client,
-    this.loadEntries,
-    this.syncRepository,
-    this.trashRepository,
-    this.storageSettings,
-    this.notificationSettings,
-    this.permissionGateway,
-    this.tagRepository,
-    this.dataPrivacyController,
+    required this.container,
     this.onLoggedOut,
-    this.linkAddRepository,
-    this.searchEntries,
-    this.zhihuContentSource,
-    this.xiaoheiheContentSource,
     this.themeMode,
     this.onThemeModeChange,
   });
 
-  final AccountStorage storage;
-  final ApiClient client;
-
-  /// 收藏箱数据加载器；测试可注入，默认真实拉取。
-  final Future<List<FavEntry>> Function()? loadEntries;
-
-  /// 数据层检索（#221）；为空则退回对已加载列表做内存过滤。
-  final Future<SearchOutcome> Function(String keyword)? searchEntries;
-
-  /// 知乎正文内容源（按需抓取 + 离线缓存）；为空时知乎阅读页只显示摘要。
-  final ContentSource? zhihuContentSource;
-
-  /// 小黑盒正文内容源（按需抓取 + 离线缓存）；为空时小黑盒阅读页只显示摘要。
-  final ContentSource? xiaoheiheContentSource;
-
-  /// 同步单元仓库；测试可注入，默认内存态实现。
-  final SyncUnitRepository? syncRepository;
-
-  /// 回收站仓库；测试可注入，默认内存态实现。
-  final TrashRepository? trashRepository;
-
-  /// 存储设置仓库；测试可注入，默认内存态实现。
-  final StorageSettingsRepository? storageSettings;
-
-  /// 通知设置与权限；测试可注入，默认内存实现。
-  final NotificationSettingsRepository? notificationSettings;
-  final NotificationPermissionGateway? permissionGateway;
-
-  /// 标签仓库；测试可注入，默认内存实现。
-  final TagRepository? tagRepository;
-
-  /// 手动添加链接的存储（#199）。
-  final LinkAddRepository? linkAddRepository;
-
-  /// 数据与隐私控制器；测试可注入。
-  final DataPrivacyController? dataPrivacyController;
+  /// 唯一组合根；各页面从同一容器取依赖。
+  final AppContainer container;
 
   /// 退出登录后的回调（由启动分流决定回到登录页）。
   final VoidCallback? onLoggedOut;
 
-  /// 当前主题档（跟随系统 / 浅色 / 深色），由 [AppRoot] 注入。
+  /// 当前主题档（跟随系统 / 浅色 / 深色）。
   final ThemeMode? themeMode;
 
   /// 设置页切换主题时的回调。
@@ -174,33 +117,31 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    final AppContainer c = widget.container;
     _pages = <Widget>[
       CollectHomePage(
-        client: widget.client,
-        loadEntries: widget.loadEntries,
-        syncRepository: widget.syncRepository,
-        linkAddRepository: widget.linkAddRepository,
-        searchEntries: widget.searchEntries,
-        zhihuContentSource: widget.zhihuContentSource,
-        xiaoheiheContentSource: widget.xiaoheiheContentSource,
+        loadEntries: c.loadEntries,
+        syncRepository: c.syncUnitRepository,
+        linkAddRepository: c.linkAddRepository,
+        searchEntries: c.searchEntries,
+        zhihuContentSource: c.zhihuContentSource,
+        xiaoheiheContentSource: c.xiaoheiheContentSource,
       ),
       SyncUnitsPage(
-        client: widget.client,
-        repository: widget.syncRepository,
+        repository: c.syncUnitRepository,
         refreshSignal: _syncUnitsTick,
       ),
       SettingsPage(
-        storage: widget.storage,
-        client: widget.client,
-        trashRepository: widget.trashRepository ?? InMemoryTrashRepository(),
-        storageSettings:
-            widget.storageSettings ?? InMemoryStorageSettingsRepository(),
-        notificationSettings: widget.notificationSettings ??
-            InMemoryNotificationSettingsRepository(),
-        permissionGateway: widget.permissionGateway ??
-            const NoopNotificationPermissionGateway(),
-        tagRepository: widget.tagRepository,
-        dataPrivacyController: widget.dataPrivacyController,
+        deps: SettingsDeps(
+          session: c.session,
+          trashRepository: c.trashRepository,
+          storageSettings: c.storageSettings,
+          tagRepository: c.tagRepository,
+          dataPrivacyController: c.dataPrivacyController,
+          notificationSettings: c.notificationSettings,
+          permissionGateway: c.permissionGateway,
+          syncUnitRepository: c.syncUnitRepository,
+        ),
         onLoggedOut: widget.onLoggedOut,
         themeMode: widget.themeMode,
         onThemeModeChange: widget.onThemeModeChange,

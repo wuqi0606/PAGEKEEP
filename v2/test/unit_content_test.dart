@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:bookmarkhub_android/unit_content.dart';
+import 'package:bookmarkhub_android/features/sync_units/unit_content_page.dart';
 
 Future<void> _pumpUnit(
   WidgetTester tester,

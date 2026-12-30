@@ -1,41 +1,29 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
-import 'package:bookmarkhub_android/api.dart';
 import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
 import 'package:bookmarkhub_android/ui/theme/tokens.dart';
 import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
 import 'package:bookmarkhub_android/features/sync_units/sync_unit_strings.dart';
-import 'package:bookmarkhub_android/features/sync_units/sync_unit_models.dart';
-import 'package:bookmarkhub_android/features/sync_units/sync_unit_repository.dart';
+import 'package:bookmarkhub_android/domain/sync/sync_unit.dart';
+import 'package:bookmarkhub_android/domain/sync/sync_unit_repository.dart';
 import 'package:bookmarkhub_android/features/sync_units/new_sync_unit_dialog.dart';
-import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
+import 'package:bookmarkhub_android/features/sync_units/sync_unit_ui.dart';
 
 // ── 同步单元页 ─────────────────────────────────────────────────────
 
 class SyncUnitsPage extends StatefulWidget {
   const SyncUnitsPage({
     super.key,
-    required this.client,
-    this.repository,
-    this.credentials,
-    this.adapterProvider,
+    required this.repository,
     this.isAndroid,
     this.refreshSignal,
   });
 
-  final ApiClient client;
-
   /// 切到本页时由外壳递增，页面收到信号后重新读库里的单元与条目数。
   final ValueNotifier<int>? refreshSignal;
 
-  /// 测试可注入；默认走内存仓库（收藏夹按 #192 的适配器拉）。
-  final SyncUnitRepository? repository;
-
-  /// 应用自己的凭证存储（默认仓库用它读各平台的 Cookie）。
-  final CredentialStore? credentials;
-
-  /// 适配器提供方（测试注入假适配器，不打真人账号）。
-  final PlatformAdapterProvider? adapterProvider;
+  /// 同步单元应用服务（组合根注入）；页面不再自行构造内存仓库兜底。
+  final SyncUnitRepository repository;
 
   /// 当前是否安卓端：小红书的说明文案**按端取**（#195 §4.1）。
   /// 不填按运行平台判定；测试可注入。
@@ -46,11 +34,7 @@ class SyncUnitsPage extends StatefulWidget {
 }
 
 class _SyncUnitsPageState extends State<SyncUnitsPage> {
-  late final SyncUnitRepository _repository = widget.repository ??
-      InMemorySyncUnitRepository(
-        credentials: widget.credentials,
-        adapterProvider: widget.adapterProvider,
-      );
+  SyncUnitRepository get _repository => widget.repository;
 
   List<SyncUnit> _units = <SyncUnit>[];
   bool _loading = true;

@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import 'package:bookmarkhub_android/data/platform/adapters.dart';
-import 'package:bookmarkhub_android/login_webview.dart';
+import 'package:bookmarkhub_android/features/auth/login_webview.dart';
 
 void main() {
   group('WebView 凭证提取', () {

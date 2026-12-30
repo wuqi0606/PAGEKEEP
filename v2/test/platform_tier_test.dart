@@ -2,9 +2,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:bookmarkhub_android/data/platform/adapters.dart';
-import 'package:bookmarkhub_android/api.dart';
-import 'package:bookmarkhub_android/sync_units.dart';
+import 'package:bookmarkhub_android/domain/sync/sync_unit.dart';
+import 'package:bookmarkhub_android/domain/sync/sync_unit_repository.dart';
+import 'package:bookmarkhub_android/features/sync_units/sync_unit_strings.dart';
+import 'package:bookmarkhub_android/features/sync_units/sync_unit_ui.dart';
+import 'package:bookmarkhub_android/features/sync_units/sync_units_page.dart';
 import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
+import 'support/in_memory_sync_unit_repository.dart';
 
 /// 假适配器：记录调用次数，按需要返回登录态与收藏夹。
 class _FakeAdapter extends PlatformAdapter {
@@ -70,7 +74,6 @@ Future<void> _pumpDialog(
       theme: ThemeData(useMaterial3: true),
       home: SyncUnitsPage(
         key: ValueKey<Object>(repo),
-        client: ApiClient(),
         repository: repo,
         isAndroid: isAndroid,
       ),

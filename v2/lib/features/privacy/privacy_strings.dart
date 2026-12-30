@@ -1,3 +1,26 @@
+export 'package:bookmarkhub_android/domain/backup/backup_models.dart'
+    show
+        backupAppVersion,
+        backupFileNamePattern,
+        backupGenerator,
+        backupSchemaVersion,
+        dataBackupDupItem,
+        dataImportedUnitName,
+        dataRowFieldFormatInvalid,
+        dataRowFieldMissing,
+        exportFailInterrupted,
+        exportFailNoSpace,
+        exportFailNotWritable,
+        importDanglingLink,
+        importDuplicateItem,
+        importItemFormat,
+        importItemMissing,
+        importOtherBackup,
+        itemSourceTypeValues,
+        itemStatusValues,
+        itemTimeConfidenceValues,
+        requiredItemFields;
+
 
 // ── 文案（逐字照 #157《数据与隐私业务口径及文案》）────────────────
 
@@ -40,78 +63,9 @@ const String btnRelogin = '重新登录';
 
 const String importTooNew = '这个备份来自更新的版本，请先升级应用再导入';
 
-const String importOtherBackup = '导入失败：这不是本应用的备份文件';
-
 const String importRolledBack = '导入没有完成，已撤回本次写入；你原来的数据没有变';
 
 const String importReloginNote = '备份不含登录凭证，导入后需要重新登录才能同步';
-
-// ── 导入校验的用户可见提示（逐字照 #169 §7.1 的 E6/E7/E9/E10）──────
-//
-// #252：带占位符的文案一律写成「常量（值逐字等于文案库登记文案，`{name}` 原样保留）
-// + replaceAll 填充」。常量值本身不含 `$`，所以它是纯字面量、能直接与文案库逐字比对；
-// 填充值仍在调用点算，显示结果与改前逐字相同。
-
-/// `data.row_field_missing`：E6 条目缺必填字段。
-const String dataRowFieldMissing = '第 {index} 条缺少「{field}」';
-
-/// E6：条目缺必填字段。
-String importItemMissing(int index, String field) => dataRowFieldMissing
-    .replaceAll('{index}', '$index')
-    .replaceAll('{field}', field);
-
-/// `data.row_field_format_invalid`：E7 字段类型错。
-const String dataRowFieldFormatInvalid = '第 {index} 条的「{field}」格式不对';
-
-/// E7：字段类型错。
-String importItemFormat(int index, String field) => dataRowFieldFormatInvalid
-    .replaceAll('{index}', '$index')
-    .replaceAll('{field}', field);
-
-/// `data.backup_dup_item`：E9 文件内重复条目。
-const String dataBackupDupItem = '备份里有重复条目（{id}）';
-
-/// E9：文件内重复条目。
-String importDuplicateItem(String id) =>
-    dataBackupDupItem.replaceAll('{id}', id);
-
-/// E10：集合关联里有找不到的条目。
-const String importDanglingLink = '集合关联里有找不到的条目';
-
-// ── 条目校验用的取值范围（照 docs/item.schema.json 的枚举）─────────
-
-/// 条目必填字段（schema 的 `required` 列表，#169 §3.1 逐字对齐）。
-const List<String> requiredItemFields = <String>[
-  'id',
-  'contentKey',
-  'sourceType',
-  'platform',
-  'nativeId',
-  'title',
-  'url',
-  'jumpUrl',
-  'timeConfidence',
-  'tags',
-  'status',
-  'favoriteState',
-  'likeState',
-  'importedAt',
-  'lastSeenAt',
-];
-
-const Set<String> itemStatusValues = <String>{'available', 'gone'};
-
-const Set<String> itemTimeConfidenceValues = <String>{
-  'exact',
-  'approx',
-  'unknown',
-};
-
-const Set<String> itemSourceTypeValues = <String>{
-  'favorite',
-  'like',
-  'bookmark',
-};
 
 /// `data.export_done`：导出完成。
 const String dataExportDone = '已导出 {count} 条到 {path}';
@@ -148,16 +102,6 @@ String importResultSummary({required int added, required int skipped}) =>
 /// `data.file_size`：导出完成提示里的文件大小。
 const String dataFileSize = '文件大小：{bytes} 字节';
 
-/// `data.imported_unit_name`：集合重名时加「（导入）」后缀。
-const String dataImportedUnitName = '{name}（导入）';
-
-/// 导出失败的三种允许取值（#157 §3.6，不出现「未知错误」）。
-const String exportFailNotWritable = '目录不可写，换个位置再试';
-
-const String exportFailNoSpace = '磁盘空间不足';
-
-const String exportFailInterrupted = '写入中断，请重试';
-
 /// 千分位整数（#157 §2.2：1,234，不缩写）。
 String formatStat(int value) {
   final String digits = value.toString();
@@ -168,17 +112,3 @@ String formatStat(int value) {
   }
   return buffer.toString();
 }
-
-// ── 备份文件模型（格式照 #169）────────────────────────────────────
-
-const int backupSchemaVersion = 1;
-
-const String backupAppVersion = '2.0.10';
-
-const String backupGenerator = 'bookmark_hub';
-
-/// 备份文件名的形状：`backup-YYYYMMDD-HHmmss.json`。
-///
-/// 「取最新一份备份」这个行为**依赖这个名字的字典序**（时间戳定长且随时间递增），
-/// 所以文件名规则一变就得当场发现，而不是悄悄取错文件。
-final RegExp backupFileNamePattern = RegExp(r'^backup-\d{8}-\d{6}\.json$');

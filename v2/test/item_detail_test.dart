@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:bookmarkhub_android/item_detail.dart';
+import 'package:bookmarkhub_android/features/inbox/detail_strings.dart';
+import 'package:bookmarkhub_android/features/inbox/entry_detail_models.dart';
+import 'package:bookmarkhub_android/features/inbox/entry_detail_page.dart';
 
 EntryDetail _entry({
   String title = '一条收藏',

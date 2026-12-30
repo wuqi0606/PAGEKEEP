@@ -4,13 +4,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:bookmarkhub_android/data/platform/adapters.dart';
-import 'package:bookmarkhub_android/api.dart';
+import 'support/legacy_api.dart';
 import 'package:bookmarkhub_android/core/http_transport.dart';
-import 'package:bookmarkhub_android/login_webview.dart';
-import 'package:bookmarkhub_android/main.dart';
+import 'package:bookmarkhub_android/features/auth/login_webview.dart';
 import 'package:bookmarkhub_android/domain/entries/entry.dart';
-import 'package:bookmarkhub_android/storage.dart';
-import 'package:bookmarkhub_android/ui.dart';
+import 'package:bookmarkhub_android/data/auth/account_storage.dart';
+import 'package:bookmarkhub_android/ui/strings.dart';
+import 'package:bookmarkhub_android/app/home_shell.dart';
+import 'package:bookmarkhub_android/features/auth/login_page.dart';
+import 'support/test_app.dart';
 
 const String _fakeCookie = 'SESSDATA=FAKE_SESS_VALUE_123; bili_jct=FAKE_CSRF';
 
@@ -38,6 +40,7 @@ class _FakeStorage extends AccountStorage {
 
   @override
   Future<String?> loadCookie(String platform) async {
+    if (platform == platformBilibili) return saved?.cookie;
     if (platform == platformZhihu) return zhihuCookie;
     if (platform == platformXiaoheihe) return xiaoheiheCookie;
     return null;
@@ -45,12 +48,16 @@ class _FakeStorage extends AccountStorage {
 
   @override
   Future<void> saveCookie(String platform, String cookie) async {
+    if (platform == platformBilibili) {
+      saved = SavedAccount(cookie: cookie, displayName: '已登录');
+    }
     if (platform == platformZhihu) zhihuCookie = cookie;
     if (platform == platformXiaoheihe) xiaoheiheCookie = cookie;
   }
 
   @override
   Future<void> clearCookie(String platform) async {
+    if (platform == platformBilibili) saved = null;
     if (platform == platformZhihu) zhihuCookie = null;
     if (platform == platformXiaoheihe) xiaoheiheCookie = null;
   }
@@ -110,7 +117,7 @@ Future<void> _pumpLogin(
   await tester.pumpWidget(
     MaterialApp(
       theme: ThemeData(useMaterial3: true),
-      home: LoginPage(
+      home: testLoginPage(
         storage: storage ?? _FakeStorage(),
         client: client,
         transport: transport,
@@ -134,7 +141,7 @@ void main() {
     testWidgets('冷启动无凭证：先显示启动页，随后进登录页', (WidgetTester tester) async {
       await tester.pumpWidget(
         MaterialApp(
-          home: StartupGate(
+          home: testStartupGate(
             storage: _FakeStorage(),
             client: _FakeClient(<ProbeResult>[]),
           ),
@@ -159,7 +166,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          home: StartupGate(
+          home: testStartupGate(
             storage: storage,
             client: client,
             loadEntries: () async => <FavEntry>[],
@@ -182,7 +189,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          home: StartupGate(
+          home: testStartupGate(
             storage: storage,
             client: client,
             loadEntries: () async => <FavEntry>[],
@@ -193,7 +200,7 @@ void main() {
 
       expect(find.byType(LoginPage), findsOneWidget);
       expect(find.text(loginMessageExpired), findsOneWidget);
-      expect(storage.cleared, isTrue);
+      expect(storage.saved, isNull);
     });
 
     testWidgets('冷启动只有知乎有效凭证：直接进外壳，不要求重新登录', (WidgetTester tester) async {
@@ -208,7 +215,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          home: StartupGate(
+          home: testStartupGate(
             storage: storage,
             client: client,
             transport: transport,
@@ -235,7 +242,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          home: StartupGate(
+          home: testStartupGate(
             storage: storage,
             client: client,
             transport: transport,
@@ -259,7 +266,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          home: StartupGate(
+          home: testStartupGate(
             storage: storage,
             client: client,
             transport: transport,
@@ -287,7 +294,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          home: StartupGate(
+          home: testStartupGate(
             storage: storage,
             client: client,
             transport: transport,
@@ -318,7 +325,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          home: StartupGate(
+          home: testStartupGate(
             storage: storage,
             client: client,
             transport: transport,
@@ -346,7 +353,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          home: StartupGate(
+          home: testStartupGate(
             storage: storage,
             client: client,
             transport: transport,

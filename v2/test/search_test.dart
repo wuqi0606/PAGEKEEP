@@ -7,11 +7,11 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'drift_test_compat.dart';
 
-import 'package:bookmarkhub_android/api.dart';
-import 'package:bookmarkhub_android/db.dart';
+import 'package:bookmarkhub_android/data/db/database.dart';
+import 'package:bookmarkhub_android/data/db/search_store.dart';
 import 'package:bookmarkhub_android/domain/entries/entry.dart';
 import 'package:bookmarkhub_android/domain/search/search.dart';
-import 'package:bookmarkhub_android/ui.dart';
+import 'package:bookmarkhub_android/features/inbox/collect_home_page.dart';
 
 Future<AppDatabase> _openDb() async {
   sqfliteFfiInit();
@@ -456,7 +456,6 @@ void main() {
         MaterialApp(
           theme: ThemeData(useMaterial3: true),
           home: CollectHomePage(
-            client: _StubClient(),
             loadEntries: () async => <FavEntry>[
               const FavEntry(id: 'a', title: '夜景 教程', platform: 'B站'),
             ],
@@ -523,7 +522,6 @@ void main() {
         MaterialApp(
           theme: ThemeData(useMaterial3: true),
           home: CollectHomePage(
-            client: _StubClient(),
             loadEntries: () async => <FavEntry>[
               const FavEntry(id: 'a', title: '夜景 教程', platform: 'B站'),
             ],
@@ -568,7 +566,3 @@ void main() {
 }
 
 /// 不打网络的客户端替身。
-class _StubClient extends ApiClient {
-  @override
-  Future<List<FavEntry>> favoriteEntries() async => <FavEntry>[];
-}

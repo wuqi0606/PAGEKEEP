@@ -13,12 +13,13 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'drift_test_compat.dart';
 
-import 'package:bookmarkhub_android/api.dart';
-import 'package:bookmarkhub_android/db.dart';
-import 'package:bookmarkhub_android/item_detail.dart';
-import 'package:bookmarkhub_android/link_add.dart';
+import 'package:bookmarkhub_android/data/db/database.dart';
+import 'package:bookmarkhub_android/data/db/item_repository.dart';
+import 'package:bookmarkhub_android/features/inbox/entry_detail_models.dart';
+import 'package:bookmarkhub_android/features/inbox/entry_detail_page.dart';
+import 'package:bookmarkhub_android/features/inbox/link_add_strings.dart';
 import 'package:bookmarkhub_android/domain/entries/entry.dart';
-import 'package:bookmarkhub_android/ui.dart';
+import 'package:bookmarkhub_android/features/inbox/collect_home_page.dart';
 
 Future<AppDatabase> _openDb() async {
   sqfliteFfiInit();
@@ -66,10 +67,6 @@ Map<String, Object?> _row({
   };
 }
 
-class _StubClient extends ApiClient {
-  @override
-  Future<List<FavEntry>> favoriteEntries() async => <FavEntry>[];
-}
 
 /// 用固定条目列表起一个收藏箱页面。
 Future<void> _pumpHome(
@@ -84,7 +81,6 @@ Future<void> _pumpHome(
     MaterialApp(
       theme: ThemeData(useMaterial3: true),
       home: CollectHomePage(
-        client: _StubClient(),
         loadEntries: () async => entries,
       ),
     ),

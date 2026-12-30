@@ -18,17 +18,11 @@ import 'package:bookmarkhub_android/domain/platform/identity.dart';
 /// 打开知乎详情所需的最小定位信息。
 typedef ZhihuContentTarget = ContentTarget;
 
-class ZhihuContentException implements Exception {
-  const ZhihuContentException(this.kind, [this.cause]);
+typedef ZhihuContentFailureKind = ContentFailureKind;
 
-  final ZhihuContentFailureKind kind;
-  final Object? cause;
-
-  @override
-  String toString() => 'ZhihuContentException($kind, $cause)';
+class ZhihuContentException extends ContentException {
+  const ZhihuContentException(super.kind, [super.cause]);
 }
-
-enum ZhihuContentFailureKind { authRequired, riskControl, network, empty }
 
 /// 阅读页依赖的知乎内容源。测试可注入内存假实现。
 abstract class ZhihuContentSource implements ContentSource {}

@@ -2,12 +2,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:bookmarkhub_android/api.dart';
 import 'package:bookmarkhub_android/domain/entries/entry.dart';
-import 'package:bookmarkhub_android/storage.dart';
-import 'package:bookmarkhub_android/ui.dart';
+import 'package:bookmarkhub_android/data/auth/account_storage.dart';
 import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
 import 'package:bookmarkhub_android/ui/theme/tokens.dart';
+import 'support/test_app.dart';
 
 /// focus 环测试（测试先行，按 #280 §2 的判据写）。
 ///
@@ -42,9 +41,8 @@ Future<void> _pumpHome(WidgetTester tester, Size size,
   await tester.pumpWidget(
     MaterialApp(
       theme: dark ? buildCmpDarkTheme() : buildCmpLightTheme(),
-      home: HomePage(
+      home: testHomePage(
         storage: AccountStorage(),
-        client: ApiClient(),
         loadEntries: () async => <FavEntry>[],
       ),
     ),

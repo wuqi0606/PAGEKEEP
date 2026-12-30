@@ -3,8 +3,8 @@ import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
 import 'package:bookmarkhub_android/ui/theme/tokens.dart';
 import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
 import 'package:bookmarkhub_android/features/privacy/privacy_strings.dart';
-import 'package:bookmarkhub_android/features/privacy/backup_models.dart';
-import 'package:bookmarkhub_android/data/data_privacy_controller.dart';
+import 'package:bookmarkhub_android/domain/backup/backup_models.dart';
+import 'package:bookmarkhub_android/domain/backup/data_privacy_controller.dart';
 
 // ── 数据与隐私页 ───────────────────────────────────────────────────
 

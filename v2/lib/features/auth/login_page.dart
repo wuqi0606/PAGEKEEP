@@ -1,10 +1,8 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
-import 'package:bookmarkhub_android/data/platform/adapters.dart';
-import 'package:bookmarkhub_android/api.dart';
-import 'package:bookmarkhub_android/core/http_transport.dart';
-import 'package:bookmarkhub_android/login_webview.dart';
-import 'package:bookmarkhub_android/storage.dart';
+import 'package:bookmarkhub_android/domain/auth/account_session.dart';
+import 'package:bookmarkhub_android/domain/platform/platform.dart';
+import 'package:bookmarkhub_android/features/auth/login_webview.dart';
 import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
 import 'package:bookmarkhub_android/ui/theme/tokens.dart';
 import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
@@ -80,17 +78,15 @@ class SplashPage extends StatelessWidget {
 class LoginPage extends StatefulWidget {
   const LoginPage({
     super.key,
-    required this.storage,
-    required this.client,
+    required this.session,
     this.onLoggedIn,
     this.initialError,
     this.hadSavedCredential = false,
-    this.transport,
     this.webLoginOpener,
   });
 
-  final AccountStorage storage;
-  final ApiClient client;
+  /// 账号会话：登录探活与凭证保存的唯一入口（平台差异由平台注册表处理）。
+  final AccountSession session;
   final VoidCallback? onLoggedIn;
 
   /// 启动分流带上来的失败提示（已过期 / 被风控 / 网络失败）。
@@ -98,9 +94,6 @@ class LoginPage extends StatefulWidget {
 
   /// 启动时是否存在保存过的凭证：为 true 时「未登录」响应按「已过期」提示。
   final bool hadSavedCredential;
-
-  /// 知乎登录态校验用的取数实现；测试可注入假实现。
-  final HttpTransport? transport;
 
   /// 应用内登录页入口；默认打开内嵌 WebView，测试可注入假实现。
   final LoginWebLoginOpener? webLoginOpener;
@@ -120,45 +113,6 @@ class _LoginPageState extends State<LoginPage> {
   void initState() {
     super.initState();
     _error = widget.initialError;
-  }
-
-  /// 登录态校验：B站走已有客户端，知乎与小黑盒走各自适配器。
-  Future<LoginStatus> _probe(String cookie) async {
-    if (_platform.platform == platformBilibili) {
-      final ProbeResult result = await widget.client.probe();
-      switch (result.kind) {
-        case ProbeKind.valid:
-          return LoginStatus.valid;
-        case ProbeKind.notLoggedIn:
-          return LoginStatus.notLoggedIn;
-        case ProbeKind.riskControl:
-          return LoginStatus.riskControl;
-        case ProbeKind.networkError:
-          return LoginStatus.networkError;
-      }
-    }
-    final HttpTransport transport =
-        widget.transport ?? const RealHttpTransport();
-    if (_platform.platform == platformXiaoheihe) {
-      return XiaoheiheAdapter(transport: transport, cookie: cookie)
-          .checkLogin();
-    }
-    final ZhihuAdapter adapter = ZhihuAdapter(
-      transport: transport,
-      cookie: cookie,
-    );
-    return adapter.checkLogin();
-  }
-
-  /// 凭证写进应用自己的凭证存储（按平台分区）。
-  Future<void> _saveCredential(String cookie) async {
-    if (_platform.platform == platformBilibili) {
-      await widget.storage
-          .save(SavedAccount(cookie: cookie, displayName: '已登录'));
-      return;
-    }
-    await widget.storage.saveCookie(_platform.platform, cookie);
-    await widget.storage.saveDisplayName(_platform.platform, '已登录');
   }
 
   Future<void> _startWebLogin() async {
@@ -198,15 +152,11 @@ class _LoginPageState extends State<LoginPage> {
       _checking = true;
       _error = null;
     });
-    // B 站客户端后续拉收藏夹要带着这个 Cookie。
-    if (_platform.platform == platformBilibili) {
-      widget.client.setCookie(raw);
-    }
-    final LoginStatus status = await _probe(raw);
+    final LoginStatus status =
+        await widget.session.submitLogin(_platform.platform, raw);
     if (!mounted) return;
     if (status == LoginStatus.valid) {
       _hadSuccess = true;
-      await _saveCredential(raw);
       await clearLoginWebViewCookies();
       if (!mounted) return;
       setState(() => _checking = false);

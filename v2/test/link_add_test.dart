@@ -8,12 +8,16 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'drift_test_compat.dart';
 
 import 'package:bookmarkhub_android/data/platform/adapters.dart';
-import 'package:bookmarkhub_android/api.dart';
-import 'package:bookmarkhub_android/db.dart';
-import 'package:bookmarkhub_android/item_detail.dart';
-import 'package:bookmarkhub_android/link_add.dart';
+import 'package:bookmarkhub_android/data/db/database.dart';
+import 'package:bookmarkhub_android/data/db/item_repository.dart';
+import 'package:bookmarkhub_android/data/db/link_add_repository.dart';
+import 'package:bookmarkhub_android/features/inbox/entry_detail_page.dart';
+import 'package:bookmarkhub_android/features/inbox/link_add_strings.dart';
+import 'package:bookmarkhub_android/domain/link_add/link_add_url_utils.dart';
+import 'package:bookmarkhub_android/domain/link_add/link_add_models.dart';
+import 'package:bookmarkhub_android/domain/link_add/link_add_service.dart';
 import 'package:bookmarkhub_android/domain/entries/entry.dart';
-import 'package:bookmarkhub_android/ui.dart';
+import 'package:bookmarkhub_android/features/inbox/collect_home_page.dart';
 
 Future<AppDatabase> _openDb() async {
   sqfliteFfiInit();
@@ -271,7 +275,6 @@ void main() {
         MaterialApp(
           theme: ThemeData(useMaterial3: true),
           home: CollectHomePage(
-            client: ApiClient(),
             loadEntries: () async => repository.entries,
             linkAddRepository: repository,
           ),
@@ -324,7 +327,6 @@ void main() {
         MaterialApp(
           theme: ThemeData(useMaterial3: true),
           home: CollectHomePage(
-            client: ApiClient(),
             loadEntries: () async => repository.entries,
             linkAddRepository: repository,
           ),

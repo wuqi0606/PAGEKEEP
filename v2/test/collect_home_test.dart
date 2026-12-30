@@ -3,11 +3,10 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:bookmarkhub_android/api.dart';
-import 'package:bookmarkhub_android/link_add.dart';
+import 'package:bookmarkhub_android/features/inbox/link_add_strings.dart';
 import 'package:bookmarkhub_android/domain/entries/entry.dart';
-import 'package:bookmarkhub_android/item_detail.dart';
-import 'package:bookmarkhub_android/ui.dart';
+import 'package:bookmarkhub_android/features/inbox/entry_detail_page.dart';
+import 'package:bookmarkhub_android/features/inbox/collect_home_page.dart';
 
 FavEntry _entry(
   String id,
@@ -44,24 +43,14 @@ Future<void> _pump(
   await tester.pumpWidget(
     MaterialApp(
       theme: ThemeData(useMaterial3: true),
-      home: CollectHomePage(client: ApiClient(), loadEntries: loader),
+      home: CollectHomePage(loadEntries: loader),
     ),
   );
   if (settle) await tester.pumpAndSettle();
 }
 
-class _FakeApiClient extends ApiClient {
-  _FakeApiClient(this.entries);
-
-  final List<FavEntry> entries;
-
-  @override
-  Future<List<FavEntry>> favoriteEntries() async => entries;
-}
-
 void main() {
-  testWidgets('默认路径：不注入加载器时走 ApiClient.favoriteEntries',
-      (WidgetTester tester) async {
+  testWidgets('加载器由组合根注入：直接展示加载结果', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(800, 600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -69,7 +58,7 @@ void main() {
       MaterialApp(
         theme: ThemeData(useMaterial3: true),
         home: CollectHomePage(
-          client: _FakeApiClient(<FavEntry>[_entry('e1', '默认路径条目')]),
+          loadEntries: () async => <FavEntry>[_entry('e1', '默认路径条目')],
         ),
       ),
     );

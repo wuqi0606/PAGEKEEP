@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:bookmarkhub_android/api.dart';
 import 'package:bookmarkhub_android/domain/entries/entry.dart';
-import 'package:bookmarkhub_android/storage.dart';
-import 'package:bookmarkhub_android/ui.dart';
+import 'package:bookmarkhub_android/data/auth/account_storage.dart';
+import 'package:bookmarkhub_android/features/settings/settings_page.dart';
+import 'support/test_app.dart';
 
 /// 按给定逻辑尺寸（devicePixelRatio=1）挂起首页外壳。
 Future<void> _pumpHome(WidgetTester tester, Size size) async {
@@ -14,9 +14,8 @@ Future<void> _pumpHome(WidgetTester tester, Size size) async {
   await tester.pumpWidget(
     MaterialApp(
       theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.orange),
-      home: HomePage(
+      home: testHomePage(
         storage: AccountStorage(),
-        client: ApiClient(),
         loadEntries: () async => <FavEntry>[],
       ),
     ),

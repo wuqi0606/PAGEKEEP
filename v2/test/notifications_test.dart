@@ -1,9 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:bookmarkhub_android/db.dart';
-import 'package:bookmarkhub_android/notifications.dart';
-import 'package:bookmarkhub_android/sync_result.dart';
+import 'package:bookmarkhub_android/data/db/key_value_store.dart';
+import 'package:bookmarkhub_android/domain/notifications/notification_models.dart';
+import 'package:bookmarkhub_android/domain/sync/sync_result_models.dart';
+import 'support/in_memory_notifications.dart';
+import 'package:bookmarkhub_android/features/notifications/notification_settings_page.dart';
+import 'package:bookmarkhub_android/features/notifications/notification_strings.dart';
+import 'package:bookmarkhub_android/data/notifications/key_value_notification_settings_repository.dart';
 
 class _Scheduled {
   _Scheduled(this.time, this.callback);

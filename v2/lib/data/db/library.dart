@@ -3,35 +3,46 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
+import 'package:bookmarkhub_android/data/backup/data_privacy_controller.dart';
 import 'package:bookmarkhub_android/data/content/sqlite_content_cache.dart';
 import 'package:bookmarkhub_android/data/db/database.dart';
 import 'package:bookmarkhub_android/data/db/item_repository.dart';
 import 'package:bookmarkhub_android/data/db/key_value_store.dart';
 import 'package:bookmarkhub_android/data/db/link_add_repository.dart';
+import 'package:bookmarkhub_android/data/db/search_store.dart' as search_store;
 import 'package:bookmarkhub_android/data/db/sync_item_store.dart';
-import 'package:bookmarkhub_android/data/db/sync_unit_repository.dart';
+import 'package:bookmarkhub_android/data/db/sync_unit_store.dart';
 import 'package:bookmarkhub_android/data/db/trash_repository.dart';
+import 'package:bookmarkhub_android/domain/backup/data_privacy_controller.dart';
+import 'package:bookmarkhub_android/domain/search/search.dart';
 
 // ── 书库装配 ───────────────────────────────────────────────────────
 
+/// 书库门面：对外只暴露仓储与用例，不泄漏 [AppDatabase]。
 class Library {
-  Library._(this.db, this.path, {CredentialStore? credentials})
-      : items = SqliteItemRepository(db),
-        trash = SqliteTrashRepository(db),
-        syncUnits = SqliteSyncUnitRepository(db, credentials: credentials),
-        syncStore = SqliteSyncItemStore(db),
-        linkAdd = SqliteLinkAddRepository(db),
-        contentCache = SqliteContentCache(db),
-        settings = SqliteKeyValueStore(db);
+  Library._(this._db, this.path)
+      : items = SqliteItemRepository(_db),
+        trash = SqliteTrashRepository(_db),
+        syncUnitStore = SqliteSyncUnitStore(_db),
+        syncStore = SqliteSyncItemStore(_db),
+        linkAdd = SqliteLinkAddRepository(_db),
+        contentCache = SqliteContentCache(_db),
+        settings = SqliteKeyValueStore(_db),
+        dataPrivacy = SqliteDataPrivacyController(
+          db: _db,
+          backupDirectory: Directory(p.join(p.dirname(path), 'backups')),
+          dbPath: path,
+        );
 
-  final AppDatabase db;
+  final AppDatabase _db;
 
   /// 库文件路径（导入前拿来做文件级备份）。
   final String path;
   final ItemRepository items;
   final SqliteTrashRepository trash;
-  final SqliteSyncUnitRepository syncUnits;
+
+  /// 同步单元纯持久化仓储；同步编排由 SyncUnitService 负责。
+  final SqliteSyncUnitStore syncUnitStore;
 
   /// 同步写入存储（#179 写入管线）。
   final SqliteSyncItemStore syncStore;
@@ -44,22 +55,25 @@ class Library {
 
   final KeyValueStore settings;
 
+  /// 数据与隐私控制器（真实库实现）。
+  final DataPrivacyController dataPrivacy;
+
+  /// 按关键词查库（#221）。
+  Future<SearchOutcome> searchItems(String keyword) =>
+      search_store.searchItems(_db, keyword);
+
   /// 打开书库。
-  ///
-  /// [credentials] 是应用自己的凭证存储：同步单元页要靠它读各平台的 Cookie
-  /// 才能列出收藏夹（不注入的话，页面会显示「没有收藏夹」这种假话）。
-  static Future<Library> open(String path,
-      {CredentialStore? credentials}) async {
+  static Future<Library> open(String path) async {
     final AppDatabase db = await openLibraryWithBackup(path);
-    return Library._(db, path, credentials: credentials);
+    return Library._(db, path);
   }
 
-  static Future<Library> openDefault({CredentialStore? credentials}) async {
+  static Future<Library> openDefault() async {
     final Directory dir = await getApplicationSupportDirectory();
     await dir.create(recursive: true);
     final String path = p.join(dir.path, libraryFileName);
-    return open(path, credentials: credentials);
+    return open(path);
   }
 
-  Future<void> close() => db.close();
+  Future<void> close() => _db.close();
 }
