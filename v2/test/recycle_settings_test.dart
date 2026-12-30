@@ -319,7 +319,8 @@ void main() {
       onLoggedOut: () => loggedOut = true,
     );
 
-    await tester.ensureVisible(find.text('退出登录'));
+    await tester.drag(find.byType(ListView), const Offset(0, -500));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('退出登录'));
     await tester.pumpAndSettle();
 
@@ -339,6 +340,25 @@ void main() {
     // 数据保留：回收站条目与存储设置路径不受影响。
     expect(trash.items, hasLength(1));
     expect(settings.currentPath, isNotEmpty);
+  });
+
+  testWidgets('设置页提供登录其他平台入口，点击进入登录页', (WidgetTester tester) async {
+    final _FakeStorage storage = _FakeStorage();
+    final _FakeTrash trash = _FakeTrash(fixedNow: now, items: <TrashItem>[]);
+    final InMemoryStorageSettingsRepository settings =
+        InMemoryStorageSettingsRepository();
+    await _pumpSettings(
+      tester,
+      storage: storage,
+      trash: trash,
+      settings: settings,
+    );
+
+    expect(find.text(settingsAddPlatformLogin), findsOneWidget);
+    await tester.tap(find.text(settingsAddPlatformLogin));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginPage), findsOneWidget);
+    expect(find.text(platformXiaoheiheLabel), findsOneWidget);
   });
 
   testWidgets('应用启动时清理回收站到期项一次', (WidgetTester tester) async {

@@ -134,6 +134,9 @@ const String setTheme = '主题';
 /// `nav.sync_units_manage`：设置页入口。
 const String navSyncUnitsManage = '同步单元管理';
 
+/// `settings.add_platform_login`：设置页登录其他平台入口。
+const String settingsAddPlatformLogin = '登录其他平台';
+
 /// `nav.network_diag`：设置页入口与诊断页标题。
 const String navNetworkDiag = '网络与诊断';
 
@@ -2135,6 +2138,16 @@ class _SettingsPageState extends State<SettingsPage> {
               CmpSectionCard(
                 title: settingsGroupContent,
                 children: <Widget>[
+                  CmpSettingRow(
+                    icon: Icons.account_circle_outlined,
+                    title: settingsAddPlatformLogin,
+                    tone: CmpTone.success,
+                    onTap: () => _push(LoginPage(
+                      storage: widget.storage,
+                      client: widget.client,
+                      onLoggedIn: () => Navigator.of(context).pop(),
+                    )),
+                  ),
                   CmpSettingRow(
                     icon: Icons.sync_rounded,
                     title: navSyncUnitsManage,
