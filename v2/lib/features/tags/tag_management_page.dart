@@ -164,7 +164,7 @@ class _TagManagementPageState extends State<TagManagementPage> {
                         }
                         try {
                           final Tag tag = await widget.repository
-                              .createTag(name.text, selected);
+                              .createTag(name.text, selected.toARGB32());
                           if (!context.mounted) return;
                           Navigator.of(context).pop();
                           _toast(toastTagCreated(tag.name));
@@ -497,7 +497,8 @@ class _TagManagementPageState extends State<TagManagementPage> {
           leading: Container(
             width: 14,
             height: 14,
-            decoration: BoxDecoration(color: tag.color, shape: BoxShape.circle),
+            decoration: BoxDecoration(
+              color: Color(tag.colorValue), shape: BoxShape.circle),
           ),
           title: Text(tag.name),
           trailing: Row(

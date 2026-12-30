@@ -1,5 +1,7 @@
 import 'package:drift/drift.dart';
 
+import 'package:bookmarkhub_android/domain/tags/tag.dart';
+
 /// 条目表（字段顺序、类型与约束对齐 `docs/item.schema.json` 的 25 个字段）。
 @DataClassName('ItemRow')
 class Items extends Table {
@@ -92,6 +94,8 @@ class Tags extends Table {
 
   IntColumn get id => integer().autoIncrement()();
   TextColumn get name => text().unique()();
+  IntColumn get color =>
+      integer().withDefault(const Constant(defaultTagColorValue))();
 }
 
 @DataClassName('SettingRow')

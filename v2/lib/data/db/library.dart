@@ -12,9 +12,11 @@ import 'package:bookmarkhub_android/data/db/link_add_repository.dart';
 import 'package:bookmarkhub_android/data/db/search_store.dart' as search_store;
 import 'package:bookmarkhub_android/data/db/sync_item_store.dart';
 import 'package:bookmarkhub_android/data/db/sync_unit_store.dart';
+import 'package:bookmarkhub_android/data/db/tag_repository.dart';
 import 'package:bookmarkhub_android/data/db/trash_repository.dart';
 import 'package:bookmarkhub_android/domain/backup/data_privacy_controller.dart';
 import 'package:bookmarkhub_android/domain/search/search.dart';
+import 'package:bookmarkhub_android/domain/tags/tag.dart';
 
 // ── 书库装配 ───────────────────────────────────────────────────────
 
@@ -28,6 +30,7 @@ class Library {
         linkAdd = SqliteLinkAddRepository(_db),
         contentCache = SqliteContentCache(_db),
         settings = SqliteKeyValueStore(_db),
+        tagRepository = SqliteTagRepository(_db),
         dataPrivacy = SqliteDataPrivacyController(
           db: _db,
           backupDirectory: Directory(p.join(p.dirname(path), 'backups')),
@@ -54,6 +57,9 @@ class Library {
   final SqliteContentCache contentCache;
 
   final KeyValueStore settings;
+
+  /// 标签仓储（v9：颜色落库，关联走 items.tags）。
+  final TagRepository tagRepository;
 
   /// 数据与隐私控制器（真实库实现）。
   final DataPrivacyController dataPrivacy;

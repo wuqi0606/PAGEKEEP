@@ -1,5 +1,4 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:bookmarkhub_android/features/tags/tag_models.dart';
+import 'package:bookmarkhub_android/domain/tags/tag.dart';
 
 class InMemoryTagRepository implements TagRepository {
   InMemoryTagRepository({
@@ -42,14 +41,14 @@ class InMemoryTagRepository implements TagRepository {
   }
 
   @override
-  Future<Tag> createTag(String name, Color color) async {
+  Future<Tag> createTag(String name, int colorValue) async {
     final String trimmed = name.trim();
     final Tag? duplicate = _byName(trimmed);
     if (duplicate != null) throw TagDuplicateException(duplicate.name);
     final Tag tag = Tag(
       id: 'tag-${_next++}',
       name: trimmed,
-      color: color,
+      colorValue: colorValue,
     );
     _tags[tag.id] = tag;
     _links[tag.id] = <String>{};

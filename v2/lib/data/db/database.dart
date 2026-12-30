@@ -6,6 +6,7 @@ import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:bookmarkhub_android/data/db/tables.dart';
+import 'package:bookmarkhub_android/domain/tags/tag.dart';
 
 export 'package:bookmarkhub_android/data/db/tables.dart';
 
@@ -17,8 +18,9 @@ part 'database.g.dart';
 /// v5：新增 platform_value_snapshot 表（#179 B 方案：判断用户是否改过平台字段）；
 /// v6：新增 import_batches 表（#179 §3 的批次记录）；
 /// v7：新增 collections 与 collection_items 表（#169 备份格式里的集合与集合关联）；
-/// v8：新增 item_content 表（知乎正文按需抓取后的离线缓存）。
-const int librarySchemaVersion = 8;
+/// v8：新增 item_content 表（知乎正文按需抓取后的离线缓存）；
+/// v9：tags 表新增 color 列（标签预设色落库）。
+const int librarySchemaVersion = 9;
 
 const String libraryFileName = 'bookmarkhub.db';
 
@@ -146,6 +148,19 @@ class AppDatabase extends _$AppDatabase {
           }
           if (oldVersion < 8) {
             await m.createTable(itemContents);
+          }
+          if (oldVersion < 9) {
+            final List<QueryRow> info =
+                await customSelect('PRAGMA table_info(tags)').get();
+            final Set<String> columns = info
+                .map((QueryRow row) => row.read<String>('name'))
+                .toSet();
+            if (!columns.contains('color')) {
+              await customStatement(
+                'ALTER TABLE tags ADD COLUMN color INTEGER NOT NULL '
+                'DEFAULT $defaultTagColorValue',
+              );
+            }
           }
           if (onUpgradeHook != null) {
             await onUpgradeHook!(this, oldVersion);

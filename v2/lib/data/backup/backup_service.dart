@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:bookmarkhub_android/domain/backup/backup_models.dart';
+import 'package:bookmarkhub_android/domain/tags/tag.dart';
 import 'package:bookmarkhub_android/data/db/database.dart';
 import 'package:bookmarkhub_android/data/db/mappers.dart';
 
@@ -61,6 +62,7 @@ class SqliteBackupSnapshot {
     final List<Map<String, Object?>> tags = tagRows
         .map((TagRow row) => <String, Object?>{
               'name': row.name,
+              'color': row.color,
             })
         .toList();
 
@@ -165,6 +167,15 @@ class SqliteImportSink implements ImportSink {
       localIdByName[row.name] = row.id;
     }
 
+    final Map<String, int> backupTagColors = <String, int>{};
+    for (final Object? raw in backup['tags'] as List<dynamic>? ?? const <dynamic>[]) {
+      if (raw is Map<String, dynamic>) {
+        final String name = '${raw['name']}';
+        final Object? color = raw['color'];
+        backupTagColors[name] = color is int ? color : defaultTagColorValue;
+      }
+    }
+
     await db.transaction(() async {
       for (final Object? raw in backup['collections'] as List<dynamic>) {
         final Map<String, dynamic> collection = raw as Map<String, dynamic>;
@@ -244,7 +255,10 @@ class SqliteImportSink implements ImportSink {
         // 标签表：同名复用，不新建。
         for (final String name in tagNames) {
           await db.into(db.tags).insert(
-                TagsCompanion(name: Value<String>(name)),
+                TagsCompanion(
+                  name: Value<String>(name),
+                  color: Value<int>(backupTagColors[name] ?? defaultTagColorValue),
+                ),
                 mode: InsertMode.insertOrIgnore,
               );
         }

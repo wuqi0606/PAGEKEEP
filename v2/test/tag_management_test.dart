@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:bookmarkhub_android/features/tags/tag_strings.dart';
 import 'package:bookmarkhub_android/features/tags/tag_models.dart';
-import 'package:bookmarkhub_android/features/tags/tag_repository.dart';
+import 'support/in_memory_tag_repository.dart';
 import 'package:bookmarkhub_android/features/tags/tag_management_page.dart';
 
 class _FailsThenWorksRepo extends InMemoryTagRepository {
@@ -42,8 +42,8 @@ Future<void> _pump(
 InMemoryTagRepository _repoWithTwoTags() {
   return InMemoryTagRepository(
     tags: <Tag>[
-      const Tag(id: 't1', name: 'B', color: Colors.blue),
-      const Tag(id: 't2', name: 'A', color: Colors.green),
+      const Tag(id: 't1', name: 'B', colorValue: 0xFF2196F3),
+      const Tag(id: 't2', name: 'A', colorValue: 0xFF4CAF50),
     ],
     links: <String, Set<String>>{
       't1': <String>{'i1', 'i2'},
@@ -93,7 +93,7 @@ void main() {
   testWidgets('新建重名：显示 fail.tag_dup，不自动合并', (WidgetTester tester) async {
     final InMemoryTagRepository repo = InMemoryTagRepository(
       tags: <Tag>[
-        const Tag(id: 't1', name: '重复', color: Colors.blue),
+        const Tag(id: 't1', name: '重复', colorValue: 0xFF2196F3),
       ],
       links: <String, Set<String>>{'t1': <String>{}},
     );
@@ -168,7 +168,7 @@ void main() {
     };
     final InMemoryTagRepository repo = InMemoryTagRepository(
       tags: <Tag>[
-        const Tag(id: 't1', name: '挂了50条', color: Colors.blue),
+        const Tag(id: 't1', name: '挂了50条', colorValue: 0xFF2196F3),
       ],
       links: <String, Set<String>>{'t1': Set<String>.of(items)},
       itemIds: items,
@@ -206,7 +206,7 @@ void main() {
       (int i) => Tag(
         id: 't$i',
         name: 'tag${i.toString().padLeft(2, '0')}',
-        color: Colors.blue,
+        colorValue: 0xFF2196F3,
       ),
     );
     final InMemoryTagRepository repo = InMemoryTagRepository(tags: tags);
@@ -233,7 +233,7 @@ void main() {
       (int i) => Tag(
         id: 't$i',
         name: 'tag${i.toString().padLeft(3, '0')}',
-        color: Colors.blue,
+        colorValue: 0xFF2196F3,
       ),
     );
     await _pump(tester, InMemoryTagRepository(tags: tags));
@@ -251,7 +251,7 @@ void main() {
   testWidgets('加载失败：页顶横幅 + 重试，重试成功后显示列表', (WidgetTester tester) async {
     final _FailsThenWorksRepo repo = _FailsThenWorksRepo(
       tags: <Tag>[
-        const Tag(id: 't1', name: '条目A', color: Colors.blue),
+        const Tag(id: 't1', name: '条目A', colorValue: 0xFF2196F3),
       ],
       links: <String, Set<String>>{'t1': <String>{}},
     );

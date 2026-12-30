@@ -23,7 +23,7 @@ import 'package:bookmarkhub_android/domain/trash/trash_models.dart';
 import 'package:bookmarkhub_android/features/auth/login_page.dart';
 import 'package:bookmarkhub_android/features/settings/settings_page.dart';
 import 'package:bookmarkhub_android/features/tags/tag_models.dart';
-import 'package:bookmarkhub_android/features/tags/tag_repository.dart';
+import 'package:bookmarkhub_android/domain/tags/tag.dart';
 import 'package:bookmarkhub_android/main.dart';
 import 'package:bookmarkhub_android/data/auth/account_storage.dart';
 
@@ -31,6 +31,7 @@ import 'in_memory_backup.dart';
 import 'in_memory_notifications.dart';
 import 'in_memory_storage_settings_repository.dart';
 import 'in_memory_sync_unit_repository.dart';
+import 'in_memory_tag_repository.dart';
 import 'in_memory_trash_repository.dart';
 
 /// 测试用平台适配器：B 站登录态委托给测试的 [ApiClient] 假实现。

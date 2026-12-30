@@ -19,8 +19,7 @@ import 'package:bookmarkhub_android/domain/settings/storage_settings.dart';
 import 'package:bookmarkhub_android/domain/sync/sync_unit_repository.dart';
 import 'package:bookmarkhub_android/domain/sync/sync_unit_service.dart';
 import 'package:bookmarkhub_android/domain/trash/trash_models.dart';
-import 'package:bookmarkhub_android/features/tags/tag_models.dart';
-import 'package:bookmarkhub_android/features/tags/tag_repository.dart';
+import 'package:bookmarkhub_android/domain/tags/tag.dart';
 import 'package:bookmarkhub_android/data/auth/account_storage.dart';
 
 /// 唯一组合根：创建并持有全部服务、仓储与平台注册表。
@@ -83,7 +82,7 @@ class AppContainer {
       notificationSettings:
           KeyValueNotificationSettingsRepository(library.settings),
       permissionGateway: const NoopNotificationPermissionGateway(),
-      tagRepository: InMemoryTagRepository(),
+      tagRepository: library.tagRepository,
       dataPrivacyController: library.dataPrivacy,
       syncUnitRepository: SyncUnitService(
         store: library.syncUnitStore,

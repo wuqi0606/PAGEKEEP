@@ -83,11 +83,7 @@ Future<void> main() async {
       problems.add('$rel 在 data 层之外直接使用 AppDatabase');
     }
     if (RegExp(r'class\s+InMemory\w+').hasMatch(content)) {
-      if (rel == 'lib/features/tags/tag_repository.dart') {
-        warnings.add('已知未完成：标签 SQLite 仓库缺失，生产仍显式使用 InMemoryTagRepository');
-      } else {
-        problems.add('$rel 含生产 InMemory 实现');
-      }
+      problems.add('$rel 含生产 InMemory 实现');
     }
   }
 
