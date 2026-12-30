@@ -156,7 +156,7 @@ void main() {
           'topics': <Object?>[
             <String, Object?>{'name': '艾尔登法环'},
           ],
-          'create_at': 1767000000,
+          'create_at': '1767000000',
           'link_award_num': 12,
           'comment_num': 3,
         },
@@ -219,7 +219,7 @@ void main() {
       expect(first.sourceFolderId, xiaoheiheAllFolderId);
       expect(first.sourceFolderName, xiaoheiheAllFolderName);
       expect(first.extra['topic'], '艾尔登法环');
-      expect(first.extra['publishTime'], 1767000000);
+      expect(first.extra['publishTime'], '1767000000');
       expect(first.extra['awardCount'], 12);
       expect(first.extra['commentCount'], 3);
 

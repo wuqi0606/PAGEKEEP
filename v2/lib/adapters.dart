@@ -53,15 +53,16 @@ String formatEpochSeconds(int seconds) =>
 /// 两种形态都见过：知乎给 ISO 8601 原值（#136 §4.4.2 实测「ISO 8601 带时区」），
 /// B 站给秒级时间戳。已是带时区的 ISO 就原样保留（#142「不做格式重排」）。
 String? formatPlatformTime(Object? raw) {
-  if (raw is int) return formatEpochSeconds(raw);
+  if (raw is num) return formatEpochSeconds(raw.toInt());
   if (raw is String) {
     final String trimmed = raw.trim();
     if (trimmed.isEmpty) return null;
+    // 平台有时把秒级时间戳放在字符串里；必须先按数字解析，
+    // 否则 DateTime.tryParse('1575513105') 会把它当成公元 157551 年。
+    final int? epoch = int.tryParse(trimmed);
+    if (epoch != null) return formatEpochSeconds(epoch);
     final DateTime? parsed = DateTime.tryParse(trimmed);
-    if (parsed == null) {
-      final int? epoch = int.tryParse(trimmed);
-      return epoch == null ? null : formatEpochSeconds(epoch);
-    }
+    if (parsed == null) return null;
     if (_hasTimezone(trimmed)) return trimmed;
     // 没有时区信息的字符串按 UTC 处理，补上 `Z` 让格式统一。
     return parsed.toUtc().toIso8601String();

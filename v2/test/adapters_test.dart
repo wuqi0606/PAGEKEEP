@@ -392,6 +392,13 @@ void main() {
       expect(formatPlatformTime(1795650210), '2026-11-25T23:43:30.000Z');
     });
 
+    test('字符串形式的秒级时间戳按数字解析，不当成超远年份', () {
+      expect(
+        formatPlatformTime('1575513105'),
+        '2019-12-05T02:31:45.000Z',
+      );
+    });
+
     test('已是带时区的 ISO 原样保留（#142「不做格式重排」）', () {
       expect(
         formatPlatformTime('2026-11-18T21:32:00+08:00'),
