@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:bookmarkhub_android/api.dart';
 import 'package:bookmarkhub_android/link_add.dart';
 import 'package:bookmarkhub_android/models.dart';
+import 'package:bookmarkhub_android/item_detail.dart';
 import 'package:bookmarkhub_android/ui.dart';
 
 FavEntry _entry(
@@ -213,7 +214,11 @@ void main() {
     await _pump(tester, () async => entries, size: const Size(800, 450));
 
     await tester.tap(find.byKey(const ValueKey<String>('entry-card-e2')));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    // 点击卡片进入详情页（重构后：卡片即入口）。
+    expect(find.byType(EntryDetailPage), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     expect(find.byIcon(Icons.check_circle), findsOneWidget);
 
     final Finder cardScrollable = find.descendant(

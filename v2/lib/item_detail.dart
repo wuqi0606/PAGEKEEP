@@ -2,7 +2,9 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'link_add.dart';
+import 'ui/theme/app_theme.dart';
 import 'ui/theme/tokens.dart';
+import 'ui/widgets/cmp.dart';
 
 // ── 文案（逐字照 #155《条目详情三tab与内容浏览业务口径》）────────
 
@@ -324,7 +326,11 @@ class EntryDetailPage extends StatefulWidget {
     this.onOpenSearch,
     this.onCopyLink,
     this.onRenameTitle,
+    this.embedded = false,
   });
+
+  /// 嵌入宽屏右栏时为 true：不画自己的 AppBar 与页面底色，tab 挪到底部。
+  final bool embedded;
 
   final EntryDetail entry;
   final DevicePlatform device;
@@ -455,6 +461,52 @@ class _EntryDetailPageState extends State<EntryDetailPage> {
   @override
   Widget build(BuildContext context) {
     final List<String> tabs = _tabs;
+    final CmpPalette p = cmpPaletteOf(context);
+    final Widget tabsBar = tabs.length <= 1
+        ? const SizedBox.shrink()
+        : TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            labelColor: p.primary,
+            unselectedLabelColor: p.muted,
+            indicatorColor: p.primary,
+            indicatorSize: TabBarIndicatorSize.label,
+            dividerColor: Colors.transparent,
+            labelStyle: const TextStyle(
+                fontSize: AppTextSize.body, fontWeight: FontWeight.w600),
+            unselectedLabelStyle: const TextStyle(
+                fontSize: AppTextSize.body, fontWeight: FontWeight.w500),
+            onTap: (int index) => setState(() => _tab = index),
+            tabs: tabs.map((String label) => Tab(text: label)).toList(),
+          );
+    final Widget stack = IndexedStack(
+      index: _tab.clamp(0, tabs.length - 1),
+      children: <Widget>[
+        _buildContent(context),
+        if (_showComments) _buildComments(context),
+        if (_showOriginal) _buildOriginal(context),
+      ],
+    );
+    if (widget.embedded) {
+      return DefaultTabController(
+        length: tabs.length,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Expanded(child: stack),
+            if (tabs.length > 1)
+              Container(
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  border: Border(top: BorderSide(color: p.line)),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: tabsBar,
+              ),
+          ],
+        ),
+      );
+    }
     return DefaultTabController(
       length: tabs.length,
       child: Scaffold(
@@ -462,47 +514,79 @@ class _EntryDetailPageState extends State<EntryDetailPage> {
           title: Text(entry.title),
           bottom: tabs.length <= 1
               ? null
-              : TabBar(
-                  tabs: tabs.map((String label) => Tab(text: label)).toList(),
-                  onTap: (int index) => setState(() => _tab = index),
+              : PreferredSize(
+                  preferredSize: const Size.fromHeight(44),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: tabsBar,
+                    ),
+                  ),
                 ),
         ),
-        body: IndexedStack(
-          index: _tab.clamp(0, tabs.length - 1),
-          children: <Widget>[
-            _buildContent(context),
-            if (_showComments) _buildComments(context),
-            if (_showOriginal) _buildOriginal(context),
-          ],
+        body: CmpPageBody(
+          maxWidth: 760,
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          child: stack,
         ),
       ),
     );
   }
 
+  Widget _metaRow(IconData icon, Widget child, CmpPalette p) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icon, size: 15, color: p.muted),
+          ),
+          const SizedBox(width: 8),
+          Expanded(child: child),
+        ],
+      ),
+    );
+  }
+
   Widget _buildContent(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final CmpPalette p = cmpPaletteOf(context);
+    final TextStyle metaStyle = TextStyle(
+      fontSize: AppTextSize.bodySm,
+      height: 1.5,
+      color: p.text,
+    );
     final List<Widget> rows = <Widget>[
-      if (entry.coverUrl != null && entry.coverUrl!.isNotEmpty)
-        Image.network(
-          entry.coverUrl!,
-          height: 180,
-          fit: BoxFit.cover,
-          errorBuilder:
-              (BuildContext context, Object error, StackTrace? stack) =>
-                  _coverPlaceholder(scheme),
-        )
-      else
-        _coverPlaceholder(scheme),
+      ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.xxl),
+        child: SizedBox(
+          width: double.infinity,
+          height: widget.embedded ? 140 : 190,
+          child: entry.coverUrl != null && entry.coverUrl!.isNotEmpty
+              ? Image.network(
+                  entry.coverUrl!,
+                  fit: BoxFit.cover,
+                  errorBuilder:
+                      (BuildContext context, Object error, StackTrace? stack) =>
+                          _coverPlaceholder(p),
+                )
+              : _coverPlaceholder(p),
+        ),
+      ),
       const SizedBox(height: AppSpacing.s3),
       Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Expanded(
             child: Text(
               _title.isEmpty ? itemPlaceholderTitle : _title,
               style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: entry.gone ? scheme.onSurfaceVariant : null,
+                fontSize: AppTextSize.title,
+                height: 1.3,
+                fontWeight: FontWeight.w700,
+                color: entry.gone ? p.muted : p.text,
               ),
             ),
           ),
@@ -512,133 +596,249 @@ class _EntryDetailPageState extends State<EntryDetailPage> {
               onPressed: _renameTitle,
               child: const Text(renameTitleAction),
             ),
-          if (entry.gone) const Chip(label: Text(statusGone)),
+          if (entry.gone) ...<Widget>[
+            const SizedBox(width: 4),
+            const CmpStatusChip(label: statusGone, tone: CmpTone.danger),
+          ],
         ],
       ),
       // 详情页的「标题待补」标记：**标题下方单独一行**（#231 §3），muted、
       // 不是错误态、**不可点**（用 Text 而不是按钮）。
       if (_titleMissing) ...<Widget>[
-        const SizedBox(height: 2),
-        Text(
-          linkAddPendingTitle,
-          style: TextStyle(
-            fontSize: AppTextSize.sm,
-            fontWeight: FontWeight.w500,
-            color: scheme.onSurfaceVariant,
-          ),
+        const SizedBox(height: 4),
+        Row(
+          children: <Widget>[
+            Icon(Icons.info_outline, size: 14, color: p.warn),
+            const SizedBox(width: 4),
+            Text(
+              linkAddPendingTitle,
+              style: TextStyle(
+                fontSize: AppTextSize.sm,
+                fontWeight: FontWeight.w600,
+                color: p.warn,
+              ),
+            ),
+          ],
         ),
       ],
-      const SizedBox(height: AppSpacing.s2),
-      if (entry.author.isNotEmpty)
-        Text(detailAuthorValue.replaceAll('{author}', entry.author)),
-      if (entry.sourceFolder.isNotEmpty)
-        Text(
-            detailFolderValue.replaceAll('{sourceFolder}', entry.sourceFolder)),
-      Text(detailPlatformValue.replaceAll('{platform}', entry.platform)),
-      Text(
-        detailCollectedAtValue.replaceAll(
-          '{collectedAt}',
-          entry.timeUnknown || entry.collectedAt == null
-              ? timeUnknown
-              : _formatTime(entry.collectedAt!),
+      const SizedBox(height: AppSpacing.s3),
+      CmpSurface(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            if (entry.author.isNotEmpty)
+              _metaRow(
+                Icons.person_outline_rounded,
+                Text(
+                  detailAuthorValue.replaceAll('{author}', entry.author),
+                  style: metaStyle,
+                ),
+                p,
+              ),
+            if (entry.sourceFolder.isNotEmpty)
+              _metaRow(
+                Icons.folder_outlined,
+                Text(
+                  detailFolderValue
+                      .replaceAll('{sourceFolder}', entry.sourceFolder),
+                  style: metaStyle,
+                ),
+                p,
+              ),
+            _metaRow(
+              Icons.public_rounded,
+              Text(
+                detailPlatformValue.replaceAll('{platform}', entry.platform),
+                style: metaStyle,
+              ),
+              p,
+            ),
+            _metaRow(
+              Icons.schedule_rounded,
+              Text(
+                detailCollectedAtValue.replaceAll(
+                  '{collectedAt}',
+                  entry.timeUnknown || entry.collectedAt == null
+                      ? timeUnknown
+                      : _formatTime(entry.collectedAt!),
+                ),
+                style: metaStyle,
+              ),
+              p,
+            ),
+          ],
         ),
       ),
       if (entry.summary.isNotEmpty) ...<Widget>[
-        const SizedBox(height: AppSpacing.s2),
-        Text(entry.summary),
+        const SizedBox(height: AppSpacing.s3),
+        CmpSurface(
+          padding: const EdgeInsets.all(AppSpacing.s3),
+          child: Text(
+            entry.summary,
+            style: TextStyle(
+              fontSize: AppTextSize.bodySm,
+              height: 1.7,
+              color: p.text,
+            ),
+          ),
+        ),
       ],
       if (entry.tags.isNotEmpty) ...<Widget>[
-        const SizedBox(height: AppSpacing.s2),
+        const SizedBox(height: AppSpacing.s3),
         Wrap(
           spacing: 6,
-          children:
-              entry.tags.map((String tag) => Chip(label: Text(tag))).toList(),
+          runSpacing: 6,
+          children: entry.tags
+              .map((String tag) => Chip(label: Text(tag)))
+              .toList(),
         ),
       ],
       if (entry.note.isNotEmpty) ...<Widget>[
-        const SizedBox(height: AppSpacing.s2),
-        Text(detailNoteValue.replaceAll('{note}', entry.note)),
+        const SizedBox(height: AppSpacing.s3),
+        CmpBanner(
+          message: detailNoteValue.replaceAll('{note}', entry.note),
+          tone: CmpTone.warn,
+          icon: Icons.sticky_note_2_outlined,
+        ),
       ],
-      const Divider(height: 24),
-      if (entry.syncUnits.isEmpty) ...<Widget>[
-        const Text(emptySyncUnitsTitle),
-        const SizedBox(height: AppSpacing.s1),
-        const Text(emptySyncUnitsDesc),
-      ] else
+      const SizedBox(height: AppSpacing.s4),
+      if (entry.syncUnits.isEmpty)
+        CmpSurface(
+          padding: const EdgeInsets.all(AppSpacing.s3),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                emptySyncUnitsTitle,
+                style: TextStyle(
+                  fontSize: AppTextSize.bodySm,
+                  fontWeight: FontWeight.w600,
+                  color: p.text,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                emptySyncUnitsDesc,
+                style: TextStyle(fontSize: AppTextSize.sm, color: p.muted),
+              ),
+            ],
+          ),
+        )
+      else
         for (final DetailSyncUnit unit in entry.syncUnits)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(unit.name),
-            subtitle: Text(unit.lastSync),
-            trailing: unit.failed
-                ? const Chip(label: Text(unitStatusFailedChip))
-                : const Chip(label: Text(statusNormal)),
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.s2),
+            child: CmpSurface(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          unit.name,
+                          style: TextStyle(
+                            fontSize: AppTextSize.bodySm,
+                            fontWeight: FontWeight.w600,
+                            color: p.text,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          unit.lastSync,
+                          style: TextStyle(
+                              fontSize: AppTextSize.xs, color: p.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  unit.failed
+                      ? const CmpStatusChip(
+                          label: unitStatusFailedChip, tone: CmpTone.danger)
+                      : const CmpStatusChip(
+                          label: statusNormal, tone: CmpTone.success),
+                ],
+              ),
+            ),
           ),
     ];
     return ListView(
-        padding: const EdgeInsets.all(AppSpacing.s4), children: rows);
+      padding: EdgeInsets.fromLTRB(
+          widget.embedded ? 12 : 0, 12, widget.embedded ? 12 : 0, 24),
+      children: rows,
+    );
   }
 
-  Widget _coverPlaceholder(ColorScheme scheme) => Container(
-        height: 180,
+  Widget _coverPlaceholder(CmpPalette p) => Container(
         decoration: BoxDecoration(
-          color: scheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: <Color>[p.surface2, p.surface],
+          ),
         ),
-        child: Icon(Icons.image, color: scheme.onSurfaceVariant),
+        child: Icon(Icons.image, size: 30, color: p.muted),
       );
 
   Widget _buildComments(BuildContext context) {
     if (entry.commentsFailed) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Text(failComments('未知错误')),
-            const SizedBox(height: AppSpacing.s2),
-            FilledButton(onPressed: () {}, child: const Text(btnRetryComments)),
-          ],
-        ),
+      return CmpEmptyState(
+        icon: Icons.error_outline_rounded,
+        title: failComments('未知错误'),
+        primary: FilledButton(
+            onPressed: () {}, child: const Text(btnRetryComments)),
       );
     }
-    return const Center(child: Text(emptyCommentsTitle));
+    return const CmpEmptyState(
+      icon: Icons.mode_comment_outlined,
+      title: emptyCommentsTitle,
+    );
   }
 
   Widget _buildOriginal(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final CmpPalette p = cmpPaletteOf(context);
     final OpenAction action = _action;
     final String linkForm =
         entry.scheme.isNotEmpty ? '${entry.platform} App' : '网页';
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.s4),
+      padding: EdgeInsets.fromLTRB(
+          widget.embedded ? 12 : 0, 12, widget.embedded ? 12 : 0, 24),
       children: <Widget>[
         if (action.visible)
-          FilledButton(
-            onPressed: action.enabled ? _open : null,
-            child: Text(action.label),
+          SizedBox(
+            height: 46,
+            child: FilledButton(
+              onPressed: action.enabled ? _open : null,
+              child: Text(action.label),
+            ),
           ),
         if (action.note != null) ...<Widget>[
           const SizedBox(height: AppSpacing.s2),
           Text(
             action.note!,
-            style: TextStyle(color: scheme.onSurfaceVariant),
+            style: TextStyle(fontSize: AppTextSize.bodySm, color: p.muted),
           ),
         ],
         const SizedBox(height: AppSpacing.s3),
-        OutlinedButton(
-          onPressed: entry.hasLink ? _copyLink : null,
-          child: const Text(btnCopyLink),
+        SizedBox(
+          height: 44,
+          child: OutlinedButton(
+            onPressed: entry.hasLink ? _copyLink : null,
+            child: const Text(btnCopyLink),
+          ),
         ),
         const SizedBox(height: AppSpacing.s3),
         Text(
           detailWillOpen
               .replaceAll('{platform}', entry.platform)
               .replaceAll('{linkForm}', linkForm),
-          style: TextStyle(color: scheme.onSurfaceVariant),
+          style: TextStyle(fontSize: AppTextSize.sm, color: p.muted),
         ),
         if (_openFailure != null) ...<Widget>[
           const SizedBox(height: AppSpacing.s3),
-          Text(_openFailure!, style: TextStyle(color: scheme.error)),
+          CmpBanner(message: _openFailure!, tone: CmpTone.danger),
         ],
       ],
     );

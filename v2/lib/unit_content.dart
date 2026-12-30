@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'ui/theme/app_theme.dart';
 import 'ui/theme/tokens.dart';
+import 'ui/widgets/cmp.dart';
 
 // ── 文案（逐字照 #155《条目详情三tab与内容浏览业务口径》）────────
 
@@ -237,31 +239,38 @@ class _UnitContentPageState extends State<UnitContentPage> {
       );
     }
     if (_items.isEmpty) {
-      return const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Text(emptyUnitTitle),
-            SizedBox(height: AppSpacing.s2),
-            Text(emptyUnitDesc),
-          ],
-        ),
+      return const CmpEmptyState(
+        icon: Icons.inbox_outlined,
+        title: emptyUnitTitle,
+        description: emptyUnitDesc,
       );
     }
-    return ListView.builder(
+    return ListView.separated(
       controller: _scroll,
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s4, AppSpacing.s2, AppSpacing.s4, AppSpacing.s6),
       itemCount: _items.length,
-      itemBuilder: (BuildContext context, int index) => ListTile(
-        title: Text(_items[index]),
+      separatorBuilder: (BuildContext context, int index) =>
+          const SizedBox(height: AppSpacing.s2),
+      itemBuilder: (BuildContext context, int index) => CmpSurface(
+        child: ListTile(
+          leading: Icon(Icons.bookmark_border_rounded,
+              size: 18, color: cmpPaletteOf(context).muted),
+          title: Text(_items[index]),
+        ),
       ),
     );
   }
 
   Widget _buildPager(BuildContext context) {
     final bool atEnd = !_hasNext;
-    return Padding(
+    final CmpPalette palette = cmpPaletteOf(context);
+    return Container(
       padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.s4, vertical: AppSpacing.s2),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: palette.line)),
+      ),
       child: Row(
         children: <Widget>[
           TextButton(
@@ -273,8 +282,17 @@ class _UnitContentPageState extends State<UnitContentPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Text(pageIndicator(_page, _totalPages)),
-                  if (atEnd) const Text(noMoreItems),
+                  Text(
+                    pageIndicator(_page, _totalPages),
+                    style: TextStyle(
+                        fontSize: AppTextSize.bodySm, color: palette.muted),
+                  ),
+                  if (atEnd)
+                    Text(
+                      noMoreItems,
+                      style: TextStyle(
+                          fontSize: AppTextSize.xs, color: palette.muted),
+                    ),
                 ],
               ),
             ),
@@ -289,42 +307,34 @@ class _UnitContentPageState extends State<UnitContentPage> {
   }
 
   Widget _buildFailureBanner(BuildContext context, FoldersFailure failure) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      color: scheme.errorContainer,
-      padding: const EdgeInsets.all(AppSpacing.s3),
+    final String? action = failure == FoldersFailure.network ||
+            failure == FoldersFailure.changed
+        ? btnRetry
+        : failure == FoldersFailure.login
+            ? btnRelogin
+            : null;
+    final List<Widget> rows = <Widget>[
+      CmpBanner(
+        message: failure.message(widget.platform),
+        tone: CmpTone.danger,
+        actionLabel: action,
+        onAction: action == null ? null : () => _load(_requestedPage),
+      ),
+      if (failure == FoldersFailure.changed)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: widget.onReportIssue,
+            child: const Text(btnReportIssue),
+          ),
+        ),
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s4, AppSpacing.s2, AppSpacing.s4, AppSpacing.s1),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            failure.message(widget.platform),
-            style: TextStyle(color: scheme.onErrorContainer),
-          ),
-          const SizedBox(height: AppSpacing.s1),
-          Wrap(
-            spacing: 8,
-            children: <Widget>[
-              if (failure == FoldersFailure.network ||
-                  failure == FoldersFailure.changed)
-                TextButton(
-                  onPressed: () => _load(_requestedPage),
-                  child: const Text(btnRetry),
-                ),
-              if (failure == FoldersFailure.login)
-                TextButton(
-                  onPressed: () => _load(_requestedPage),
-                  child: const Text(btnRelogin),
-                ),
-              // 平台限流：只等待，不给立刻重试。
-              if (failure == FoldersFailure.changed)
-                TextButton(
-                  onPressed: widget.onReportIssue,
-                  child: const Text(btnReportIssue),
-                ),
-            ],
-          ),
-        ],
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: rows,
       ),
     );
   }
@@ -439,7 +449,8 @@ class _MyFoldersPageState extends State<MyFoldersPage> {
           children: <Widget>[
             if (_refreshing)
               const Padding(
-                padding: EdgeInsets.all(AppSpacing.s2),
+                padding: EdgeInsets.fromLTRB(
+                    AppSpacing.s4, AppSpacing.s2, AppSpacing.s4, AppSpacing.s2),
                 child: Column(
                   children: <Widget>[
                     LinearProgressIndicator(),
@@ -450,7 +461,17 @@ class _MyFoldersPageState extends State<MyFoldersPage> {
               ),
             if (_refreshFailure != null)
               _buildRefreshFailureBanner(context, _refreshFailure!),
-            for (final String item in _items) ListTile(title: Text(item)),
+            for (final String item in _items)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(AppSpacing.s4,
+                    AppSpacing.s0, AppSpacing.s4, AppSpacing.s2),
+                child: CmpSurface(
+                  child: ListTile(
+                    leading: const Icon(Icons.folder_outlined, size: 20),
+                    title: Text(item),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -458,65 +479,41 @@ class _MyFoldersPageState extends State<MyFoldersPage> {
   }
 
   Widget _buildFailureView(BuildContext context, FoldersFailure failure) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.s6),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Text(
-              failure.message(widget.platform),
-              textAlign: TextAlign.center,
-              style: TextStyle(color: scheme.onSurface),
-            ),
-            const SizedBox(height: AppSpacing.s3),
-            Wrap(
-              spacing: 8,
-              children: <Widget>[
-                if (failure == FoldersFailure.network ||
-                    failure == FoldersFailure.changed)
-                  FilledButton(
-                    onPressed: _load,
-                    child: const Text(btnRetry),
-                  ),
-                if (failure == FoldersFailure.login)
-                  FilledButton(
-                    onPressed: _load,
-                    child: const Text(btnRelogin),
-                  ),
-                if (failure == FoldersFailure.changed)
-                  TextButton(
-                    onPressed: widget.onReportIssue,
-                    child: const Text(btnReportIssue),
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
+    final Widget? primary = failure == FoldersFailure.network ||
+            failure == FoldersFailure.changed
+        ? FilledButton(
+            onPressed: _load,
+            child: const Text(btnRetry),
+          )
+        : failure == FoldersFailure.login
+            ? FilledButton(
+                onPressed: _load,
+                child: const Text(btnRelogin),
+              )
+            : null;
+    return CmpEmptyState(
+      icon: Icons.cloud_off_outlined,
+      title: failure.message(widget.platform),
+      primary: primary,
+      secondary: failure == FoldersFailure.changed
+          ? TextButton(
+              onPressed: widget.onReportIssue,
+              child: const Text(btnReportIssue),
+            )
+          : null,
     );
   }
 
   Widget _buildRefreshFailureBanner(
       BuildContext context, FoldersFailure failure) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    return Container(
-      color: scheme.errorContainer,
-      padding: const EdgeInsets.all(AppSpacing.s3),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Text(
-              failRefresh(failure.shortReason),
-              style: TextStyle(color: scheme.onErrorContainer),
-            ),
-          ),
-          TextButton(
-            onPressed: _refresh,
-            child: const Text(btnRetry),
-          ),
-        ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s4, AppSpacing.s1, AppSpacing.s4, AppSpacing.s2),
+      child: CmpBanner(
+        message: failRefresh(failure.shortReason),
+        tone: CmpTone.danger,
+        actionLabel: btnRetry,
+        onAction: _refresh,
       ),
     );
   }

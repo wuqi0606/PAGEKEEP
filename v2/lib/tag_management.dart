@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'ui/theme/app_theme.dart';
 import 'ui/theme/tokens.dart';
+import 'ui/widgets/cmp.dart';
 
 // ── 文案（逐字照 #156《V2.0.10 标签管理页规格》）────────────────
 
@@ -93,16 +95,6 @@ const String tagItemCount = '{itemCount} 条';
 String toastTagDeleted(String name) => '已删除标签「$name」，条目保留';
 
 /// 8 个预设色（#156 `tag.color_rule`）。
-const List<Color> tagPresetColors = <Color>[
-  Color(0xFFE57373),
-  Color(0xFFFFB74D),
-  Color(0xFFFFF176),
-  Color(0xFF81C784),
-  Color(0xFF4FC3F7),
-  Color(0xFF7986CB),
-  Color(0xFFBA68C8),
-  Color(0xFFA1887F),
-];
 
 const int tagNameMaxLength = 24;
 
@@ -598,56 +590,61 @@ class _TagManagementPageState extends State<TagManagementPage> {
     final List<Tag> visible = filtered.take(_visibleCount).toList();
     return Scaffold(
       appBar: AppBar(title: const Text(navTagsManage)),
-      body: Column(
-        children: <Widget>[
-          if (widget.offline) _buildBanner(context, offlineTags),
-          if (_failure) _buildFailure(context),
-          _buildHeader(context, filtered.length),
-          if (_tags.length > 50) _buildSearch(context),
-          Expanded(child: _buildBody(context, filtered, visible)),
-        ],
+      body: CmpPageBody(
+        maxWidth: 860,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            if (widget.offline) ...<Widget>[
+              _buildBanner(context, offlineTags),
+              const SizedBox(height: AppSpacing.s2),
+            ],
+            if (_failure) ...<Widget>[
+              _buildFailure(context),
+              const SizedBox(height: AppSpacing.s2),
+            ],
+            _buildHeader(context, filtered.length),
+            if (_tags.length > 50) _buildSearch(context),
+            Expanded(child: _buildBody(context, filtered, visible)),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildBanner(BuildContext context, String text) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      color: scheme.secondaryContainer,
-      padding: const EdgeInsets.all(AppSpacing.s3),
-      child: Text(text, style: TextStyle(color: scheme.onSecondaryContainer)),
-    );
+    return CmpBanner(message: text, tone: CmpTone.info);
   }
 
   Widget _buildFailure(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      color: scheme.errorContainer,
-      padding: const EdgeInsets.all(AppSpacing.s3),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Text(failLoadRetry,
-                style: TextStyle(color: scheme.onErrorContainer)),
-          ),
-          TextButton(onPressed: _load, child: const Text(btnRetry)),
-        ],
-      ),
+    return CmpBanner(
+      message: failLoadRetry,
+      tone: CmpTone.danger,
+      actionLabel: btnRetry,
+      onAction: _load,
     );
   }
 
   Widget _buildHeader(BuildContext context, int count) {
+    final CmpPalette p = cmpPaletteOf(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-          AppSpacing.s4, AppSpacing.s3, AppSpacing.s4, AppSpacing.s2),
+      padding: const EdgeInsets.only(bottom: AppSpacing.s3),
       child: Row(
         children: <Widget>[
-          Expanded(child: Text(tagHeader(count))),
-          FilledButton(
+          Expanded(
+            child: Text(
+              tagHeader(count),
+              style: TextStyle(
+                fontSize: AppTextSize.bodySm,
+                fontWeight: FontWeight.w600,
+                color: p.muted,
+              ),
+            ),
+          ),
+          FilledButton.icon(
             onPressed: _openNewDialog,
-            child: const Text(btnNewTag),
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: const Text(btnNewTag),
           ),
         ],
       ),
@@ -656,8 +653,7 @@ class _TagManagementPageState extends State<TagManagementPage> {
 
   Widget _buildSearch(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-          AppSpacing.s4, AppSpacing.s0, AppSpacing.s4, AppSpacing.s2),
+      padding: const EdgeInsets.only(bottom: AppSpacing.s3),
       child: TextField(
         controller: _search,
         decoration: InputDecoration(
@@ -693,38 +689,27 @@ class _TagManagementPageState extends State<TagManagementPage> {
       );
     }
     if (_tags.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            const Text(emptyTagsTitle),
-            const SizedBox(height: AppSpacing.s2),
-            const Text(emptyTagsDesc),
-            const SizedBox(height: AppSpacing.s3),
-            FilledButton(
-              onPressed: widget.onGoInbox,
-              child: const Text(btnGoTagInbox),
-            ),
-          ],
+      return CmpEmptyState(
+        icon: Icons.sell_outlined,
+        title: emptyTagsTitle,
+        description: emptyTagsDesc,
+        primary: FilledButton(
+          onPressed: widget.onGoInbox,
+          child: const Text(btnGoTagInbox),
         ),
       );
     }
     if (filtered.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Text(emptySearchQuery(_query)),
-            const SizedBox(height: AppSpacing.s2),
-            const Text(emptyTagSearchDesc),
-            TextButton(
-              onPressed: () {
-                _search.clear();
-                setState(() => _query = '');
-              },
-              child: const Text(btnClearSearch),
-            ),
-          ],
+      return CmpEmptyState(
+        icon: Icons.search_off_rounded,
+        title: emptySearchQuery(_query),
+        description: emptyTagSearchDesc,
+        primary: TextButton(
+          onPressed: () {
+            _search.clear();
+            setState(() => _query = '');
+          },
+          child: const Text(btnClearSearch),
         ),
       );
     }
@@ -748,34 +733,40 @@ class _TagManagementPageState extends State<TagManagementPage> {
   }
 
   Widget _buildRow(BuildContext context, Tag tag) {
-    return ListTile(
-      leading: Container(
-        width: 14,
-        height: 14,
-        decoration: BoxDecoration(color: tag.color, shape: BoxShape.circle),
-      ),
-      title: Text(tag.name),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Text(tagItemCount.replaceAll('{itemCount}', '${tag.itemCount}')),
-          PopupMenuButton<String>(
-            tooltip: tagMenuHint,
-            onSelected: (String action) {
-              if (action == 'rename') _openRenameDialog(tag);
-              if (action == 'merge') _openMergeDialog(tag);
-              if (action == 'delete') _openDeleteDialog(tag);
-            },
-            itemBuilder: (BuildContext context) =>
-                const <PopupMenuEntry<String>>[
-              PopupMenuItem<String>(value: 'rename', child: Text(btnRename)),
-              PopupMenuItem<String>(
-                  value: 'merge', child: Text(btnMergeConfirm)),
-              PopupMenuItem<String>(
-                  value: 'delete', child: Text(btnDeleteConfirm)),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.s2),
+      child: CmpSurface(
+        child: ListTile(
+          leading: Container(
+            width: 14,
+            height: 14,
+            decoration: BoxDecoration(color: tag.color, shape: BoxShape.circle),
+          ),
+          title: Text(tag.name),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(tagItemCount.replaceAll('{itemCount}', '${tag.itemCount}')),
+              PopupMenuButton<String>(
+                tooltip: tagMenuHint,
+                onSelected: (String action) {
+                  if (action == 'rename') _openRenameDialog(tag);
+                  if (action == 'merge') _openMergeDialog(tag);
+                  if (action == 'delete') _openDeleteDialog(tag);
+                },
+                itemBuilder: (BuildContext context) =>
+                    const <PopupMenuEntry<String>>[
+                  PopupMenuItem<String>(
+                      value: 'rename', child: Text(btnRename)),
+                  PopupMenuItem<String>(
+                      value: 'merge', child: Text(btnMergeConfirm)),
+                  PopupMenuItem<String>(
+                      value: 'delete', child: Text(btnDeleteConfirm)),
+                ],
+              ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }

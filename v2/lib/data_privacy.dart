@@ -4,7 +4,9 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
+import 'ui/theme/app_theme.dart';
 import 'ui/theme/tokens.dart';
+import 'ui/widgets/cmp.dart';
 
 // ── 文案（逐字照 #157《数据与隐私业务口径及文案》）────────────────
 
@@ -1117,19 +1119,17 @@ class _DataPrivacyPageState extends State<DataPrivacyPage> {
     if (_loading || _stats == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final CmpPalette p = cmpPaletteOf(context);
     return Scaffold(
       appBar: AppBar(title: const Text(navDataPrivacy)),
-      body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.s4),
-        children: <Widget>[
-          const Text(dataOverview,
-              style: TextStyle(
-                  fontSize: AppTextSize.titleSm, fontWeight: FontWeight.w600)),
-          const SizedBox(height: AppSpacing.s2),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.s4),
+      body: CmpPageBody(
+        maxWidth: 760,
+        child: ListView(
+          children: <Widget>[
+            const CmpSectionLabel(dataOverview),
+            CmpSurface(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.s2, vertical: AppSpacing.s4),
               child: Row(
                 children: <Widget>[
                   _statCell(dataStatItems, _stats!.items),
@@ -1139,68 +1139,92 @@ class _DataPrivacyPageState extends State<DataPrivacyPage> {
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.s2),
-          Text(dataPrivacyBody,
-              style: TextStyle(color: scheme.onSurfaceVariant)),
-          const SizedBox(height: AppSpacing.s4),
-          Row(
-            children: <Widget>[
-              FilledButton(
-                onPressed: _stats!.items == 0 || _exporting ? null : _export,
-                child: Text(_exporting ? exportRunning : btnExportData),
+            const SizedBox(height: AppSpacing.s3),
+            const CmpBanner(message: dataPrivacyBody, tone: CmpTone.info),
+            const SizedBox(height: AppSpacing.s4),
+            Wrap(
+              spacing: AppSpacing.s3,
+              runSpacing: AppSpacing.s2,
+              children: <Widget>[
+                FilledButton.icon(
+                  onPressed:
+                      _stats!.items == 0 || _exporting ? null : _export,
+                  icon: const Icon(Icons.file_download_outlined, size: 18),
+                  label: Text(_exporting ? exportRunning : btnExportData),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _importing ? null : _import,
+                  icon: const Icon(Icons.file_upload_outlined, size: 18),
+                  label: const Text(btnImportBackup),
+                ),
+              ],
+            ),
+            if (_stats!.items == 0)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.s3),
+                child: Text(
+                  exportEmpty,
+                  style: TextStyle(fontSize: AppTextSize.bodySm, color: p.muted),
+                ),
               ),
-              const SizedBox(width: AppSpacing.s3),
-              OutlinedButton(
-                onPressed: _importing ? null : _import,
-                child: const Text(btnImportBackup),
+            if (_exportError != null)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.s3),
+                child: CmpBanner(
+                  message: failExport(_exportError!),
+                  tone: CmpTone.danger,
+                ),
+              ),
+            if (_importMessage != null)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.s3),
+                child: CmpBanner(
+                  message: _importMessage!,
+                  tone: CmpTone.danger,
+                ),
+              ),
+            if (_importSummary != null) ...<Widget>[
+              const SizedBox(height: AppSpacing.s3),
+              CmpSurface(
+                padding: const EdgeInsets.all(AppSpacing.s4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      importResultSummary(
+                        added: _importSummary!.added,
+                        skipped: _importSummary!.skipped,
+                      ),
+                      style: TextStyle(
+                        fontSize: AppTextSize.body,
+                        fontWeight: FontWeight.w600,
+                        color: p.text,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.s2),
+                    Text(
+                      importReloginNote,
+                      style: TextStyle(
+                        fontSize: AppTextSize.bodySm,
+                        color: p.muted,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.s1),
+                    TextButton(
+                      onPressed: widget.onRelogin,
+                      child: const Text(btnRelogin),
+                    ),
+                  ],
+                ),
               ),
             ],
-          ),
-          if (_stats!.items == 0)
-            const Padding(
-              padding: EdgeInsets.only(top: AppSpacing.s2),
-              child: Text(exportEmpty),
-            ),
-          if (_exportError != null)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.s2),
-              child: Text(failExport(_exportError!),
-                  style: TextStyle(color: scheme.error)),
-            ),
-          if (_importMessage != null)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.s2),
-              child:
-                  Text(_importMessage!, style: TextStyle(color: scheme.error)),
-            ),
-          if (_importSummary != null) ...<Widget>[
-            const SizedBox(height: AppSpacing.s3),
-            Text(importResultSummary(
-              added: _importSummary!.added,
-              skipped: _importSummary!.skipped,
-            )),
-            const SizedBox(height: AppSpacing.s1),
-            const Text(importReloginNote),
-            TextButton(
-              onPressed: widget.onRelogin,
-              child: const Text(btnRelogin),
-            ),
           ],
-        ],
+        ),
       ),
     );
   }
 
   Widget _statCell(String label, int value) => Expanded(
-        child: Column(
-          children: <Widget>[
-            Text(formatStat(value),
-                style: const TextStyle(
-                    fontSize: AppTextSize.title, fontWeight: FontWeight.w600)),
-            const SizedBox(height: AppSpacing.s1),
-            Text(label, style: const TextStyle(fontSize: AppTextSize.sm)),
-          ],
-        ),
+        child: CmpStatBlock(label: label, value: formatStat(value)),
       );
 }

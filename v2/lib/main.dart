@@ -17,6 +17,7 @@ import 'sync_units.dart';
 import 'tag_management.dart';
 import 'trash.dart';
 import 'ui/theme/app_theme.dart';
+import 'ui/theme/theme_mode_store.dart';
 import 'ui.dart';
 
 /// V2 入口：装配存储、客户端与书库，交给启动分流决定进登录页还是外壳。
@@ -38,7 +39,7 @@ Future<void> main() async {
 }
 
 /// 主题与路由根。
-class AppRoot extends StatelessWidget {
+class AppRoot extends StatefulWidget {
   const AppRoot({
     super.key,
     required this.storage,
@@ -51,13 +52,42 @@ class AppRoot extends StatelessWidget {
   final Library? library;
 
   @override
+  State<AppRoot> createState() => _AppRootState();
+}
+
+class _AppRootState extends State<AppRoot> {
+  static const ThemeModeStore _themeStore = ThemeModeStore();
+  ThemeMode _mode = ThemeMode.system;
+
+  @override
+  void initState() {
+    super.initState();
+    _themeStore.load().then((ThemeMode mode) {
+      if (mounted) setState(() => _mode = mode);
+    });
+  }
+
+  Future<void> _onModeChanged(ThemeMode mode) async {
+    if (mode == _mode) return;
+    setState(() => _mode = mode);
+    await _themeStore.save(mode);
+  }
+
+  @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: navInbox,
       debugShowCheckedModeBanner: false,
       theme: buildCmpLightTheme(),
       darkTheme: buildCmpDarkTheme(),
-      home: StartupGate(storage: storage, client: client, library: library),
+      themeMode: _mode,
+      home: StartupGate(
+        storage: widget.storage,
+        client: widget.client,
+        library: widget.library,
+        themeMode: _mode,
+        onThemeModeChange: _onModeChanged,
+      ),
     );
   }
 }
@@ -78,7 +108,13 @@ class StartupGate extends StatefulWidget {
     this.dataPrivacyController,
     this.library,
     this.libraryPath,
+    this.themeMode = ThemeMode.system,
+    this.onThemeModeChange,
   });
+
+  /// 当前主题档与切换回调，由 [AppRoot] 注入。
+  final ThemeMode themeMode;
+  final ValueChanged<ThemeMode>? onThemeModeChange;
 
   final AccountStorage storage;
   final ApiClient client;
@@ -271,6 +307,8 @@ class _StartupGateState extends State<StartupGate> {
         linkAddRepository: widget.library?.linkAdd,
         searchEntries: _searchEntries,
         renameItemTitle: _renameItemTitle,
+        themeMode: widget.themeMode,
+        onThemeModeChange: widget.onThemeModeChange,
       );
     }
     return LoginPage(

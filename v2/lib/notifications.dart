@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'db.dart';
 import 'sync_result.dart';
+import 'ui/theme/app_theme.dart';
+import 'ui/theme/tokens.dart';
+import 'ui/widgets/cmp.dart';
 
 // ── 文案（逐字照 #154）────────────────────────────────────────────
 
@@ -410,34 +413,64 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
     }
   }
 
-  @override
+@override
   Widget build(BuildContext context) {
     final bool denied = _permission == NotificationPermission.denied;
+    final CmpPalette p = cmpPaletteOf(context);
     return Scaffold(
       appBar: AppBar(title: const Text(navNotifications)),
-      body: ListView(
-        children: <Widget>[
-          SwitchListTile(
-            title: const Text(notifToggle),
-            subtitle: _busy ? const LinearProgressIndicator() : null,
-            value: denied ? false : _enabled,
-            onChanged: denied || _busy ? null : _toggle,
-          ),
-          if (!denied)
-            const ListTile(
-              title: Text(notifDesc),
-            ),
-          if (denied)
-            ListTile(
-              title: const Text(notifPermissionOff),
-              trailing: TextButton(
-                onPressed: widget.onOpenSystemSettings,
-                child: const Text(btnOpenSystemSettings),
+      body: CmpPageBody(
+        maxWidth: 720,
+        child: ListView(
+          children: <Widget>[
+            CmpSurface(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  SwitchListTile(
+                    secondary: Icon(Icons.notifications_active_outlined,
+                        size: 20, color: p.muted),
+                    title: const Text(notifToggle),
+                    subtitle:
+                        _busy ? const LinearProgressIndicator(minHeight: 2) : null,
+                    value: denied ? false : _enabled,
+                    onChanged: denied || _busy ? null : _toggle,
+                  ),
+                  if (!denied)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                      child: Text(
+                        notifDesc,
+                        style: TextStyle(
+                            fontSize: AppTextSize.bodySm, color: p.muted),
+                      ),
+                    ),
+                  if (denied)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
+                      child: Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              notifPermissionOff,
+                              style: TextStyle(
+                                  fontSize: AppTextSize.bodySm, color: p.warn),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: widget.onOpenSystemSettings,
+                            child: const Text(btnOpenSystemSettings),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
               ),
             ),
-          const Divider(),
-          const ListTile(title: Text(notifFreqNote)),
-        ],
+            const SizedBox(height: AppSpacing.s3),
+            const CmpBanner(message: notifFreqNote, tone: CmpTone.info),
+          ],
+        ),
       ),
     );
   }

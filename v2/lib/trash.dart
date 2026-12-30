@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'ui/theme/app_theme.dart';
 import 'ui/theme/tokens.dart';
+import 'ui/widgets/cmp.dart';
 
 // ── 文案（逐字照 #149《回收站与设置存储业务口径及文案》）──────────
 
@@ -276,97 +278,128 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
     await _reload();
   }
 
-  @override
+@override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text(recycleTitle)),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _items.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      const Icon(Icons.delete_outline, size: 48),
-                      const SizedBox(height: AppSpacing.s3),
-                      const Text(recycleEmptyTitle),
-                      const SizedBox(height: AppSpacing.s2),
-                      const Text(recycleEmptyDesc),
-                      const SizedBox(height: AppSpacing.s3),
-                      FilledButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: const Text(recycleBackToBox),
-                      ),
-                    ],
-                  ),
-                )
-              : Column(
-                  children: <Widget>[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(AppSpacing.s4,
-                          AppSpacing.s3, AppSpacing.s4, AppSpacing.s2),
-                      child: Row(
-                        children: <Widget>[
-                          Expanded(child: Text(recycleCount(_items.length))),
-                          TextButton(
-                            style: TextButton.styleFrom(
-                              foregroundColor:
-                                  Theme.of(context).colorScheme.error,
-                            ),
-                            onPressed: _emptyAll,
-                            child: const Text(btnEmptyRecycle),
-                          ),
-                        ],
-                      ),
+    final CmpPalette p = cmpPaletteOf(context);
+    final Widget body;
+    if (_loading) {
+      body = const Center(child: CircularProgressIndicator());
+    } else if (_items.isEmpty) {
+      body = CmpEmptyState(
+        icon: Icons.delete_outline_rounded,
+        title: recycleEmptyTitle,
+        description: recycleEmptyDesc,
+        primary: FilledButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text(recycleBackToBox),
+        ),
+      );
+    } else {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.s3),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    recycleCount(_items.length),
+                    style: TextStyle(
+                      fontSize: AppTextSize.bodySm,
+                      fontWeight: FontWeight.w600,
+                      color: p.muted,
                     ),
-                    Expanded(
-                      child: ListView.separated(
-                        itemCount: _items.length,
-                        separatorBuilder: (BuildContext context, int index) =>
-                            const Divider(height: 1),
-                        itemBuilder: (BuildContext context, int index) {
-                          final TrashItem item = _items[index];
-                          final int days = _daysLeft(item);
-                          final bool urgent = days <= 3;
-                          return ListTile(
-                            title: Text(item.title),
-                            subtitle: Text(
-                              recycleRowPlatformFolder
-                                  .replaceAll('{platform}', item.platform)
-                                  .replaceAll(
-                                      '{collectionName}',
-                                      item.collectionName.isEmpty
-                                          ? '未分类'
-                                          : item.collectionName),
-                            ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
+                  ),
+                ),
+                TextButton(
+                  style: TextButton.styleFrom(foregroundColor: p.danger),
+                  onPressed: _emptyAll,
+                  child: const Text(btnEmptyRecycle),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.only(bottom: AppSpacing.s6),
+              itemCount: _items.length,
+              separatorBuilder: (BuildContext context, int index) =>
+                  const SizedBox(height: AppSpacing.s2),
+              itemBuilder: (BuildContext context, int index) {
+                final TrashItem item = _items[index];
+                final int days = _daysLeft(item);
+                final bool urgent = days <= 3;
+                return CmpSurface(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 8, 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
                                 Text(
-                                  recycleDaysLeft(days),
+                                  item.title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    color: urgent
-                                        ? Theme.of(context).colorScheme.error
-                                        : null,
+                                    fontSize: AppTextSize.body,
+                                    fontWeight: FontWeight.w600,
+                                    color: p.text,
                                   ),
                                 ),
-                                const SizedBox(width: AppSpacing.s2),
-                                TextButton(
-                                  onPressed: () => _restore(item),
-                                  child: const Text(btnRestore),
-                                ),
-                                TextButton(
-                                  onPressed: () => _purge(item),
-                                  child: const Text(btnPurge),
+                                const SizedBox(height: 3),
+                                Text(
+                                  recycleRowPlatformFolder
+                                      .replaceAll('{platform}', item.platform)
+                                      .replaceAll(
+                                          '{collectionName}',
+                                          item.collectionName.isEmpty
+                                              ? '未分类'
+                                              : item.collectionName),
+                                  style: TextStyle(
+                                      fontSize: AppTextSize.sm, color: p.muted),
                                 ),
                               ],
                             ),
-                          );
-                        },
+                          ),
+                          const SizedBox(width: AppSpacing.s2),
+                          CmpStatusChip(
+                            label: recycleDaysLeft(days),
+                            tone: urgent ? CmpTone.danger : CmpTone.neutral,
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
-                ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: <Widget>[
+                          TextButton(
+                            onPressed: () => _restore(item),
+                            child: const Text(btnRestore),
+                          ),
+                          TextButton(
+                            style: TextButton.styleFrom(foregroundColor: p.danger),
+                            onPressed: () => _purge(item),
+                            child: const Text(btnPurge),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(title: const Text(recycleTitle)),
+      body: CmpPageBody(maxWidth: 820, child: body),
     );
   }
 }

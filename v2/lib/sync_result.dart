@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'ui/theme/app_theme.dart';
 import 'ui/theme/tokens.dart';
+import 'ui/widgets/cmp.dart';
 
 // ── 文案（逐字照 #154《通知设置与同步结果业务口径及文案》）────────
 
@@ -245,9 +247,9 @@ class _SyncResultPageState extends State<SyncResultPage> {
     ];
     return Scaffold(
       appBar: AppBar(title: const Text(syncResultTitle)),
-      body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.s4),
-        children: children,
+      body: CmpPageBody(
+        maxWidth: 760,
+        child: ListView(children: children),
       ),
     );
   }
@@ -282,7 +284,8 @@ class _SyncResultPageState extends State<SyncResultPage> {
       padding: const EdgeInsets.all(AppSpacing.s4),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
+        borderRadius: BorderRadius.circular(AppRadius.xxl),
+        border: Border.all(color: foreground.withValues(alpha: 0.16)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -330,26 +333,31 @@ class _SyncResultPageState extends State<SyncResultPage> {
     );
   }
 
-  Widget _buildNumbers(BuildContext context) {
-    Widget cell(String label, int value) => Expanded(
-          child: Column(
-            children: <Widget>[
-              Text('$value',
-                  style: const TextStyle(
-                      fontSize: AppTextSize.title,
-                      fontWeight: FontWeight.w600)),
-              const SizedBox(height: AppSpacing.s1),
-              Text(label, style: const TextStyle(fontSize: AppTextSize.sm)),
-            ],
+Widget _buildNumbers(BuildContext context) {
+    final CmpPalette p = cmpPaletteOf(context);
+    Widget cell(String label, int value, {CmpTone? tone}) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.s2),
+            decoration: BoxDecoration(
+              color: tone == null
+                  ? Colors.transparent
+                  : cmpToneColors(p, tone).bg,
+              borderRadius: BorderRadius.circular(AppRadius.xl),
+            ),
+            child: CmpStatBlock(label: label, value: '$value', tone: tone),
           ),
         );
-    return Row(
-      children: <Widget>[
-        cell('新增', _result.added),
-        cell('更新', _result.updated),
-        cell('跳过重复', _result.skipped),
-        cell('失败', _result.failed),
-      ],
+    return CmpSurface(
+      padding: const EdgeInsets.all(AppSpacing.s3),
+      child: Row(
+        children: <Widget>[
+          cell('新增', _result.added),
+          cell('更新', _result.updated),
+          cell('跳过重复', _result.skipped),
+          cell('失败', _result.failed,
+              tone: _result.failed > 0 ? CmpTone.danger : null),
+        ],
+      ),
     );
   }
 
@@ -428,6 +436,6 @@ class _SyncResultPageState extends State<SyncResultPage> {
       onPressed: widget.onClose,
       child: const Text(btnClose),
     ));
-    return Wrap(spacing: 8, children: actions);
+    return Wrap(spacing: AppSpacing.s2, runSpacing: AppSpacing.s2, children: actions);
   }
 }

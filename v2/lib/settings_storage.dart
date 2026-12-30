@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'ui/theme/app_theme.dart';
 import 'ui/theme/tokens.dart';
 
 // ── 文案（逐字照 #149《回收站与设置存储业务口径及文案》）──────────
@@ -124,60 +125,61 @@ class _StorageCardState extends State<StorageCard> {
 
   @override
   Widget build(BuildContext context) {
-    final DateTime? last = widget.repository.lastCheckedAt;
-    return Card(
-      margin: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.s4, vertical: AppSpacing.s2),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          ListTile(
-            title: const Text(setSavedLocation),
-            subtitle: SelectableText(
-              widget.repository.currentPath,
-              style: const TextStyle(fontFamily: 'monospace'),
-            ),
+final DateTime? last = widget.repository.lastCheckedAt;
+    final CmpPalette p = cmpPaletteOf(context);
+    final String status = _detecting
+        ? setRedetectRunning
+        : _failure != null
+            ? failRedetect(_failure!)
+            : _checked && last != null
+                ? setRedetectOk(_formatTime(last))
+                : setRedetectNever;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        ListTile(
+          leading: const Icon(Icons.storage_rounded, size: 20),
+          title: const Text(setSavedLocation),
+          subtitle: SelectableText(
+            widget.repository.currentPath,
+            style: const TextStyle(fontFamily: 'monospace', fontSize: AppTextSize.sm),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-                AppSpacing.s4, AppSpacing.s0, AppSpacing.s4, AppSpacing.s2),
-            child: Wrap(
-              spacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: <Widget>[
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.s4, AppSpacing.s0, AppSpacing.s4, AppSpacing.s2),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              OutlinedButton(
+                onPressed: _detecting ? null : _redetect,
+                child: const Text(btnRedetect),
+              ),
+              if (widget.repository.supportsMigration)
                 OutlinedButton(
-                  onPressed: _detecting ? null : _redetect,
-                  child: const Text(btnRedetect),
+                  onPressed: widget.repository.readonly ? null : () {},
+                  child: const Text(btnChangeLocation),
                 ),
-                if (widget.repository.supportsMigration)
-                  OutlinedButton(
-                    onPressed: widget.repository.readonly ? null : () {},
-                    child: const Text(btnChangeLocation),
-                  ),
-              ],
-            ),
+            ],
           ),
-          if (widget.repository.readonly)
-            const Padding(
-              padding: EdgeInsets.fromLTRB(
-                  AppSpacing.s4, AppSpacing.s0, AppSpacing.s4, AppSpacing.s2),
-              child: Text(setLocationReadonly),
-            ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-                AppSpacing.s4, AppSpacing.s0, AppSpacing.s4, AppSpacing.s3),
-            child: Text(
-              _detecting
-                  ? setRedetectRunning
-                  : _failure != null
-                      ? failRedetect(_failure!)
-                      : _checked && last != null
-                          ? setRedetectOk(_formatTime(last))
-                          : setRedetectNever,
-            ),
+        ),
+        if (widget.repository.readonly)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(
+                AppSpacing.s4, AppSpacing.s0, AppSpacing.s4, AppSpacing.s2),
+            child: Text(setLocationReadonly),
           ),
-        ],
-      ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.s4, AppSpacing.s0, AppSpacing.s4, AppSpacing.s3),
+          child: Text(
+            status,
+            style: TextStyle(fontSize: AppTextSize.sm, color: p.muted),
+          ),
+        ),
+      ],
     );
   }
 }

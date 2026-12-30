@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'adapters.dart';
 import 'models.dart';
+import 'ui/theme/app_theme.dart';
 import 'ui/theme/tokens.dart';
+import 'ui/widgets/cmp.dart';
 
 // ── 文案（按 #206 登记在 copy/ 里的 key 名引用，文本与 ui-strings.csv 一致）──
 
@@ -620,63 +622,83 @@ class _AddLinkDialogState extends State<AddLinkDialog> {
   Widget build(BuildContext context) {
     final LinkAddDraft? draft = _draft;
     final bool hasUrl = draft != null;
+    final CmpPalette p = cmpPaletteOf(context);
     return AlertDialog(
-      title: const Text(linkAddTitle),
+      title: Row(
+        children: <Widget>[
+          Icon(Icons.link_rounded, size: 22, color: p.primary),
+          const SizedBox(width: AppSpacing.s2),
+          const Expanded(child: Text(linkAddTitle)),
+        ],
+      ),
       content: SizedBox(
         width: 460,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            TextField(
-              controller: _controller,
-              maxLines: 4,
-              decoration: const InputDecoration(
-                border: OutlineInputBorder(),
-                hintText: linkAddPlaceholder,
-              ),
-              onChanged: (_) => _recognize(),
-            ),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.s2),
-                child: Text(_error!),
-              ),
-            if (hasUrl)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.s3),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      draft.recognized
-                          ? linkAddRecognized.replaceAll(
-                              '{平台}', platformLabel(draft.platform))
-                          : linkAddUnrecognized,
-                    ),
-                    const SizedBox(height: AppSpacing.s2),
-                    DropdownButton<String>(
-                      value: draft.platform,
-                      items: linkAddPlatforms
-                          .map((String platform) => DropdownMenuItem<String>(
-                                value: platform,
-                                child: Text(platformLabel(platform)),
-                              ))
-                          .toList(),
-                      onChanged: (String? value) {
-                        if (value != null) _changePlatform(value);
-                      },
-                    ),
-                    const SizedBox(height: AppSpacing.s2),
-                    Text(
-                      draft.title == null || draft.title!.isEmpty
-                          ? '$itemPlaceholderTitle · $linkAddPendingTitle'
-                          : '${draft.title} · $linkAddPendingTitle',
-                    ),
-                  ],
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              TextField(
+                controller: _controller,
+                maxLines: 4,
+                decoration: const InputDecoration(
+                  hintText: linkAddPlaceholder,
                 ),
+                onChanged: (_) => _recognize(),
               ),
-          ],
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.s2),
+                  child: CmpBanner(message: _error!, tone: CmpTone.danger),
+                ),
+              if (hasUrl)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.s3),
+                  child: CmpSurface(
+                    padding: const EdgeInsets.all(AppSpacing.s3),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        CmpStatusChip(
+                          label: draft.recognized
+                              ? linkAddRecognized.replaceAll(
+                                  '{平台}', platformLabel(draft.platform))
+                              : linkAddUnrecognized,
+                          tone: draft.recognized
+                              ? CmpTone.success
+                              : CmpTone.neutral,
+                        ),
+                        const SizedBox(height: AppSpacing.s2),
+                        DropdownButton<String>(
+                          value: draft.platform,
+                          isExpanded: true,
+                          items: linkAddPlatforms
+                              .map((String platform) =>
+                                  DropdownMenuItem<String>(
+                                    value: platform,
+                                    child: Text(platformLabel(platform)),
+                                  ))
+                              .toList(),
+                          onChanged: (String? value) {
+                            if (value != null) _changePlatform(value);
+                          },
+                        ),
+                        const SizedBox(height: AppSpacing.s2),
+                        Text(
+                          draft.title == null || draft.title!.isEmpty
+                              ? '$itemPlaceholderTitle · $linkAddPendingTitle'
+                              : '${draft.title} · $linkAddPendingTitle',
+                          style: TextStyle(
+                            fontSize: AppTextSize.bodySm,
+                            color: p.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
       actions: <Widget>[

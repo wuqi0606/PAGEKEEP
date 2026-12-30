@@ -7,7 +7,9 @@ import 'adapters.dart';
 import 'api.dart';
 import 'http_transport.dart';
 import 'sync_pipeline.dart';
+import 'ui/theme/app_theme.dart';
 import 'ui/theme/tokens.dart';
+import 'ui/widgets/cmp.dart';
 
 // ── 文案（逐字照 #145《同步单元业务口径与失败文案》）────────────────
 
@@ -15,6 +17,9 @@ const String unitEmptyTitle = '还没有同步单元';
 
 /// `unit.empty.cta`：空态与新建对话框的入口按钮。
 const String unitEmptyCta = '新建同步单元';
+
+/// 页头主按钮（与空态 CTA 区分，避免同文案出现两处）。
+const String unitNewActionLabel = '新建单元';
 const String unitPickOne = '先选一个收藏夹';
 const String unitBatchConfirm = '确认创建';
 const String unitBatchBack = '返回修改';
@@ -798,59 +803,116 @@ class _SyncUnitsPageState extends State<SyncUnitsPage> {
     await _reload();
   }
 
-  @override
+@override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text(navSyncUnits)),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _openNewUnitDialog,
-        child: const Icon(Icons.add),
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _units.isEmpty
-              ? Center(
+    final CmpPalette p = cmpPaletteOf(context);
+    final Widget body;
+    if (_loading) {
+      body = const Center(child: CircularProgressIndicator());
+    } else if (_units.isEmpty) {
+      body = CmpEmptyState(
+        icon: Icons.repeat_rounded,
+        title: unitEmptyTitle,
+        primary: FilledButton(
+          onPressed: _openNewUnitDialog,
+          child: const Text(unitEmptyCta),
+        ),
+      );
+    } else {
+      body = ListView.separated(
+        padding: const EdgeInsets.only(bottom: AppSpacing.s6),
+        itemCount: _units.length,
+        separatorBuilder: (BuildContext context, int index) =>
+            const SizedBox(height: AppSpacing.s2),
+        itemBuilder: (BuildContext context, int index) {
+          final SyncUnit unit = _units[index];
+          return CmpSurface(
+            padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+            child: Row(
+              children: <Widget>[
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: CmpPlatformBadge.colorOf(
+                            unit.platform.label,
+                            Theme.of(context).brightness == Brightness.dark)
+                        .withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(AppRadius.xl),
+                  ),
+                  child: Icon(
+                    Icons.folder_rounded,
+                    size: 20,
+                    color: CmpPlatformBadge.colorOf(
+                        unit.platform.label,
+                        Theme.of(context).brightness == Brightness.dark),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.s3),
+                Expanded(
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      const Icon(Icons.repeat, size: 48),
-                      const SizedBox(height: AppSpacing.s3),
-                      const Text(unitEmptyTitle),
-                      const SizedBox(height: AppSpacing.s3),
-                      FilledButton(
-                        onPressed: _openNewUnitDialog,
-                        child: const Text(unitEmptyCta),
+                      Text(
+                        unit.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: AppTextSize.body,
+                          fontWeight: FontWeight.w600,
+                          color: p.text,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        unit.rowSubtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: AppTextSize.sm, color: p.muted),
                       ),
                     ],
                   ),
-                )
-              : ListView.separated(
-                  itemCount: _units.length,
-                  separatorBuilder: (BuildContext context, int index) =>
-                      const Divider(height: 1),
-                  itemBuilder: (BuildContext context, int index) {
-                    final SyncUnit unit = _units[index];
-                    return ListTile(
-                      title: Text(unit.name),
-                      subtitle: Text(unit.rowSubtitle),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          IconButton(
-                            tooltip: btnEdit,
-                            icon: const Icon(Icons.edit),
-                            onPressed: () => _rename(unit),
-                          ),
-                          IconButton(
-                            tooltip: btnDelete,
-                            icon: const Icon(Icons.delete),
-                            onPressed: () => _delete(unit),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
                 ),
+                IconButton(
+                  tooltip: btnEdit,
+                  icon: const Icon(Icons.edit, size: 19),
+                  onPressed: () => _rename(unit),
+                ),
+                IconButton(
+                  tooltip: btnDelete,
+                  icon: const Icon(Icons.delete, size: 19),
+                  onPressed: () => _delete(unit),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    }
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: CmpPageBody(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              CmpPageHeader(
+                title: navSyncUnits,
+                actions: <Widget>[
+                  FilledButton.icon(
+                    key: const ValueKey<String>('new-sync-unit-button'),
+                    onPressed: _openNewUnitDialog,
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: const Text(unitNewActionLabel),
+                  ),
+                ],
+              ),
+              Expanded(child: body),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -865,19 +927,7 @@ class _TierBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-      ),
-      child: Text(
-        text,
-        style:
-            TextStyle(fontSize: AppTextSize.sm, color: scheme.onSurfaceVariant),
-      ),
-    );
+    return CmpStatusChip(label: text, tone: CmpTone.neutral);
   }
 }
 
@@ -1151,6 +1201,7 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
+              _buildStepIndicator(context),
               _buildBlockedBanner(),
               _buildPlatformStep(),
               _buildFoldersStep(),
@@ -1217,6 +1268,29 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
             : const Text(unitRenameSave),
       ),
     ];
+  }
+
+  /// 四步进度条：已完成/当前步骤用主色，未到步骤用线色。
+  Widget _buildStepIndicator(BuildContext context) {
+    final CmpPalette p = cmpPaletteOf(context);
+    final int current = _step.index;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.s3),
+      child: Row(
+        children: List<Widget>.generate(_NewUnitStep.values.length, (int i) {
+          return Expanded(
+            child: Container(
+              height: 4,
+              margin: EdgeInsets.only(right: i == _NewUnitStep.values.length - 1 ? 0 : 4),
+              decoration: BoxDecoration(
+                color: i <= current ? p.primary : p.line,
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+              ),
+            ),
+          );
+        }),
+      ),
+    );
   }
 
   Widget _buildBlockedBanner() {

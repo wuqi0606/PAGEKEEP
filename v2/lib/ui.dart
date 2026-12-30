@@ -16,11 +16,9 @@ import 'storage.dart';
 import 'sync_units.dart';
 import 'tag_management.dart';
 import 'trash.dart';
+import 'ui/theme/app_theme.dart';
 import 'ui/theme/tokens.dart';
-// 带前缀导入：本文件只要 `unit_content.dart` 里 `unit.my_folders` 那一条登记值，
-// 不重复声明（同一个键只留一条声明路径）。用前缀是因为两边都有 `btnRetry`，
-// 无前缀导入会让本文件里的 `btnRetry` 变成歧义引用。
-import 'unit_content.dart' as unit_content;
+import 'ui/widgets/cmp.dart';
 
 // ── V2 20 屏骨架（占位版）──────────────────────────────────────────
 
@@ -40,6 +38,19 @@ const String searchPlaceholder = '搜索标题、正文、作者、备注、标�
 
 /// `nav.inbox`：应用标题、收藏箱页标题、启动页字样。
 const String navInbox = '收藏箱';
+
+/// 应用英文名（侧栏主标、关于页使用）。
+const String appName = 'BookmarkHub';
+
+/// 侧栏品牌副标。
+const String brandTagline = '收藏聚合工具';
+
+/// 收藏箱宽屏右栏未选中时的空态。
+const String inboxSelectTitle = '条目详情';
+const String inboxSelectDesc = '从左侧选择一条收藏查看详情';
+
+/// 收藏箱页头副标：已加载条数。
+String inboxCountText(int count) => '共 $count 条收藏';
 
 /// `nav.settings`：设置页标题与侧栏入口。
 const String navSettings = '设置';
@@ -210,6 +221,8 @@ class HomePage extends StatefulWidget {
     this.linkAddRepository,
     this.searchEntries,
     this.renameItemTitle,
+    this.themeMode,
+    this.onThemeModeChange,
   });
 
   final AccountStorage storage;
@@ -248,6 +261,12 @@ class HomePage extends StatefulWidget {
 
   /// 退出登录后的回调（由启动分流决定回到登录页）。
   final VoidCallback? onLoggedOut;
+
+  /// 当前主题档（跟随系统 / 浅色 / 深色），由 [AppRoot] 注入。
+  final ThemeMode? themeMode;
+
+  /// 设置页切换主题时的回调。
+  final ValueChanged<ThemeMode>? onThemeModeChange;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -333,6 +352,9 @@ class _HomePageState extends State<HomePage> {
         tagRepository: widget.tagRepository,
         dataPrivacyController: widget.dataPrivacyController,
         onLoggedOut: widget.onLoggedOut,
+        themeMode: widget.themeMode,
+        onThemeModeChange: widget.onThemeModeChange,
+        onOpenSyncUnits: () => _selectTab(1),
       ),
       const MorePage(),
     ];
@@ -342,32 +364,42 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final CmpPalette p = cmpPaletteOf(context);
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final bool wide = constraints.maxWidth >= 600;
+        final bool wide = constraints.maxWidth >= kCmpRailBreakpoint;
         return Scaffold(
           body: Row(
             children: <Widget>[
               if (wide)
-                FocusableActionDetector(
-                  onShowFocusHighlight: (bool show) =>
-                      setState(() => _railFocused = show),
-                  child: _FocusRing(
-                    focused: _railFocused,
-                    ringKey: const ValueKey<String>('rail-focus-ring'),
-                    borderRadius: BorderRadius.circular(AppRadius.lg),
-                    child: NavigationRail(
-                      extended: true,
-                      minExtendedWidth: 240,
-                      selectedIndex: _tab,
-                      onDestinationSelected: _selectTab,
-                      destinations: _navItems
-                          .map((_NavItem item) => NavigationRailDestination(
-                                icon: Icon(item.icon),
-                                selectedIcon: Icon(item.selectedIcon),
-                                label: Text(item.label),
-                              ))
-                          .toList(),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: p.surface,
+                    border: Border(right: BorderSide(color: p.line)),
+                  ),
+                  child: FocusableActionDetector(
+                    onShowFocusHighlight: (bool show) =>
+                        setState(() => _railFocused = show),
+                    child: _FocusRing(
+                      focused: _railFocused,
+                      ringKey: const ValueKey<String>('rail-focus-ring'),
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      child: NavigationRail(
+                        extended: true,
+                        minExtendedWidth: 240,
+                        groupAlignment: -1,
+                        backgroundColor: p.surface,
+                        leading: const _RailBrand(),
+                        selectedIndex: _tab,
+                        onDestinationSelected: _selectTab,
+                        destinations: _navItems
+                            .map((_NavItem item) => NavigationRailDestination(
+                                  icon: Icon(item.icon),
+                                  selectedIcon: Icon(item.selectedIcon),
+                                  label: Text(item.label),
+                                ))
+                            .toList(),
+                      ),
                     ),
                   ),
                 ),
@@ -382,28 +414,82 @@ class _HomePageState extends State<HomePage> {
           ),
           bottomNavigationBar: wide
               ? null
-              : FocusableActionDetector(
-                  onShowFocusHighlight: (bool show) =>
-                      setState(() => _barFocused = show),
-                  child: _FocusRing(
-                    focused: _barFocused,
-                    ringKey: const ValueKey<String>('bar-focus-ring'),
-                    borderRadius: BorderRadius.circular(AppRadius.lg),
-                    child: NavigationBar(
-                      selectedIndex: _tab,
-                      onDestinationSelected: _selectTab,
-                      destinations: _navItems
-                          .map((_NavItem item) => NavigationDestination(
-                                icon: Icon(item.icon),
-                                selectedIcon: Icon(item.selectedIcon),
-                                label: item.label,
-                              ))
-                          .toList(),
+              : DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: p.surface,
+                    border: Border(top: BorderSide(color: p.line)),
+                  ),
+                  child: FocusableActionDetector(
+                    onShowFocusHighlight: (bool show) =>
+                        setState(() => _barFocused = show),
+                    child: _FocusRing(
+                      focused: _barFocused,
+                      ringKey: const ValueKey<String>('bar-focus-ring'),
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      child: NavigationBar(
+                        backgroundColor: p.surface,
+                        selectedIndex: _tab,
+                        onDestinationSelected: _selectTab,
+                        destinations: _navItems
+                            .map((_NavItem item) => NavigationDestination(
+                                  icon: Icon(item.icon),
+                                  selectedIcon: Icon(item.selectedIcon),
+                                  label: item.label,
+                                ))
+                            .toList(),
+                      ),
                     ),
                   ),
                 ),
         );
       },
+    );
+  }
+}
+
+/// 左侧栏品牌区：红色书签标 + 「收藏箱」+ 英文副标。
+class _RailBrand extends StatelessWidget {
+  const _RailBrand();
+
+  @override
+  Widget build(BuildContext context) {
+    final CmpPalette p = cmpPaletteOf(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 18, 16, 22),
+      child: SizedBox(
+        width: 204,
+        child: Row(
+          children: <Widget>[
+            const CmpLogoMark(size: 30),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    appName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: AppTextSize.body,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.1,
+                      color: p.text,
+                    ),
+                  ),
+                  Text(
+                    brandTagline,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: AppTextSize.xs, color: p.muted),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -583,34 +669,50 @@ class _CollectHomePageState extends State<CollectHomePage> {
     if (entry == null || !mounted) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (BuildContext context) => EntryDetailPage(
-          entry: EntryDetail(
-            title: entry.title,
-            platform: entry.platform,
-            // 标记从 FavEntry 传下去（#231 §5.2 第二根线）；rowId 供改标题定位到库行。
-            titleMissing: entry.titleMissing,
-            rowId: entry.rowId,
-            author: entry.authorName,
-            summary: entry.summary,
-            coverUrl: entry.coverUrl,
-            collectedAt: entry.collectedAt,
-            timeUnknown: entry.collectedAt == null,
-            sourceFolder: entry.sourceFolderName,
-          ),
-          // 改标题的落点（#232）：**返回是否真的写成功**，由详情页判成败。
-          // 收藏箱这边只要刷新列表——重新从库里读（`_reload`），
-          // **不从内存对象改**，所以标记的去留天然以库为准。
-          onRenameTitle: (String newTitle) async {
-            final Future<int> Function(String, String)? save =
-                widget.renameItemTitle;
-            if (save == null) return false;
-            final int affected = await save(entry.rowId, newTitle);
-            if (affected != 1) return false;
-            if (mounted) await _reload();
-            return true;
-          },
-        ),
+        builder: (BuildContext context) => _detailPage(entry),
       ),
+    );
+  }
+
+  /// 点击收藏箱条目：先记选中态；窄屏/中屏整页进入详情，宽屏（≥1024）由右栏承载。
+  void _openEntry(FavEntry entry) {
+    setState(() => _selectedId = entry.id);
+    if (!mounted) return;
+    if (MediaQuery.sizeOf(context).width >= kCmpWideBreakpoint) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => _detailPage(entry),
+      ),
+    );
+  }
+
+  EntryDetailPage _detailPage(FavEntry entry, {bool embedded = false}) {
+    return EntryDetailPage(
+      embedded: embedded,
+      entry: EntryDetail(
+        title: entry.title,
+        platform: entry.platform,
+        // 标记从 FavEntry 传下去（#231 §5.2 第二根线）；rowId 供改标题定位到库行。
+        titleMissing: entry.titleMissing,
+        rowId: entry.rowId,
+        author: entry.authorName,
+        summary: entry.summary,
+        coverUrl: entry.coverUrl,
+        collectedAt: entry.collectedAt,
+        timeUnknown: entry.collectedAt == null,
+        sourceFolder: entry.sourceFolderName,
+      ),
+      // 改标题的落点（#232）：**返回是否真的写成功**，由详情页判成败。
+      // 收藏箱这边只要刷新列表——重新从库里读（`_reload`），
+      // **不从内存对象改**，所以标记的去留天然以库为准。
+      onRenameTitle: (String newTitle) async {
+        final Future<int> Function(String, String)? save = widget.renameItemTitle;
+        if (save == null) return false;
+        final int affected = await save(entry.rowId, newTitle);
+        if (affected != 1) return false;
+        if (mounted) await _reload();
+        return true;
+      },
     );
   }
 
@@ -641,72 +743,153 @@ class _CollectHomePageState extends State<CollectHomePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text(navInbox)),
-      body: Column(
-        children: <Widget>[
-          _buildActionArea(context),
-          _buildSearchBar(context),
-          _buildSearchNotice(context),
-          _buildViewToggle(context),
-          _buildSyncBanner(context),
-          const SizedBox(height: AppSpacing.s3),
-          Expanded(child: _buildListArea(context)),
-        ],
+      body: SafeArea(
+        bottom: false,
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final bool wide = constraints.maxWidth >= kCmpWideBreakpoint;
+            final bool narrow = constraints.maxWidth < kCmpRailBreakpoint;
+            final FavEntry? selected = _selectedEntry;
+            return CmpPageBody(
+              padding: EdgeInsets.fromLTRB(
+                narrow ? AppSpacing.s4 : AppSpacing.s6,
+                narrow ? AppSpacing.s3 : AppSpacing.s5,
+                narrow ? AppSpacing.s4 : AppSpacing.s6,
+                0,
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        CmpPageHeader(
+                          title: navInbox,
+                          subtitle:
+                              _loading || _loadError != null || _entries.isEmpty
+                                  ? null
+                                  : inboxCountText(_entries.length),
+                          actions: <Widget>[
+                            if (!_loading && _loadError == null)
+                              _buildSyncBanner(context),
+                          ],
+                        ),
+                        if (narrow) ...<Widget>[
+                          _buildSearchBar(context),
+                          const SizedBox(height: AppSpacing.s2),
+                          Row(
+                            children: <Widget>[
+                              _buildViewToggle(context),
+                              const Spacer(),
+                              if (widget.linkAddRepository != null)
+                                _buildAddButton(context, compact: true),
+                            ],
+                          ),
+                        ] else
+                          Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: ConstrainedBox(
+                                  constraints:
+                                      const BoxConstraints(maxWidth: 360),
+                                  child: _buildSearchBar(context),
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.s2),
+                              _buildViewToggle(context),
+                              if (widget.linkAddRepository != null) ...<Widget>[
+                                const SizedBox(width: AppSpacing.s2),
+                                _buildAddButton(context, compact: false),
+                              ],
+                            ],
+                          ),
+                        if (_searchNotices.isNotEmpty) ...<Widget>[
+                          const SizedBox(height: AppSpacing.s2),
+                          _buildSearchNotice(context),
+                        ],
+                        const SizedBox(height: AppSpacing.s3),
+                        Expanded(child: _buildListArea(context)),
+                      ],
+                    ),
+                  ),
+                  if (wide) ...<Widget>[
+                    const SizedBox(width: AppSpacing.s5),
+                    Container(
+                      width: 360,
+                      decoration: BoxDecoration(
+                        color: cmpPaletteOf(context).surface,
+                        borderRadius: BorderRadius.circular(AppRadius.xxl),
+                        border: Border.all(color: cmpPaletteOf(context).line),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: selected == null
+                          ? const CmpEmptyState(
+                              icon: Icons.bookmark_border_rounded,
+                              title: inboxSelectTitle,
+                              description: inboxSelectDesc,
+                            )
+                          : _detailPage(selected, embedded: true),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
 
+  FavEntry? get _selectedEntry {
+    if (_selectedId == null) return null;
+    for (final FavEntry entry in _entries) {
+      if (entry.id == _selectedId) return entry;
+    }
+    return null;
+  }
+
   /// 「添加链接」入口（#199）：小红书/小黑盒/贴吧本轮没有自动同步，这是它们唯一的进库路径。
-  Widget _buildActionArea(BuildContext context) {
-    if (widget.linkAddRepository == null) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-          AppSpacing.s4, AppSpacing.s3, AppSpacing.s4, AppSpacing.s0),
-      child: Align(
-        alignment: Alignment.centerRight,
-        child: FilledButton.icon(
-          key: const ValueKey<String>('add-link-button'),
-          onPressed: _openAddLink,
-          icon: const Icon(Icons.add_link),
-          label: const Text(linkAddTitle),
-        ),
-      ),
+  Widget _buildAddButton(BuildContext context, {required bool compact}) {
+    if (compact) {
+      return IconButton.filledTonal(
+        key: const ValueKey<String>('add-link-button'),
+        tooltip: linkAddTitle,
+        onPressed: _openAddLink,
+        icon: const Icon(Icons.add_link, size: 20),
+      );
+    }
+    return FilledButton.icon(
+      key: const ValueKey<String>('add-link-button'),
+      onPressed: _openAddLink,
+      icon: const Icon(Icons.add_link, size: 18),
+      label: const Text(linkAddTitle),
     );
   }
 
   Widget _buildSearchBar(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-          AppSpacing.s4, AppSpacing.s3, AppSpacing.s4, AppSpacing.s2),
-      child: TextField(
-        controller: _search,
-        decoration: InputDecoration(
-          hintText: searchPlaceholder,
-          prefixIcon: const Icon(Icons.search),
-          filled: true,
-          fillColor: scheme.surface,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-          ),
-          suffixIcon: _keyword.isEmpty
-              ? null
-              : IconButton(
-                  icon: const Icon(Icons.close),
-                  tooltip: btnClearInput,
-                  onPressed: () {
-                    _search.clear();
-                    // 「清除」要连提示一起清掉：#221 墨渊 seq 3 要求提示
-                    // 「能关或自动消失」。只清关键词不清提示时，提示会一直挂着。
-                    setState(() {
-                      _keyword = '';
-                      _searchNotices = <String>[];
-                    });
-                  },
-                ),
-        ),
-        onChanged: (String value) => _searchBy(value),
+    return TextField(
+      controller: _search,
+      decoration: InputDecoration(
+        hintText: searchPlaceholder,
+        prefixIcon: const Icon(Icons.search, size: 20),
+        suffixIcon: _keyword.isEmpty
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.close, size: 18),
+                tooltip: btnClearInput,
+                onPressed: () {
+                  _search.clear();
+                  // 「清除」要连提示一起清掉：#221 墨渊 seq 3 要求提示
+                  // 「能关或自动消失」。只清关键词不清提示时，提示会一直挂着。
+                  setState(() {
+                    _keyword = '';
+                    _searchNotices = <String>[];
+                  });
+                },
+              ),
       ),
+      onChanged: (String value) => _searchBy(value),
     );
   }
 
@@ -717,21 +900,22 @@ class _CollectHomePageState extends State<CollectHomePage> {
   /// 也会一并清掉（见 [_buildSearchBar] 的 onPressed）。
   Widget _buildSearchNotice(BuildContext context) {
     if (_searchNotices.isEmpty) return const SizedBox.shrink();
-    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final CmpPalette p = cmpPaletteOf(context);
     return Container(
       key: const ValueKey<String>('search-limit-notice'),
       width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(
-          AppSpacing.s4, AppSpacing.s0, AppSpacing.s4, AppSpacing.s2),
       padding: const EdgeInsets.fromLTRB(
-          AppSpacing.s2, AppSpacing.s1, AppSpacing.s1, AppSpacing.s1),
+          AppSpacing.s3, AppSpacing.s2, 4, AppSpacing.s2),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
+        color: p.warnSoft,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(color: p.warn.withValues(alpha: 0.2)),
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
+          Icon(Icons.info_outline, size: 16, color: p.warn),
+          const SizedBox(width: AppSpacing.s2),
           // 两个截断事实可能同时成立，**两条都给**。
           Expanded(
             child: Column(
@@ -742,7 +926,8 @@ class _CollectHomePageState extends State<CollectHomePage> {
                     notice,
                     style: TextStyle(
                         fontSize: AppTextSize.sm,
-                        color: scheme.onSurfaceVariant),
+                        height: 1.5,
+                        color: p.warn),
                   ),
               ],
             ),
@@ -753,6 +938,7 @@ class _CollectHomePageState extends State<CollectHomePage> {
             visualDensity: VisualDensity.compact,
             tooltip: btnDismissHint,
             icon: const Icon(Icons.close),
+            color: p.warn,
             onPressed: () => setState(() => _searchNotices = <String>[]),
           ),
         ],
@@ -761,41 +947,49 @@ class _CollectHomePageState extends State<CollectHomePage> {
   }
 
   Widget _buildViewToggle(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s4),
-      child: SegmentedButton<bool>(
-        segments: const <ButtonSegment<bool>>[
-          ButtonSegment<bool>(
-            value: true,
-            label: Text(btnViewCard),
-            icon: Icon(Icons.grid_view),
-          ),
-          ButtonSegment<bool>(
-            value: false,
-            label: Text(btnViewTable),
-            icon: Icon(Icons.table_rows),
-          ),
-        ],
-        selected: <bool>{_cardView},
-        onSelectionChanged: (Set<bool> selection) =>
-            _switchView(selection.first),
+    final CmpPalette p = cmpPaletteOf(context);
+    return SegmentedButton<bool>(
+      showSelectedIcon: false,
+      style: ButtonStyle(
+        visualDensity: VisualDensity.compact,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        side: WidgetStatePropertyAll<BorderSide>(BorderSide(color: p.line)),
+        backgroundColor: WidgetStateProperty.resolveWith(
+            (Set<WidgetState> states) =>
+                states.contains(WidgetState.selected) ? p.primarySoft : p.surface),
+        foregroundColor: WidgetStateProperty.resolveWith(
+            (Set<WidgetState> states) =>
+                states.contains(WidgetState.selected) ? p.primary : p.muted),
+        textStyle: const WidgetStatePropertyAll<TextStyle>(
+            TextStyle(fontSize: AppTextSize.sm, fontWeight: FontWeight.w600)),
       ),
+      segments: const <ButtonSegment<bool>>[
+        ButtonSegment<bool>(
+          value: true,
+          label: Text(btnViewCard),
+          icon: Icon(Icons.grid_view_rounded, size: 16),
+        ),
+        ButtonSegment<bool>(
+          value: false,
+          label: Text(btnViewTable),
+          icon: Icon(Icons.view_list_rounded, size: 16),
+        ),
+      ],
+      selected: <bool>{_cardView},
+      onSelectionChanged: (Set<bool> selection) => _switchView(selection.first),
     );
   }
 
+  /// 同步状态胶囊：未同步 / 同步中 / 失败 / 上次同步时间，点击触发同步（key 保持 `sync-banner`）。
   Widget _buildSyncBanner(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final CmpPalette p = cmpPaletteOf(context);
     final bool failed = _syncFailed && !_syncing;
-    final Color background = _syncing
-        ? scheme.primaryContainer
+    final CmpTone tone = _syncing
+        ? CmpTone.info
         : failed
-            ? scheme.errorContainer
-            : scheme.secondaryContainer;
-    final Color foreground = _syncing
-        ? scheme.onPrimaryContainer
-        : failed
-            ? scheme.onErrorContainer
-            : scheme.onSecondaryContainer;
+            ? CmpTone.danger
+            : (_lastSyncAt == null ? CmpTone.neutral : CmpTone.success);
+    final ({Color fg, Color bg}) c = cmpToneColors(p, tone);
     final String text = _syncing
         ? '正在同步…'
         : failed
@@ -804,39 +998,47 @@ class _CollectHomePageState extends State<CollectHomePage> {
                 ? '还没有同步过，点击开始同步'
                 : emptySyncLast.replaceAll(
                     '{lastSyncAt}', _formatTime(_lastSyncAt));
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-          AppSpacing.s4, AppSpacing.s2, AppSpacing.s4, AppSpacing.s0),
-      child: Material(
-        key: const ValueKey<String>('sync-banner'),
-        color: background,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          onTap: _syncing ? null : _sync,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              children: <Widget>[
-                Icon(
-                  _syncing
-                      ? Icons.sync
-                      : failed
-                          ? Icons.error_outline
-                          : Icons.cloud_done,
-                  size: 18,
-                  color: foreground,
-                ),
-                const SizedBox(width: AppSpacing.s2),
-                Expanded(
-                  child: Text(
-                    text,
-                    style: TextStyle(
-                        color: foreground, fontSize: AppTextSize.bodySm),
+    return Material(
+      key: const ValueKey<String>('sync-banner'),
+      color: c.bg,
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        onTap: _syncing ? null : _sync,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            border: Border.all(color: c.fg.withValues(alpha: 0.16)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(
+                _syncing
+                    ? Icons.sync
+                    : failed
+                        ? Icons.error_outline
+                        : _lastSyncAt == null
+                            ? Icons.cloud_outlined
+                            : Icons.cloud_done_outlined,
+                size: 15,
+                color: c.fg,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: c.fg,
+                    fontSize: AppTextSize.xs,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -848,36 +1050,26 @@ class _CollectHomePageState extends State<CollectHomePage> {
       return const Center(child: CircularProgressIndicator());
     }
     if (_loadError != null) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            const Text(failLoadRetry),
-            const SizedBox(height: AppSpacing.s3),
-            FilledButton(onPressed: _reload, child: const Text(btnRetry)),
-          ],
-        ),
+      return CmpEmptyState(
+        icon: Icons.cloud_off_rounded,
+        title: failLoadRetry,
+        primary: FilledButton(onPressed: _reload, child: const Text(btnRetry)),
       );
     }
     if (_entries.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            const Icon(Icons.inbox_outlined, size: 48),
-            const SizedBox(height: AppSpacing.s3),
-            const Text(emptyInboxV2Title),
-            const SizedBox(height: AppSpacing.s2),
-            const Text(emptyFoldersDesc),
-            const SizedBox(height: AppSpacing.s3),
-            FilledButton(onPressed: _sync, child: const Text(btnSyncNow)),
-          ],
-        ),
+      return CmpEmptyState(
+        icon: Icons.inbox_rounded,
+        title: emptyInboxV2Title,
+        description: emptyFoldersDesc,
+        primary: FilledButton(onPressed: _sync, child: const Text(btnSyncNow)),
       );
     }
     final List<FavEntry> entries = _visibleEntries;
     if (entries.isEmpty) {
-      return const Center(child: Text(emptySearchTitle));
+      return const CmpEmptyState(
+        icon: Icons.search_off_rounded,
+        title: emptySearchTitle,
+      );
     }
     return _cardView ? _buildCardList(entries) : _buildTableList(entries);
   }
@@ -886,7 +1078,7 @@ class _CollectHomePageState extends State<CollectHomePage> {
     return ListView.builder(
       key: const ValueKey<String>('entry-card-list'),
       controller: _cardScroll,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s4),
+      padding: const EdgeInsets.only(bottom: AppSpacing.s6),
       itemCount: entries.length,
       itemBuilder: (BuildContext context, int index) =>
           _buildEntryCard(context, entries[index]),
@@ -894,70 +1086,99 @@ class _CollectHomePageState extends State<CollectHomePage> {
   }
 
   Widget _buildEntryCard(BuildContext context, FavEntry entry) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final CmpPalette p = cmpPaletteOf(context);
     final bool selected = entry.id == _selectedId;
+    final BorderRadius radius = BorderRadius.circular(AppRadius.xxl);
     return Opacity(
-      opacity: entry.available ? 1 : 0.7,
-      child: Container(
-        key: ValueKey<String>('entry-card-${entry.id}'),
-        margin: const EdgeInsets.only(bottom: AppSpacing.s2),
-        decoration: BoxDecoration(
-          color: scheme.surface,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(
-            color: selected ? scheme.primary : scheme.outlineVariant,
-          ),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          onTap: () => setState(() => _selectedId = entry.id),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.s3),
-            child: Row(
-              children: <Widget>[
-                _buildThumbnail(context, entry.coverUrl),
-                const SizedBox(width: AppSpacing.s3),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        entry.title.isEmpty
-                            ? itemPlaceholderTitle
-                            : entry.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      // 标题段可省略，**标记段不参与省略**（#231 §2.2）：
-                      // 标题被省略也不能把标记吃掉。
-                      if (entry.titleMissing)
-                        Padding(
-                          padding: const EdgeInsets.only(right: AppSpacing.s1),
-                          child: Text(
-                            '· $linkAddPendingTitle',
-                            style: TextStyle(
-                              fontSize: AppTextSize.sm,
-                              fontWeight: FontWeight.w500,
-                              color: scheme.onSurfaceVariant,
+      opacity: entry.available ? 1 : 0.72,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.s2),
+        child: Material(
+          key: ValueKey<String>('entry-card-${entry.id}'),
+          color: selected
+              ? Color.alphaBlend(p.primarySoft.withValues(alpha: 0.65), p.surface)
+              : p.surface,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: () => _openEntry(entry),
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                border: Border.all(
+                  color: selected ? p.primary : p.line,
+                  width: selected ? 1.5 : 1,
+                ),
+              ),
+              padding: const EdgeInsets.all(10),
+              child: Row(
+                children: <Widget>[
+                  _buildThumbnail(context, entry.coverUrl),
+                  const SizedBox(width: AppSpacing.s3),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Expanded(
+                              child: Text(
+                                entry.title.isEmpty
+                                    ? itemPlaceholderTitle
+                                    : entry.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: AppTextSize.body,
+                                  height: 1.4,
+                                  fontWeight: FontWeight.w600,
+                                  color: p.text,
+                                ),
+                              ),
                             ),
+                            // 标题段可省略，**标记段不参与省略**（#231 §2.2）：
+                            // 标题被省略也不能把标记吃掉。
+                            if (entry.titleMissing)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                    left: 4, top: 1),
+                                child: Text(
+                                  '· $linkAddPendingTitle',
+                                  style: TextStyle(
+                                    fontSize: AppTextSize.xs,
+                                    fontWeight: FontWeight.w600,
+                                    color: p.warn,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          '${entry.platform} · '
+                          '${itemRowFolder.replaceAll('{sourceFolderName}', entry.sourceFolderName.isEmpty ? '未分类' : entry.sourceFolderName)}'
+                          '${_formatTime(entry.collectedAt)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: AppTextSize.sm,
+                            color: p.muted,
                           ),
                         ),
-                      const SizedBox(height: AppSpacing.s1),
-                      Text(
-                        '${entry.platform} · '
-                        '${itemRowFolder.replaceAll('{sourceFolderName}', entry.sourceFolderName.isEmpty ? '未分类' : entry.sourceFolderName)}'
-                        '${_formatTime(entry.collectedAt)}',
-                        style: TextStyle(
-                          fontSize: AppTextSize.sm,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                if (selected)
-                  Icon(Icons.check_circle, size: 20, color: scheme.primary),
-              ],
+                  if (selected)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: Icon(Icons.check_circle,
+                          size: 18, color: p.primary),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -966,23 +1187,23 @@ class _CollectHomePageState extends State<CollectHomePage> {
   }
 
   Widget _buildThumbnail(BuildContext context, String? coverUrl) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final CmpPalette p = cmpPaletteOf(context);
     final Widget placeholder = Container(
-      width: 64,
-      height: 48,
+      width: 96,
+      height: 64,
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        color: p.surface2,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
-      child: Icon(Icons.image, size: 20, color: scheme.onSurfaceVariant),
+      child: Icon(Icons.image, size: 22, color: p.muted),
     );
     if (coverUrl == null || coverUrl.isEmpty) return placeholder;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.md),
+      borderRadius: BorderRadius.circular(AppRadius.xl),
       child: Image.network(
         coverUrl,
-        width: 64,
-        height: 48,
+        width: 96,
+        height: 64,
         fit: BoxFit.cover,
         errorBuilder: (BuildContext context, Object error, StackTrace? stack) =>
             placeholder,
@@ -991,197 +1212,154 @@ class _CollectHomePageState extends State<CollectHomePage> {
   }
 
   Widget _buildTableList(List<FavEntry> entries) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    return ListView.builder(
-      key: const ValueKey<String>('entry-table-list'),
-      controller: _tableScroll,
-      itemCount: entries.length + 1,
-      itemBuilder: (BuildContext context, int index) {
-        if (index == 0) {
-          return Container(
-            height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s4),
-            color: scheme.surfaceContainerHighest,
-            child: const Row(
-              children: <Widget>[
-                Expanded(flex: 4, child: Text(guideColumnTitle)),
-                Expanded(flex: 1, child: Text(guideFieldPlatform)),
-                Expanded(flex: 2, child: Text(detailFieldFolder)),
-                Expanded(flex: 2, child: Text(guideFieldTime)),
-              ],
-            ),
-          );
-        }
-        final FavEntry entry = entries[index - 1];
-        final bool selected = entry.id == _selectedId;
-        return InkWell(
-          key: ValueKey<String>('entry-row-${entry.id}'),
-          onTap: () => setState(() => _selectedId = entry.id),
-          child: Container(
-            height: 72,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s4),
-            decoration: BoxDecoration(
-              color: selected ? scheme.primaryContainer : null,
-              border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
-            ),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  flex: 4,
-                  child: Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: Text(
-                          entry.title.isEmpty
-                              ? itemPlaceholderTitle
-                              : entry.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      // 标题段可省略，**标记段不参与省略**（#231 §2.2）。
-                      if (entry.titleMissing)
-                        Padding(
-                          padding: const EdgeInsets.only(left: AppSpacing.s1),
-                          child: Text(
-                            '· $linkAddPendingTitle',
-                            style: TextStyle(
+    final CmpPalette p = cmpPaletteOf(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(AppRadius.xxl),
+        border: Border.all(color: p.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: ListView.builder(
+        key: const ValueKey<String>('entry-table-list'),
+        controller: _tableScroll,
+        itemCount: entries.length + 1,
+        itemBuilder: (BuildContext context, int index) {
+          if (index == 0) {
+            return Container(
+              height: 42,
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s4),
+              decoration: BoxDecoration(
+                color: p.surface2,
+                border: Border(bottom: BorderSide(color: p.line)),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                      flex: 4,
+                      child: Text(guideColumnTitle,
+                          style: TextStyle(
                               fontSize: AppTextSize.sm,
-                              fontWeight: FontWeight.w500,
-                              color: scheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
+                              color: p.muted))),
+                  Expanded(
+                      flex: 1,
+                      child: Text(guideFieldPlatform,
+                          style: TextStyle(
+                              fontSize: AppTextSize.sm,
+                              fontWeight: FontWeight.w600,
+                              color: p.muted))),
+                  Expanded(
+                      flex: 2,
+                      child: Text(detailFieldFolder,
+                          style: TextStyle(
+                              fontSize: AppTextSize.sm,
+                              fontWeight: FontWeight.w600,
+                              color: p.muted))),
+                  Expanded(
+                      flex: 2,
+                      child: Text(guideFieldTime,
+                          style: TextStyle(
+                              fontSize: AppTextSize.sm,
+                              fontWeight: FontWeight.w600,
+                              color: p.muted))),
+                ],
+              ),
+            );
+          }
+          final FavEntry entry = entries[index - 1];
+          final bool selected = entry.id == _selectedId;
+          return Material(
+            key: ValueKey<String>('entry-row-${entry.id}'),
+            color: selected ? p.primarySoft.withValues(alpha: 0.65) : p.surface,
+            child: InkWell(
+              onTap: () => _openEntry(entry),
+              child: Container(
+                height: 64,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s4),
+                decoration: BoxDecoration(
+                  border: Border(
+                    left: selected
+                        ? BorderSide(color: p.primary, width: 3)
+                        : BorderSide.none,
+                    bottom: index == entries.length
+                        ? BorderSide.none
+                        : BorderSide(color: p.line),
+                  ),
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      flex: 4,
+                      child: Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              entry.title.isEmpty
+                                  ? itemPlaceholderTitle
+                                  : entry.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: AppTextSize.body,
+                                fontWeight: FontWeight.w500,
+                                color: p.text,
+                              ),
                             ),
                           ),
-                        ),
-                    ],
-                  ),
+                          // 标题段可省略，**标记段不参与省略**（#231 §2.2）。
+                          if (entry.titleMissing)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 4),
+                              child: Text(
+                                '· $linkAddPendingTitle',
+                                style: TextStyle(
+                                  fontSize: AppTextSize.xs,
+                                  fontWeight: FontWeight.w600,
+                                  color: p.warn,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      flex: 1,
+                      child: Text(
+                        entry.platform,
+                        style: TextStyle(
+                            fontSize: AppTextSize.bodySm, color: p.muted),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 2,
+                      child: Text(
+                        entry.sourceFolderName.isEmpty
+                            ? '未分类'
+                            : entry.sourceFolderName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: AppTextSize.bodySm, color: p.muted),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 2,
+                      child: Text(
+                        _formatTime(entry.collectedAt),
+                        style: TextStyle(
+                            fontSize: AppTextSize.bodySm, color: p.muted),
+                      ),
+                    ),
+                    if (selected)
+                      Icon(Icons.check_circle, size: 16, color: p.primary),
+                  ],
                 ),
-                Expanded(flex: 1, child: Text(entry.platform)),
-                Expanded(
-                  flex: 2,
-                  child: Text(
-                    entry.sourceFolderName.isEmpty
-                        ? '未分类'
-                        : entry.sourceFolderName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                Expanded(
-                  flex: 2,
-                  child: Text(_formatTime(entry.collectedAt)),
-                ),
-                if (selected)
-                  Icon(Icons.check_circle, size: 18, color: scheme.primary),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-// ── 收藏夹 ─────────────────────────────────────────────────────────
-class FoldersPage extends StatefulWidget {
-  const FoldersPage({super.key, required this.client});
-
-  final ApiClient client;
-
-  @override
-  State<FoldersPage> createState() => _FoldersPageState();
-}
-
-class _FoldersPageState extends State<FoldersPage> {
-  late final Future<List<Folder>> _future = widget.client.folders();
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text(unit_content.unitMyFolders)),
-      body: FutureBuilder<List<Folder>>(
-        future: _future,
-        builder: (BuildContext context, AsyncSnapshot<List<Folder>> snap) {
-          if (snap.hasError) {
-            return const Center(child: Text(failLoadPullRetry));
-          }
-          if (!snap.hasData) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          final List<Folder> folders = snap.data!;
-          if (folders.isEmpty) {
-            return const Center(child: Text(emptyFoldersTitle));
-          }
-          return ListView.builder(
-            itemCount: folders.length,
-            itemBuilder: (BuildContext context, int i) => ListTile(
-              title: Text(folders[i].title),
-              trailing: Text('${folders[i].mediaCount}'),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => SyncUnitDetailPage(
-                    folderId: folders[i].id, client: widget.client),
-              )),
+              ),
             ),
           );
         },
       ),
-    );
-  }
-}
-
-// ── 同步单元 ──────────────────────────────────────────────────────
-// 页面与数据模型见 sync_units.dart。
-
-class SyncUnitDetailPage extends StatelessWidget {
-  const SyncUnitDetailPage(
-      {super.key, required this.folderId, required this.client});
-
-  final int folderId;
-  final ApiClient client;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-          title:
-              Text(unitFolderFallback.replaceAll('{folderId}', '$folderId'))),
-      body: FutureBuilder<List<UnitVideo>>(
-        future: client.videos(folderId: folderId),
-        builder: (BuildContext context, AsyncSnapshot<List<UnitVideo>> snap) {
-          if (snap.hasError) return const Center(child: Text(failLoad));
-          if (!snap.hasData) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          final List<UnitVideo> videos = snap.data!;
-          return ListView.builder(
-            itemCount: videos.length,
-            itemBuilder: (BuildContext context, int i) => ListTile(
-              title: Text(videos[i].title,
-                  maxLines: 2, overflow: TextOverflow.ellipsis),
-              subtitle: Text(videos[i].upName),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) =>
-                    VideoDetailPage(bvid: videos[i].bvid, client: client),
-              )),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-// ── 视频详情 ──────────────────────────────────────────────────────
-class VideoDetailPage extends StatelessWidget {
-  const VideoDetailPage({super.key, required this.bvid, required this.client});
-
-  final String bvid;
-  final ApiClient client;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(bvid)),
-      body: const Center(child: Text(detailVideoPlaceholder)),
     );
   }
 }
@@ -1246,6 +1424,9 @@ const List<LoginPlatform> loginPlatforms = <LoginPlatform>[
     hint: '浏览器登录知乎 → F12 → 应用 → Cookie → 复制 z_c0',
   ),
 ];
+
+/// 登录页 Cookie 输入框标签。
+const String cookieInputLabel = '粘贴 Cookie';
 
 /// 启动页：冷启动读凭证、探活期间显示，避免长时间空白。
 class SplashPage extends StatelessWidget {
@@ -1423,24 +1604,23 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  Widget _buildPlatformPicker() {
-    return Row(
+Widget _buildPlatformPicker() {
+    return Wrap(
+      spacing: AppSpacing.s2,
+      runSpacing: AppSpacing.s2,
       children: loginPlatforms.map((LoginPlatform option) {
-        return Padding(
-          padding: const EdgeInsets.only(right: AppSpacing.s2),
-          child: ChoiceChip(
-            label: Text(option.label),
-            selected: option.platform == _platform.platform,
-            onSelected: _checking
-                ? null
-                : (bool selected) {
-                    if (!selected) return;
-                    setState(() {
-                      _platform = option;
-                      _error = null;
-                    });
-                  },
-          ),
+        return ChoiceChip(
+          label: Text(option.label),
+          selected: option.platform == _platform.platform,
+          onSelected: _checking
+              ? null
+              : (bool selected) {
+                  if (!selected) return;
+                  setState(() {
+                    _platform = option;
+                    _error = null;
+                  });
+                },
         );
       }).toList(),
     );
@@ -1448,70 +1628,134 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final CmpPalette p = cmpPaletteOf(context);
     return Scaffold(
-      appBar: AppBar(
-          title:
-              Text(loginLoginPlatform.replaceAll('{label}', _platform.label))),
-      body: Padding(
-        padding: const EdgeInsets.all(AppSpacing.s6),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            _buildPlatformPicker(),
-            const SizedBox(height: AppSpacing.s4),
-            Text(_platform.hint),
-            if (_error != null) ...<Widget>[
-              const SizedBox(height: AppSpacing.s4),
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.s3),
-                decoration: BoxDecoration(
-                  color: scheme.errorContainer,
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                ),
-                child: Text(
-                  _error!,
-                  style: TextStyle(color: scheme.onErrorContainer),
-                ),
-              ),
-            ],
-            const SizedBox(height: AppSpacing.s4),
-            TextField(
-              controller: _controller,
-              enabled: !_checking,
-              maxLines: 4,
-              decoration: const InputDecoration(
-                border: OutlineInputBorder(),
-                labelText: '粘贴 Cookie',
-              ),
-              onChanged: (String _) => setState(() {}),
-            ),
-            if (!_hasInput)
-              const Padding(
-                padding: EdgeInsets.only(top: AppSpacing.s2),
-                child: Text(btnPasteCookieFirst,
-                    style: TextStyle(fontSize: AppTextSize.sm)),
-              ),
-            const SizedBox(height: AppSpacing.s4),
-            FilledButton(
-              onPressed: (_checking || !_hasInput) ? null : _submit,
-              child: _checking
-                  ? const Row(
-                      mainAxisSize: MainAxisSize.min,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.s5),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: CmpLogoMark(size: 44),
+                  ),
+                  const SizedBox(height: AppSpacing.s3),
+                  Text(
+                    appName,
+                    style: TextStyle(
+                      fontSize: AppTextSize.title,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.2,
+                      color: p.text,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    loginLoginPlatform
+                        .replaceAll('{label}', _platform.label),
+                    style: TextStyle(
+                      fontSize: AppTextSize.bodySm,
+                      color: p.muted,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.s5),
+                  CmpSurface(
+                    padding: const EdgeInsets.all(AppSpacing.s4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
-                        SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                        _buildPlatformPicker(),
+                        const SizedBox(height: AppSpacing.s3),
+                        Container(
+                          padding: const EdgeInsets.all(AppSpacing.s3),
+                          decoration: BoxDecoration(
+                            color: p.surface2,
+                            borderRadius: BorderRadius.circular(AppRadius.xl),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Icon(Icons.lightbulb_outline_rounded,
+                                  size: 16, color: p.muted),
+                              const SizedBox(width: AppSpacing.s2),
+                              Expanded(
+                                child: Text(
+                                  _platform.hint,
+                                  style: TextStyle(
+                                    fontSize: AppTextSize.sm,
+                                    height: 1.5,
+                                    color: p.muted,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        SizedBox(width: AppSpacing.s2),
-                        Text(statusValidating),
+                        if (_error != null) ...<Widget>[
+                          const SizedBox(height: AppSpacing.s3),
+                          CmpBanner(
+                            message: _error!,
+                            tone: CmpTone.danger,
+                            icon: Icons.error_outline,
+                          ),
+                        ],
+                        const SizedBox(height: AppSpacing.s4),
+                        TextField(
+                          controller: _controller,
+                          enabled: !_checking,
+                          maxLines: 4,
+                          decoration: const InputDecoration(
+                            alignLabelWithHint: true,
+                            labelText: cookieInputLabel,
+                          ),
+                          onChanged: (String _) => setState(() {}),
+                        ),
+                        if (!_hasInput)
+                          Padding(
+                            padding: const EdgeInsets.only(top: AppSpacing.s2),
+                            child: Text(
+                              btnPasteCookieFirst,
+                              style: TextStyle(
+                                fontSize: AppTextSize.sm,
+                                color: p.muted,
+                              ),
+                            ),
+                          ),
+                        const SizedBox(height: AppSpacing.s4),
+                        SizedBox(
+                          height: 48,
+                          child: FilledButton(
+                            onPressed:
+                                (_checking || !_hasInput) ? null : _submit,
+                            child: _checking
+                                ? const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: <Widget>[
+                                      SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Colors.white),
+                                      ),
+                                      SizedBox(width: AppSpacing.s2),
+                                      Text(statusValidating),
+                                    ],
+                                  )
+                                : const Text(btnLogin),
+                          ),
+                        ),
                       ],
-                    )
-                  : const Text(btnLogin),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -1519,6 +1763,26 @@ class _LoginPageState extends State<LoginPage> {
 }
 
 // ── 设置组 ────────────────────────────────────────────────────────
+const String settingsGroupGeneral = '通用';
+const String settingsGroupContent = '内容与同步';
+const String settingsGroupData = '数据与存储';
+const String settingsGroupOther = '其他';
+const String themeModeSystemLabel = '跟随系统';
+const String themeModeLightLabel = '浅色';
+const String themeModeDarkLabel = '深色';
+const String aboutVersionLine = '版本 2.0.10（工程批）';
+const String guideBody = '1. 到「同步单元」新建单元，选择平台与收藏夹。\n'
+    '2. 回到「收藏箱」，点同步状态或下拉等待同步完成。\n'
+    '3. 点击任意条目查看详情；标题不准可点「重命名」。\n'
+    '4. 其他平台用「添加链接」手动收进收藏箱。';
+const String faqBody = '问：为什么有些平台不能自动同步？\n'
+    '答：本轮只接入了 B 站与知乎的登录态；其余平台用「添加链接」手动收藏。\n\n'
+    '问：删除的收藏还能找回吗？\n'
+    '答：会先进入回收站，保留 30 天，可在「设置 → 回收站」恢复。\n\n'
+    '问：退出登录会删掉本地收藏吗？\n'
+    '答：不会，只清除本机登录凭证。';
+const String updateLatestToast = '当前已是最新版本（V2.0.10）';
+
 class SettingsPage extends StatefulWidget {
   const SettingsPage({
     super.key,
@@ -1531,6 +1795,9 @@ class SettingsPage extends StatefulWidget {
     this.tagRepository,
     this.dataPrivacyController,
     this.onLoggedOut,
+    this.themeMode,
+    this.onThemeModeChange,
+    this.onOpenSyncUnits,
   });
 
   final AccountStorage storage;
@@ -1543,6 +1810,13 @@ class SettingsPage extends StatefulWidget {
   final DataPrivacyController? dataPrivacyController;
   final VoidCallback? onLoggedOut;
 
+  /// 当前主题档；为空按跟随系统展示。
+  final ThemeMode? themeMode;
+  final ValueChanged<ThemeMode>? onThemeModeChange;
+
+  /// 点击「同步单元管理」：外壳内切到同步单元 tab；为空则整页进入。
+  final VoidCallback? onOpenSyncUnits;
+
   @override
   State<SettingsPage> createState() => _SettingsPageState();
 }
@@ -1552,7 +1826,13 @@ class _SettingsPageState extends State<SettingsPage> {
       widget.tagRepository ?? InMemoryTagRepository();
   late final DataPrivacyController _dataPrivacyController =
       widget.dataPrivacyController ?? InMemoryDataPrivacyController();
+
+  void _push(Widget page) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  }
+
   Future<void> _logout() async {
+    final CmpPalette p = cmpPaletteOf(context);
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
@@ -1565,9 +1845,7 @@ class _SettingsPageState extends State<SettingsPage> {
             child: const Text(dialogLogoutCancel),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
+            style: FilledButton.styleFrom(backgroundColor: p.danger),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text(btnLogoutConfirm),
           ),
@@ -1580,69 +1858,174 @@ class _SettingsPageState extends State<SettingsPage> {
     widget.onLoggedOut?.call();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text(navSettings)),
-      body: ListView(
+  Widget _buildThemeRow(BuildContext context) {
+    final CmpPalette p = cmpPaletteOf(context);
+    final ThemeMode current = widget.themeMode ?? ThemeMode.system;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s4, vertical: 12),
+      child: Row(
         children: <Widget>[
-          ListTile(title: const Text(navSyncUnitsManage), onTap: () {}),
-          ListTile(
-            title: const Text(navNotifications),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => NotificationSettingsPage(
-                settings: widget.notificationSettings,
-                permission: widget.permissionGateway,
-              ),
-            )),
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: p.surface2,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+            ),
+            child: Icon(Icons.palette_outlined, size: 18, color: p.muted),
           ),
-          ListTile(title: const Text(setTheme), onTap: () {}),
-          StorageCard(repository: widget.storageSettings),
-          ListTile(
-            title: const Text(navDataPrivacy),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => DataPrivacyPage(
-                controller: _dataPrivacyController,
-              ),
-            )),
+          const SizedBox(width: AppSpacing.s3),
+          Text(
+            setTheme,
+            style: TextStyle(
+              fontSize: AppTextSize.body,
+              fontWeight: FontWeight.w500,
+              color: p.text,
+            ),
           ),
-          ListTile(
-            title: const Text(navNetworkDiag),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => const NetworkDiagnosticPage(),
-            )),
-          ),
-          ListTile(
-            title: const Text(recycleTitle),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) =>
-                  RecycleBinPage(repository: widget.trashRepository),
-            )),
-          ),
-          ListTile(
-            title: const Text(navTagsManage),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => TagManagementPage(repository: _tagRepository),
-            )),
-          ),
-          ListTile(
-            title: const Text(btnLogout),
-            onTap: _logout,
-          ),
-          ListTile(
-            title: const Text(navAbout),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => const AboutPage(),
-            )),
+          const Spacer(),
+          SegmentedButton<ThemeMode>(
+            showSelectedIcon: false,
+            style: ButtonStyle(
+              visualDensity: VisualDensity.compact,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              side: WidgetStatePropertyAll<BorderSide>(BorderSide(color: p.line)),
+              backgroundColor: WidgetStateProperty.resolveWith(
+                  (Set<WidgetState> states) => states
+                          .contains(WidgetState.selected)
+                      ? p.primarySoft
+                      : p.surface),
+              foregroundColor: WidgetStateProperty.resolveWith(
+                  (Set<WidgetState> states) => states
+                          .contains(WidgetState.selected)
+                      ? p.primary
+                      : p.muted),
+              textStyle: const WidgetStatePropertyAll<TextStyle>(
+                  TextStyle(fontSize: AppTextSize.xs, fontWeight: FontWeight.w600)),
+            ),
+            segments: const <ButtonSegment<ThemeMode>>[
+              ButtonSegment<ThemeMode>(
+                  value: ThemeMode.system, label: Text(themeModeSystemLabel)),
+              ButtonSegment<ThemeMode>(
+                  value: ThemeMode.light, label: Text(themeModeLightLabel)),
+              ButtonSegment<ThemeMode>(
+                  value: ThemeMode.dark, label: Text(themeModeDarkLabel)),
+            ],
+            selected: <ThemeMode>{current},
+            onSelectionChanged: widget.onThemeModeChange == null
+                ? null
+                : (Set<ThemeMode> selection) =>
+                    widget.onThemeModeChange!(selection.first),
           ),
         ],
       ),
     );
   }
-}
 
-// ── 数据与隐私 ────────────────────────────────────────────────────
-// 页面与备份服务见 data_privacy.dart。
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: CmpPageBody(
+          child: ListView(
+            padding: const EdgeInsets.only(bottom: AppSpacing.s6),
+            children: <Widget>[
+              const CmpPageHeader(title: navSettings),
+              CmpSectionCard(
+                title: settingsGroupGeneral,
+                children: <Widget>[
+                  _buildThemeRow(context),
+                  CmpSettingRow(
+                    icon: Icons.notifications_none_rounded,
+                    title: navNotifications,
+                    onTap: () => _push(NotificationSettingsPage(
+                      settings: widget.notificationSettings,
+                      permission: widget.permissionGateway,
+                    )),
+                  ),
+                ],
+              ),
+              CmpSectionCard(
+                title: settingsGroupContent,
+                children: <Widget>[
+                  CmpSettingRow(
+                    icon: Icons.sync_rounded,
+                    title: navSyncUnitsManage,
+                    tone: CmpTone.info,
+                    onTap: () {
+                      if (widget.onOpenSyncUnits != null) {
+                        widget.onOpenSyncUnits!();
+                      } else {
+                        _push(SyncUnitsPage(client: widget.client));
+                      }
+                    },
+                  ),
+                  CmpSettingRow(
+                    icon: Icons.sell_outlined,
+                    title: navTagsManage,
+                    tone: CmpTone.warn,
+                    onTap: () => _push(TagManagementPage(
+                      repository: _tagRepository,
+                    )),
+                  ),
+                  CmpSettingRow(
+                    icon: Icons.delete_outline_rounded,
+                    title: recycleTitle,
+                    tone: CmpTone.neutral,
+                    onTap: () => _push(
+                      RecycleBinPage(repository: widget.trashRepository),
+                    ),
+                  ),
+                ],
+              ),
+              CmpSectionCard(
+                title: settingsGroupData,
+                children: <Widget>[
+                  StorageCard(repository: widget.storageSettings),
+                  CmpSettingRow(
+                    icon: Icons.shield_outlined,
+                    title: navDataPrivacy,
+                    tone: CmpTone.success,
+                    onTap: () => _push(
+                      DataPrivacyPage(controller: _dataPrivacyController),
+                    ),
+                  ),
+                ],
+              ),
+              CmpSectionCard(
+                title: settingsGroupOther,
+                children: <Widget>[
+                  CmpSettingRow(
+                    icon: Icons.network_check_rounded,
+                    title: navNetworkDiag,
+                    tone: CmpTone.info,
+                    onTap: () => _push(const NetworkDiagnosticPage()),
+                  ),
+                  CmpSettingRow(
+                    icon: Icons.info_outline_rounded,
+                    title: navAbout,
+                    tone: CmpTone.neutral,
+                    onTap: () => _push(const AboutPage()),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.s4),
+              CmpSurface(
+                child: CmpSettingRow(
+                  icon: Icons.logout_rounded,
+                  title: btnLogout,
+                  danger: true,
+                  onTap: _logout,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 // ── 网络与诊断 ────────────────────────────────────────────────────
 class NetworkDiagnosticPage extends StatelessWidget {
@@ -1652,34 +2035,51 @@ class NetworkDiagnosticPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text(navNetworkDiag)),
-      body: const Center(child: Text(diagPanelPlaceholder)),
+      body: CmpPageBody(
+        child: ListView(
+          children: const <Widget>[
+            CmpEmptyState(
+              icon: Icons.network_check_rounded,
+              title: navNetworkDiag,
+              description: diagPanelPlaceholder,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
 
-// ── 回收站 ────────────────────────────────────────────────────────
-// 页面与数据模型见 trash.dart。
+// ── 更多 ──────────────────────────────────────────────────────────
+class _InfoPage extends StatelessWidget {
+  const _InfoPage({required this.title, required this.body});
 
-// ── 其余占位屏 ────────────────────────────────────────────────────
-class InboxPage extends StatelessWidget {
-  const InboxPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-        appBar: AppBar(title: const Text(navInboxPending)),
-        body: const Center(child: Text(statusPlaceholder)));
-  }
-}
-
-class HistoryPage extends StatelessWidget {
-  const HistoryPage({super.key});
+  final String title;
+  final String body;
 
   @override
   Widget build(BuildContext context) {
+    final CmpPalette p = cmpPaletteOf(context);
     return Scaffold(
-        appBar: AppBar(title: const Text(navHistory)),
-        body: const Center(child: Text(statusPlaceholder)));
+      appBar: AppBar(title: Text(title)),
+      body: CmpPageBody(
+        child: ListView(
+          children: <Widget>[
+            CmpSurface(
+              padding: const EdgeInsets.all(AppSpacing.s5),
+              child: Text(
+                body,
+                style: TextStyle(
+                  fontSize: AppTextSize.body,
+                  height: 1.8,
+                  color: p.text,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -1689,13 +2089,51 @@ class MorePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text(navMore)),
-      body: ListView(
-        children: const <Widget>[
-          ListTile(title: Text(navGuide)),
-          ListTile(title: Text(navFaq)),
-          ListTile(title: Text(btnCheckUpdate)),
-        ],
+      body: SafeArea(
+        bottom: false,
+        child: CmpPageBody(
+          child: ListView(
+            children: <Widget>[
+              const CmpPageHeader(title: navMore),
+              CmpSectionCard(
+                title: navGuide,
+                children: <Widget>[
+                  CmpSettingRow(
+                    icon: Icons.menu_book_outlined,
+                    title: navGuide,
+                    tone: CmpTone.primary,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            const _InfoPage(title: navGuide, body: guideBody),
+                      ),
+                    ),
+                  ),
+                  CmpSettingRow(
+                    icon: Icons.help_outline_rounded,
+                    title: navFaq,
+                    tone: CmpTone.info,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            const _InfoPage(title: navFaq, body: faqBody),
+                      ),
+                    ),
+                  ),
+                  CmpSettingRow(
+                    icon: Icons.system_update_alt_rounded,
+                    title: btnCheckUpdate,
+                    tone: CmpTone.success,
+                    showChevron: false,
+                    onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text(updateLatestToast)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1706,9 +2144,31 @@ class AboutPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final CmpPalette p = cmpPaletteOf(context);
     return Scaffold(
       appBar: AppBar(title: const Text(navAbout)),
-      body: const Center(child: Text('BookmarkHub V2.0.10')),
+      body: CmpPageBody(
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              const CmpLogoMark(size: 56),
+              const SizedBox(height: AppSpacing.s3),
+              Text(
+                appName,
+                style: TextStyle(
+                  fontSize: AppTextSize.title,
+                  fontWeight: FontWeight.w700,
+                  color: p.text,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(aboutVersionLine,
+                  style: TextStyle(fontSize: AppTextSize.bodySm)),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -135,7 +135,8 @@ void main() {
     expect(lightBorder.top.color, const Color(0xFF2563EB),
         reason: '浅色 focusRing 的字面值是 #2563EB');
 
-    // 深色主题：换一个测试挂载，断言深色取值。
+    // 深色主题：先卸载旧树（清空键盘焦点），再挂深色主题，断言深色取值。
+    await tester.pumpWidget(const SizedBox.shrink());
     await _pumpHome(tester, const Size(601, 600), dark: true);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pumpAndSettle();
