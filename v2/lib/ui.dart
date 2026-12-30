@@ -1856,7 +1856,7 @@ class _SettingsPageState extends State<SettingsPage> {
     );
     if (confirmed != true || !mounted) return;
     // 只清登录凭证；本地收藏、标签与设置不动。
-    await widget.storage.clear();
+    await widget.storage.clearAll();
     await clearLoginWebViewCookies();
     widget.onLoggedOut?.call();
   }

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:bookmarkhub_android/adapters.dart';
 import 'package:bookmarkhub_android/api.dart';
 import 'package:bookmarkhub_android/main.dart';
 import 'package:bookmarkhub_android/models.dart';
@@ -14,6 +15,7 @@ class _FakeStorage extends AccountStorage {
   _FakeStorage({this.saved});
 
   SavedAccount? saved;
+  String? zhihuCookie;
   bool cleared = false;
 
   @override
@@ -29,6 +31,26 @@ class _FakeStorage extends AccountStorage {
     saved = null;
     cleared = true;
   }
+
+  @override
+  Future<String?> loadCookie(String platform) async =>
+      platform == platformZhihu ? zhihuCookie : null;
+
+  @override
+  Future<void> saveCookie(String platform, String cookie) async {
+    if (platform == platformZhihu) zhihuCookie = cookie;
+  }
+
+  @override
+  Future<void> clearCookie(String platform) async {
+    if (platform == platformZhihu) zhihuCookie = null;
+  }
+
+  @override
+  Future<String?> loadDisplayName(String platform) async => null;
+
+  @override
+  Future<void> saveDisplayName(String platform, String name) async {}
 }
 
 class _FakeClient extends ApiClient {
@@ -282,6 +304,7 @@ void main() {
   testWidgets('退出登录：正文写明只清凭证；确认后凭证清空、数据保留', (WidgetTester tester) async {
     final _FakeStorage storage = _FakeStorage(
         saved: const SavedAccount(cookie: 'SESSDATA=x', displayName: '已登录'));
+    storage.zhihuCookie = 'z_c0=KEEP';
     final _FakeTrash trash = _FakeTrash(fixedNow: now, items: <TrashItem>[
       _item('t1', '条目一', deletedAt: now.subtract(const Duration(days: 1))),
     ]);
@@ -305,12 +328,13 @@ void main() {
       find.text(dialogLogoutBody('B站')),
       findsOneWidget,
     );
-    expect(find.textContaining('只清本机的 B站 登录凭证，本地收藏、标签与设置保留'), findsOneWidget);
+    expect(find.textContaining('只清本机登录凭证，本地收藏、标签与设置保留'), findsOneWidget);
 
     await tester.tap(_dialogText(btnLogoutConfirm));
     await tester.pumpAndSettle();
 
     expect(storage.cleared, isTrue);
+    expect(storage.zhihuCookie, isNull);
     expect(loggedOut, isTrue);
     // 数据保留：回收站条目与存储设置路径不受影响。
     expect(trash.items, hasLength(1));

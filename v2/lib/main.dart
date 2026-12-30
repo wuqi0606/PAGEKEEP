@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import 'adapters.dart';
 import 'api.dart';
 import 'content/zhihu_content.dart';
 import 'data_privacy.dart';
@@ -110,6 +111,7 @@ class StartupGate extends StatefulWidget {
     this.library,
     this.libraryPath,
     this.zhihuContentSource,
+    this.transport,
     this.themeMode = ThemeMode.system,
     this.onThemeModeChange,
   });
@@ -145,6 +147,9 @@ class StartupGate extends StatefulWidget {
 
   /// 知乎正文内容源；为空且存在书库时使用真实抓取 + SQLite 缓存。
   final ZhihuContentSource? zhihuContentSource;
+
+  /// 启动探活与知乎正文抓取使用的取数实现；测试可注入假实现。
+  final HttpTransport? transport;
 
   @override
   State<StartupGate> createState() => _StartupGateState();
@@ -251,30 +256,64 @@ class _StartupGateState extends State<StartupGate> {
   Future<void> _bootstrap() async {
     // 应用启动时清理一次回收站到期项（#149 定的两个清理时点之一）。
     await _trash.cleanupExpired();
-    final SavedAccount? saved = await widget.storage.load();
-    if (saved == null) {
+    final SavedAccount? biliAccount = await widget.storage.load();
+    final String? zhihuCookie =
+        await widget.storage.loadCookie(platformZhihu);
+    final bool hasBili =
+        biliAccount != null && biliAccount.cookie.trim().isNotEmpty;
+    final bool hasZhihu = zhihuCookie != null && zhihuCookie.trim().isNotEmpty;
+    if (!hasBili && !hasZhihu) {
       if (mounted) setState(() => _probing = false);
       return;
     }
     _hadSaved = true;
-    widget.client.setCookie(saved.cookie);
-    final ProbeResult result = await widget.client.probe();
-    if (!mounted) return;
-    if (result.kind == ProbeKind.valid) {
-      setState(() {
-        _probing = false;
-        _loggedIn = true;
-      });
-      return;
+    ProbeKind? failure;
+    if (hasBili) {
+      widget.client.setCookie(biliAccount.cookie);
+      final ProbeResult result = await widget.client.probe();
+      if (!mounted) return;
+      if (result.kind == ProbeKind.valid) {
+        setState(() {
+          _probing = false;
+          _loggedIn = true;
+        });
+        return;
+      }
+      if (result.kind == ProbeKind.notLoggedIn) {
+        // 明确「未登录」才清凭证；网络失败/被风控保留，避免误判掉登录。
+        await widget.storage.clear();
+      } else {
+        failure = result.kind;
+      }
     }
+    if (hasZhihu) {
+      final ZhihuAdapter adapter = ZhihuAdapter(
+        transport: widget.transport ?? const RealHttpTransport(),
+        cookie: zhihuCookie,
+      );
+      final LoginStatus status = await adapter.checkLogin();
+      if (!mounted) return;
+      if (status == LoginStatus.valid) {
+        setState(() {
+          _probing = false;
+          _loggedIn = true;
+        });
+        return;
+      }
+      if (status == LoginStatus.notLoggedIn) {
+        await widget.storage.clearCookie(platformZhihu);
+      } else {
+        failure ??= status == LoginStatus.riskControl
+            ? ProbeKind.riskControl
+            : ProbeKind.networkError;
+      }
+    }
+    if (!mounted) return;
     setState(() {
       _probing = false;
-      _loginError = _startupMessage(result.kind);
+      _loginError =
+          failure == null ? loginMessageExpired : _startupMessage(failure);
     });
-    // 只有明确「未登录」才清凭证；网络失败/被风控保留，避免把可恢复状态误判成掉登录。
-    if (result.kind == ProbeKind.notLoggedIn) {
-      await widget.storage.clear();
-    }
   }
 
   String _startupMessage(ProbeKind kind) {

@@ -30,10 +30,9 @@ String failRedetect(String reason) =>
 
 /// `unit.logout_clear_note`：退出登录对话框正文。
 const String unitLogoutClearNote =
-    '只清本机的 {platform} 登录凭证，本地收藏、标签与设置保留；重新登录后可继续同步。';
+    '只清本机登录凭证，本地收藏、标签与设置保留；重新登录后可继续同步。';
 
-String dialogLogoutBody(String platform) =>
-    unitLogoutClearNote.replaceAll('{platform}', platform);
+String dialogLogoutBody(String _) => unitLogoutClearNote;
 
 // ── 存储设置仓库（D5：数据层不支持迁移时入口隐藏）────────────────
 

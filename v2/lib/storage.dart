@@ -74,6 +74,12 @@ class AccountStorage implements CredentialStore {
     await _store.delete(key: _nameKey(platform));
   }
 
+  /// 退出登录时清除本机保存的全部平台凭证（收藏数据不动）。
+  Future<void> clearAll() async {
+    await clear();
+    await clearCookie(platformZhihu);
+  }
+
   /// 读某平台的显示名。
   Future<String?> loadDisplayName(String platform) async {
     final String? name = await _store.read(key: _nameKey(platform));

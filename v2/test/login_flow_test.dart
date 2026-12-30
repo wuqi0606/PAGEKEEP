@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:bookmarkhub_android/adapters.dart';
 import 'package:bookmarkhub_android/api.dart';
+import 'package:bookmarkhub_android/http_transport.dart';
 import 'package:bookmarkhub_android/login_webview.dart';
 import 'package:bookmarkhub_android/main.dart';
 import 'package:bookmarkhub_android/models.dart';
@@ -14,9 +15,10 @@ import 'package:bookmarkhub_android/ui.dart';
 const String _fakeCookie = 'SESSDATA=FAKE_SESS_VALUE_123; bili_jct=FAKE_CSRF';
 
 class _FakeStorage extends AccountStorage {
-  _FakeStorage({this.saved});
+  _FakeStorage({this.saved, this.zhihuCookie});
 
   SavedAccount? saved;
+  String? zhihuCookie;
   bool cleared = false;
 
   @override
@@ -32,6 +34,26 @@ class _FakeStorage extends AccountStorage {
     saved = null;
     cleared = true;
   }
+
+  @override
+  Future<String?> loadCookie(String platform) async =>
+      platform == platformZhihu ? zhihuCookie : null;
+
+  @override
+  Future<void> saveCookie(String platform, String cookie) async {
+    if (platform == platformZhihu) zhihuCookie = cookie;
+  }
+
+  @override
+  Future<void> clearCookie(String platform) async {
+    if (platform == platformZhihu) zhihuCookie = null;
+  }
+
+  @override
+  Future<String?> loadDisplayName(String platform) async => null;
+
+  @override
+  Future<void> saveDisplayName(String platform, String name) async {}
 }
 
 class _FakeClient extends ApiClient {
@@ -51,6 +73,21 @@ class _FakeClient extends ApiClient {
       return const ProbeResult(ProbeKind.networkError);
     }
     return results.removeAt(0);
+  }
+}
+
+class _FakeTransport implements HttpTransport {
+  _FakeTransport(this.response);
+  final HttpTextResponse response;
+  final List<Uri> requests = <Uri>[];
+
+  @override
+  Future<HttpTextResponse> get(
+    Uri url, {
+    Map<String, String> headers = const <String, String>{},
+  }) async {
+    requests.add(url);
+    return response;
   }
 }
 
@@ -149,6 +186,84 @@ void main() {
       expect(find.byType(LoginPage), findsOneWidget);
       expect(find.text(loginMessageExpired), findsOneWidget);
       expect(storage.cleared, isTrue);
+    });
+
+    testWidgets('冷启动只有知乎有效凭证：直接进外壳，不要求重新登录', (WidgetTester tester) async {
+      final _FakeStorage storage = _FakeStorage(zhihuCookie: 'z_c0=VALID');
+      final _FakeClient client = _FakeClient(<ProbeResult>[]);
+      final _FakeTransport transport = _FakeTransport(
+        const HttpTextResponse(
+          statusCode: 200,
+          body: '{"url_token":"zhihu-user"}',
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StartupGate(
+            storage: storage,
+            client: client,
+            transport: transport,
+            loadEntries: () async => <FavEntry>[],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HomePage), findsOneWidget);
+      expect(find.byType(LoginPage), findsNothing);
+      expect(client.probeCalls, 0);
+      expect(storage.zhihuCookie, 'z_c0=VALID');
+      expect(transport.requests.single.toString(),
+          contains('/api/v4/me'));
+    });
+
+    testWidgets('冷启动知乎凭证过期：清知乎凭证并提示已过期', (WidgetTester tester) async {
+      final _FakeStorage storage = _FakeStorage(zhihuCookie: 'z_c0=EXPIRED');
+      final _FakeClient client = _FakeClient(<ProbeResult>[]);
+      final _FakeTransport transport = _FakeTransport(
+        const HttpTextResponse(statusCode: 401, body: ''),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StartupGate(
+            storage: storage,
+            client: client,
+            transport: transport,
+            loadEntries: () async => <FavEntry>[],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LoginPage), findsOneWidget);
+      expect(find.text(loginMessageExpired), findsOneWidget);
+      expect(storage.zhihuCookie, isNull);
+    });
+
+    testWidgets('冷启动知乎探活网络失败：保留知乎凭证并提示网络失败', (WidgetTester tester) async {
+      final _FakeStorage storage = _FakeStorage(zhihuCookie: 'z_c0=KEEP');
+      final _FakeClient client = _FakeClient(<ProbeResult>[]);
+      final _FakeTransport transport = _FakeTransport(
+        const HttpTextResponse(statusCode: 503, body: ''),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StartupGate(
+            storage: storage,
+            client: client,
+            transport: transport,
+            loadEntries: () async => <FavEntry>[],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LoginPage), findsOneWidget);
+      expect(find.text(loginMessageNetwork), findsOneWidget);
+      expect(storage.zhihuCookie, 'z_c0=KEEP');
     });
   });
 
