@@ -5,10 +5,52 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'package:bookmarkhub_android/adapters.dart';
 import 'package:bookmarkhub_android/db.dart';
 import 'package:bookmarkhub_android/models.dart';
+import 'package:bookmarkhub_android/sync_pipeline.dart';
 import 'package:bookmarkhub_android/sync_units.dart';
 import 'package:bookmarkhub_android/trash.dart';
+
+class _MemoryCredentials implements CredentialStore {
+  @override
+  Future<String?> loadCookie(String platform) async => 'cookie';
+}
+
+class _XiaoheiheFakeAdapter extends PlatformAdapter {
+  @override
+  String get platform => 'xiaoheihe';
+
+  @override
+  String get label => '小黑盒';
+
+  @override
+  List<String> get requiredCookieKeys => const <String>['cookie'];
+
+  @override
+  Future<LoginStatus> checkLogin() async => LoginStatus.valid;
+
+  @override
+  Future<List<RemoteFolder>> listFolders() async =>
+      const <RemoteFolder>[RemoteFolder(id: 'all', name: '全部收藏')];
+
+  @override
+  Future<FetchPage> fetchPage(RemoteFolder folder, int page) async {
+    if (page > 1) return const FetchPage(items: <PlatformItem>[]);
+    return const FetchPage(items: <PlatformItem>[
+      PlatformItem(
+        platform: 'xiaoheihe',
+        nativeId: 'h1',
+        sourceType: 'favorite',
+        title: '小黑盒同步条目',
+        url: 'https://api.xiaoheihe.cn/v3/bbs/app/api/web/share?link_id=h1',
+        jumpUrl: 'heybox://link/h1',
+        sourceFolderId: 'all',
+        sourceFolderName: '全部收藏',
+      ),
+    ]);
+  }
+}
 
 /// 从仓库里找 docs/item.schema.json，读出 schema 的 25 个字段名。
 Future<Set<String>> _schemaItemFields() async {
@@ -302,6 +344,81 @@ void main() {
     final List<Map<String, Object?>> rows = await db.query('items');
     expect(rows, hasLength(1));
     expect(rows.single['title'], '旧库条目');
+    await db.close();
+  });
+
+  test('已同步条目会自动补登记成同步单元，并回写真实条目数', () async {
+    final String path = await _tempPath();
+    final Database db = await _open(path);
+    await db.insert('items', <String, Object?>{
+      'id': 'xiaoheihe:h1:link',
+      'contentKey': 'xiaoheihe:h1',
+      'sourceType': 'link',
+      'platform': 'xiaoheihe',
+      'nativeId': 'h1',
+      'title': '小黑盒条目',
+      'url': 'https://api.xiaoheihe.cn/v3/bbs/app/api/web/share?link_id=h1',
+      'jumpUrl': 'heybox://link/h1',
+      'timeConfidence': 'unknown',
+      'sourceFolderId': 'all',
+      'sourceFolderName': '全部收藏',
+      'importedAt': '2026-12-30T00:00:00.000Z',
+      'lastSeenAt': '2026-12-30T00:00:00.000Z',
+      'importBatchId': 'b1',
+      'extra': '{}',
+    });
+
+    final SqliteSyncUnitRepository repo = SqliteSyncUnitRepository(db);
+    final List<SyncUnit> units = await repo.loadUnits();
+    expect(units, hasLength(1));
+    expect(units.single.platform, SyncPlatform.xiaoheihe);
+    expect(units.single.folderId, 'all');
+    expect(units.single.name, '全部收藏');
+    expect(units.single.itemCount, 1);
+
+    final List<SyncUnit> again = await repo.loadUnits();
+    expect(again, hasLength(1), reason: '重复加载不能重复插入自动单元');
+
+    await repo.deleteUnit(again.single.id);
+    final List<SyncUnit> afterDelete = await repo.loadUnits();
+    expect(afterDelete, isEmpty, reason: '用户删除的自动单元不应被下次加载补回');
+    await db.close();
+  });
+
+  test('syncUnit 通过真实同步管线写入条目并回写条目数', () async {
+    final String path = await _tempPath();
+    final Database db = await _open(path);
+    final SqliteSyncUnitRepository repo = SqliteSyncUnitRepository(
+      db,
+      credentials: _MemoryCredentials(),
+      adapterProvider: (SyncPlatform platform, String cookie) =>
+          platform == SyncPlatform.xiaoheihe ? _XiaoheiheFakeAdapter() : null,
+    );
+    await db.insert('sync_units', <String, Object?>{
+      'id': 'u1',
+      'platform': 'xiaoheihe',
+      'folder_id': 'all',
+      'folder_name': '全部收藏',
+      'name': '全部收藏',
+      'item_count': 0,
+      'status': 'normal',
+      'created_at': '2026-12-30T00:00:00.000Z',
+    });
+    const SyncUnit unit = SyncUnit(
+      id: 'u1',
+      platform: SyncPlatform.xiaoheihe,
+      folderId: 'all',
+      folderName: '全部收藏',
+      name: '全部收藏',
+    );
+
+    final SyncUnit updated = await repo.syncUnit(unit);
+    expect(updated.status, SyncUnitStatus.normal);
+    expect(updated.itemCount, 1);
+    final List<Map<String, Object?>> rows =
+        await db.query('items', where: 'platform = ?', whereArgs: <Object?>['xiaoheihe']);
+    expect(rows, hasLength(1));
+    expect(rows.single['title'], '小黑盒同步条目');
     await db.close();
   });
 }

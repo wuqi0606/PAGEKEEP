@@ -67,6 +67,7 @@ FavEntry favEntryFromRow(Map<String, Object?> row) {
     questionId: extra['questionId']?.toString(),
     summary: (row['summary'] as String?) ?? '',
     authorName: (row['authorName'] as String?) ?? '',
+    sourceFolderId: (row['sourceFolderId'] as String?) ?? '',
     sourceFolderName: (row['sourceFolderName'] as String?) ?? '',
     note: (row['note'] as String?) ?? '',
     tags: _decodeTags(row['tags']),
@@ -123,6 +124,7 @@ class FavEntry {
     this.questionId,
     this.summary = '',
     this.authorName = '',
+    this.sourceFolderId = '',
     this.sourceFolderName = '',
     this.note = '',
     this.tags = const <String>[],
@@ -156,6 +158,9 @@ class FavEntry {
   final String? questionId;
   final String summary;
   final String authorName;
+
+  /// 来源收藏夹在平台内的 ID；同步单元靠它把条目与单元对应起来。
+  final String sourceFolderId;
   final String sourceFolderName;
 
   /// 用户自己写的备注（#181 §2.1：备注必须能搜到，否则用户写了等于白写）。

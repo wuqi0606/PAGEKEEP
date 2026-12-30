@@ -201,6 +201,58 @@ void main() {
     expect(find.text('条目一'), findsOneWidget);
   });
 
+  testWidgets('平台筛选：可切单一平台、回到全部，并与关键词共同过滤',
+      (WidgetTester tester) async {
+    final List<FavEntry> entries = <FavEntry>[
+      const FavEntry(
+        id: 'b1',
+        title: 'B站条目',
+        platform: 'B站',
+        platformKey: 'bilibili',
+      ),
+      const FavEntry(
+        id: 'z1',
+        title: '知乎条目',
+        platform: '知乎',
+        platformKey: 'zhihu',
+      ),
+      const FavEntry(
+        id: 'x1',
+        title: '小黑盒条目',
+        platform: '小黑盒',
+        platformKey: 'xiaoheihe',
+      ),
+    ];
+    await _pump(tester, () async => entries);
+
+    expect(find.byKey(const ValueKey<String>('platform-filter-all')),
+        findsOneWidget);
+    expect(find.text('共 3 条收藏'), findsOneWidget);
+
+    await tester.tap(
+        find.byKey(const ValueKey<String>('platform-filter-xiaoheihe')));
+    await tester.pumpAndSettle();
+    expect(find.text('小黑盒条目'), findsOneWidget);
+    expect(find.text('知乎条目'), findsNothing);
+    expect(find.text('B站条目'), findsNothing);
+    expect(find.text('1 / 3 条收藏'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '不存在');
+    await tester.pumpAndSettle();
+    expect(find.text('小黑盒条目'), findsNothing);
+    expect(find.text('没有找到匹配的条目'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pumpAndSettle();
+    await tester.tap(
+        find.byKey(const ValueKey<String>('platform-filter-all')));
+    await tester.pumpAndSettle();
+    expect(find.text('B站条目'), findsOneWidget);
+    expect(find.text('知乎条目'), findsOneWidget);
+    expect(find.text('小黑盒条目'), findsOneWidget);
+    expect(find.text('共 3 条收藏'), findsOneWidget);
+  });
+
   testWidgets('卡片/表格切换后，选中项与滚动位置保留', (WidgetTester tester) async {
     final List<FavEntry> entries = List<FavEntry>.generate(
       8,

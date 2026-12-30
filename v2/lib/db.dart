@@ -1005,11 +1005,98 @@ class SqliteSyncUnitRepository implements SyncUnitRepository {
 
   @override
   Future<List<SyncUnit>> loadUnits() async {
+    await _registerSyncedFolders();
+    await _refreshUnitCounts();
     final List<Map<String, Object?>> rows = await db.query(
       'sync_units',
       orderBy: 'created_at ASC',
     );
     return rows.map(_fromRow).toList();
+  }
+
+  /// 把已经同步进库的收藏夹补登记为同步单元。
+  ///
+  /// 登录后收藏箱会自动同步全部收藏夹，但此前不会在同步单元表留痕，
+  /// 导致条目详情与同步单元页都看不到真实来源。这里按条目里的
+  /// `platform + sourceFolderId` 补建单元（已有则跳过），后续同步、
+  /// 条目数与详情展示都以此为同一份事实。
+  Future<void> _registerSyncedFolders() async {
+    await db.execute(
+      'CREATE TABLE IF NOT EXISTS dismissed_sync_folders ('
+      'platform TEXT NOT NULL, '
+      'folder_id TEXT NOT NULL, '
+      'PRIMARY KEY (platform, folder_id)'
+      ')',
+    );
+    final List<Map<String, Object?>> rows = await db.rawQuery(
+      'SELECT platform, sourceFolderId AS folderId, '
+      'MAX(sourceFolderName) AS folderName, COUNT(*) AS itemCount '
+      'FROM items '
+      "WHERE sourceFolderId IS NOT NULL AND sourceFolderId != '' "
+      'GROUP BY platform, sourceFolderId',
+    );
+    for (final Map<String, Object?> row in rows) {
+      final String platform = (row['platform'] as String?) ?? '';
+      final String folderId = (row['folderId'] as String?) ?? '';
+      if (platform.isEmpty || folderId.isEmpty) continue;
+      final List<Map<String, Object?>> dismissed = await db.query(
+        'dismissed_sync_folders',
+        where: 'platform = ? AND folder_id = ?',
+        whereArgs: <Object?>[platform, folderId],
+        limit: 1,
+      );
+      if (dismissed.isNotEmpty) continue;
+      final List<Map<String, Object?>> existing = await db.query(
+        'sync_units',
+        where: 'platform = ? AND folder_id = ?',
+        whereArgs: <Object?>[platform, folderId],
+        limit: 1,
+      );
+      if (existing.isNotEmpty) continue;
+      final String folderName = ((row['folderName'] as String?) ?? '').trim();
+      final String name = folderName.isNotEmpty ? folderName : folderId;
+      await db.insert('sync_units', <String, Object?>{
+        'id': 'unit-auto-$platform-$folderId-'
+            '${DateTime.now().microsecondsSinceEpoch}',
+        'platform': platform,
+        'folder_id': folderId,
+        'folder_name': folderName.isNotEmpty ? folderName : folderId,
+        'name': name,
+        'item_count': (row['itemCount'] as int?) ?? 0,
+        'status': SyncUnitStatus.normal.name,
+        'created_at': DateTime.now().toIso8601String(),
+      });
+    }
+  }
+
+  /// 按条目表里的真实来源夹回写每个同步单元的条目数。
+  Future<void> _refreshUnitCounts() async {
+    final List<Map<String, Object?>> units = await db.query(
+      'sync_units',
+      columns: <String>['id', 'platform', 'folder_id', 'item_count'],
+    );
+    for (final Map<String, Object?> unit in units) {
+      final int count = await _countFolderItems(
+        (unit['platform'] as String?) ?? '',
+        (unit['folder_id'] as String?) ?? '',
+      );
+      if (count == ((unit['item_count'] as int?) ?? 0)) continue;
+      await db.update(
+        'sync_units',
+        <String, Object?>{'item_count': count},
+        where: 'id = ?',
+        whereArgs: <Object?>[unit['id']],
+      );
+    }
+  }
+
+  Future<int> _countFolderItems(String platform, String folderId) async {
+    final List<Map<String, Object?>> rows = await db.rawQuery(
+      'SELECT COUNT(*) AS n FROM items '
+      'WHERE platform = ? AND sourceFolderId = ?',
+      <Object?>[platform, folderId],
+    );
+    return (rows.isEmpty ? 0 : (rows.first['n'] as int?) ?? 0);
   }
 
   @override
@@ -1057,6 +1144,13 @@ class SqliteSyncUnitRepository implements SyncUnitRepository {
       return SaveUnitsResult.conflicts(conflicts);
     }
     final List<SyncUnit> created = <SyncUnit>[];
+    await db.execute(
+      'CREATE TABLE IF NOT EXISTS dismissed_sync_folders ('
+      'platform TEXT NOT NULL, '
+      'folder_id TEXT NOT NULL, '
+      'PRIMARY KEY (platform, folder_id)'
+      ')',
+    );
     try {
       await db.transaction((Transaction txn) async {
         for (final UnitDraft draft in drafts) {
@@ -1068,6 +1162,11 @@ class SqliteSyncUnitRepository implements SyncUnitRepository {
             folderId: draft.folderId,
             folderName: draft.folderName,
             name: draft.name,
+          );
+          await txn.delete(
+            'dismissed_sync_folders',
+            where: 'platform = ? AND folder_id = ?',
+            whereArgs: <Object?>[draft.platform.name, draft.folderId],
           );
           await txn.insert('sync_units', <String, Object?>{
             'id': id,
@@ -1095,6 +1194,31 @@ class SqliteSyncUnitRepository implements SyncUnitRepository {
 
   @override
   Future<void> deleteUnit(String unitId) async {
+    final List<Map<String, Object?>> rows = await db.query(
+      'sync_units',
+      columns: <String>['platform', 'folder_id'],
+      where: 'id = ?',
+      whereArgs: <Object?>[unitId],
+      limit: 1,
+    );
+    if (rows.isNotEmpty) {
+      // 用户删掉的收藏夹来源不再自动补回，避免下次刷新又冒出来。
+      await db.execute(
+        'CREATE TABLE IF NOT EXISTS dismissed_sync_folders ('
+        'platform TEXT NOT NULL, '
+        'folder_id TEXT NOT NULL, '
+        'PRIMARY KEY (platform, folder_id)'
+        ')',
+      );
+      await db.insert(
+        'dismissed_sync_folders',
+        <String, Object?>{
+          'platform': rows.first['platform'],
+          'folder_id': rows.first['folder_id'],
+        },
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
     await db
         .delete('sync_units', where: 'id = ?', whereArgs: <Object?>[unitId]);
     _version++;
@@ -1122,7 +1246,52 @@ class SqliteSyncUnitRepository implements SyncUnitRepository {
   Future<SyncUnit> syncUnit(SyncUnit unit) async {
     await db.update(
       'sync_units',
-      <String, Object?>{'status': SyncUnitStatus.normal.name},
+      <String, Object?>{'status': SyncUnitStatus.syncing.name},
+      where: 'id = ?',
+      whereArgs: <Object?>[unit.id],
+    );
+    bool failed = false;
+    try {
+      final String? cookie = await _credentials?.loadCookie(unit.platform.name);
+      if (cookie == null || cookie.isEmpty) {
+        failed = true;
+      } else {
+        final PlatformAdapter? adapter = _provider(unit.platform, cookie);
+        if (adapter == null) {
+          failed = true;
+        } else {
+          final SyncPipeline pipeline =
+              SyncPipeline(store: SqliteSyncItemStore(db));
+          final SyncBatch batch = await pipeline.run(
+            sources: <SyncSource>[
+              SyncSource(
+                adapter: adapter,
+                folder: RemoteFolder(
+                  id: unit.folderId,
+                  name: unit.folderName,
+                ),
+              ),
+            ],
+            accountId: unit.platform.name,
+          );
+          failed = batch.status != BatchStatus.succeeded;
+        }
+      }
+    } catch (_) {
+      failed = true;
+    }
+    final int count = await _countFolderItems(
+      unit.platform.name,
+      unit.folderId,
+    );
+    await db.update(
+      'sync_units',
+      <String, Object?>{
+        'status': failed
+            ? SyncUnitStatus.failed.name
+            : SyncUnitStatus.normal.name,
+        'item_count': count,
+      },
       where: 'id = ?',
       whereArgs: <Object?>[unit.id],
     );
@@ -1132,7 +1301,7 @@ class SqliteSyncUnitRepository implements SyncUnitRepository {
       whereArgs: <Object?>[unit.id],
       limit: 1,
     );
-    return rows.isEmpty ? unit : _fromRow(rows.first);
+    return rows.isEmpty ? unit.copyWith(status: SyncUnitStatus.failed) : _fromRow(rows.first);
   }
 }
 

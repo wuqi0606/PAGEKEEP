@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,6 +25,7 @@ class _FakeRepo implements SyncUnitRepository {
   int _version = 1;
   int _nextId = 1;
   int syncCalls = 0;
+  Completer<void>? syncGate;
 
   @override
   int get version => _version;
@@ -84,6 +87,7 @@ class _FakeRepo implements SyncUnitRepository {
   @override
   Future<SyncUnit> syncUnit(SyncUnit unit) async {
     syncCalls++;
+    if (syncGate != null) await syncGate!.future;
     final int index = units.indexWhere((SyncUnit item) => item.id == unit.id);
     if (index < 0) return unit;
     // 同步成功：条目数 +1，状态回正常，用于观察「保存后立即同步」。
@@ -129,6 +133,34 @@ Future<void> _choosePlatform(WidgetTester tester, String label) async {
 }
 
 void main() {
+  testWidgets('单元行同步：进行中显示状态与进度条，完成后刷新条目数',
+      (WidgetTester tester) async {
+    final _FakeRepo repo = _FakeRepo();
+    repo.units.add(const SyncUnit(
+      id: 'u1',
+      platform: SyncPlatform.bilibili,
+      folderId: 'f1',
+      folderName: '学习夹',
+      name: '学习夹',
+      itemCount: 0,
+    ));
+    repo.syncGate = Completer<void>();
+    await _pumpPage(tester, repo);
+
+    await tester.tap(find.byKey(const ValueKey<String>('sync-unit-u1')));
+    await tester.pump();
+    expect(repo.syncCalls, 1);
+    expect(find.text(statusSyncingNow), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('sync-unit-u1')), findsNothing);
+
+    repo.syncGate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text(statusSyncingNow), findsNothing);
+    expect(find.text('B站 · 学习夹 · 1 条'), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('sync-unit-u1')), findsOneWidget);
+  });
+
   testWidgets('空态显示 CTA，列表行显示「平台 · 收藏夹名 · N 条」与编辑/删除',
       (WidgetTester tester) async {
     final _FakeRepo empty = _FakeRepo();

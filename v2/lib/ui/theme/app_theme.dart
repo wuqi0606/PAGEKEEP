@@ -195,6 +195,88 @@ class CmpDensityScope extends InheritedWidget {
   }
 }
 
+/// 全局字体栈：中文优先的平台系统 UI 字体，英文与数字共用同一字族。
+///
+/// Windows 用微软雅黑 UI，避免 Segoe UI 与中文回退字重不一致；
+/// Android 用 Noto Sans CJK SC，缺失时依次回退 Noto Sans SC / Roboto。
+class AppTypography {
+  static const String windowsFontFamily = 'Microsoft YaHei UI';
+  static const String androidFontFamily = 'Noto Sans CJK SC';
+  static const String appleFontFamily = 'PingFang SC';
+  static const String linuxFontFamily = 'Noto Sans CJK SC';
+
+  static String get fontFamily {
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.android:
+        return androidFontFamily;
+      case TargetPlatform.iOS:
+      case TargetPlatform.macOS:
+        return appleFontFamily;
+      case TargetPlatform.linux:
+        return linuxFontFamily;
+      case TargetPlatform.windows:
+      case TargetPlatform.fuchsia:
+        return windowsFontFamily;
+    }
+  }
+
+  static List<String> get fontFamilyFallback {
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.android:
+        return const <String>[
+          'Noto Sans CJK SC',
+          'Noto Sans SC',
+          'Roboto',
+          'sans-serif',
+        ];
+      case TargetPlatform.iOS:
+      case TargetPlatform.macOS:
+        return const <String>[
+          'PingFang SC',
+          'Hiragino Sans GB',
+          'Heiti SC',
+          'Helvetica Neue',
+          'sans-serif',
+        ];
+      case TargetPlatform.linux:
+        return const <String>[
+          'Noto Sans CJK SC',
+          'Noto Sans SC',
+          'WenQuanYi Micro Hei',
+          'DejaVu Sans',
+          'sans-serif',
+        ];
+      case TargetPlatform.windows:
+      case TargetPlatform.fuchsia:
+        return const <String>[
+          'Microsoft YaHei UI',
+          'Microsoft YaHei',
+          'Segoe UI',
+          'Arial',
+          'sans-serif',
+        ];
+    }
+  }
+
+  static TextStyle style({
+    required double size,
+    required double lineHeight,
+    FontWeight weight = FontWeight.w400,
+    Color? color,
+    double? letterSpacing,
+  }) {
+    return TextStyle(
+      fontFamily: fontFamily,
+      fontFamilyFallback: fontFamilyFallback,
+      fontSize: size,
+      height: lineHeight / size,
+      fontWeight: weight,
+      color: color,
+      letterSpacing: letterSpacing,
+    );
+  }
+}
+
 /// 构建应用亮色主题（令牌全部来自 tokens.dart，不写死取值）。
 ThemeData buildCmpLightTheme() => _buildTheme(Brightness.light);
 
@@ -232,9 +314,25 @@ ThemeData _buildTheme(Brightness brightness) {
   );
   final BorderRadius radiusMd = BorderRadius.circular(AppRadius.xxl);
   final BorderRadius radiusSm = BorderRadius.circular(AppRadius.xl);
+  TextStyle t({
+    required double size,
+    required double lineHeight,
+    FontWeight weight = FontWeight.w400,
+    Color? color,
+    double? letterSpacing,
+  }) =>
+      AppTypography.style(
+        size: size,
+        lineHeight: lineHeight,
+        weight: weight,
+        color: color,
+        letterSpacing: letterSpacing,
+      );
   return ThemeData(
     useMaterial3: true,
     brightness: brightness,
+    fontFamily: AppTypography.fontFamily,
+    fontFamilyFallback: AppTypography.fontFamilyFallback,
     colorScheme: scheme,
     scaffoldBackgroundColor: p.bg,
     canvasColor: p.bg,
@@ -250,10 +348,10 @@ ThemeData _buildTheme(Brightness brightness) {
       centerTitle: false,
       toolbarHeight: 60,
       titleSpacing: 20,
-      titleTextStyle: TextStyle(
-        fontSize: AppTextSize.title,
-        height: AppLineHeight.title / AppTextSize.title,
-        fontWeight: FontWeight.w600,
+      titleTextStyle: t(
+        size: AppTextSize.title,
+        lineHeight: AppLineHeight.title,
+        weight: FontWeight.w600,
         color: p.text,
       ),
       iconTheme: IconThemeData(color: p.text, size: 22),
@@ -273,14 +371,15 @@ ThemeData _buildTheme(Brightness brightness) {
       surfaceTintColor: Colors.transparent,
       elevation: 8,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      titleTextStyle: TextStyle(
-        fontSize: AppTextSize.titleSm,
-        fontWeight: FontWeight.w600,
+      titleTextStyle: t(
+        size: AppTextSize.titleSm,
+        lineHeight: AppLineHeight.titleSm,
+        weight: FontWeight.w600,
         color: p.text,
       ),
-      contentTextStyle: TextStyle(
-        fontSize: AppTextSize.body,
-        height: AppLineHeight.body / AppTextSize.body,
+      contentTextStyle: t(
+        size: AppTextSize.body,
+        lineHeight: AppLineHeight.body,
         color: p.muted,
       ),
     ),
@@ -291,7 +390,11 @@ ThemeData _buildTheme(Brightness brightness) {
       disabledColor: p.surface2,
       side: BorderSide(color: p.line),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.pill)),
-      labelStyle: TextStyle(fontSize: AppTextSize.sm, color: p.text),
+      labelStyle: t(
+        size: AppTextSize.sm,
+        lineHeight: AppLineHeight.sm,
+        color: p.text,
+      ),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       showCheckmark: false,
     ),
@@ -305,7 +408,11 @@ ThemeData _buildTheme(Brightness brightness) {
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
-        textStyle: const TextStyle(fontSize: AppTextSize.body, fontWeight: FontWeight.w600),
+        textStyle: t(
+          size: AppTextSize.body,
+          lineHeight: AppLineHeight.body,
+          weight: FontWeight.w600,
+        ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -316,7 +423,11 @@ ThemeData _buildTheme(Brightness brightness) {
         minimumSize: const Size(0, 40),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
-        textStyle: const TextStyle(fontSize: AppTextSize.body, fontWeight: FontWeight.w500),
+        textStyle: t(
+          size: AppTextSize.body,
+          lineHeight: AppLineHeight.body,
+          weight: FontWeight.w500,
+        ),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -325,7 +436,11 @@ ThemeData _buildTheme(Brightness brightness) {
         minimumSize: const Size(0, 36),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
-        textStyle: const TextStyle(fontSize: AppTextSize.body, fontWeight: FontWeight.w500),
+        textStyle: t(
+          size: AppTextSize.body,
+          lineHeight: AppLineHeight.body,
+          weight: FontWeight.w500,
+        ),
       ),
     ),
     iconButtonTheme: IconButtonThemeData(
@@ -340,8 +455,16 @@ ThemeData _buildTheme(Brightness brightness) {
       fillColor: p.surface,
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      hintStyle: TextStyle(fontSize: AppTextSize.body, color: p.muted),
-      labelStyle: TextStyle(fontSize: AppTextSize.body, color: p.muted),
+      hintStyle: t(
+        size: AppTextSize.body,
+        lineHeight: AppLineHeight.body,
+        color: p.muted,
+      ),
+      labelStyle: t(
+        size: AppTextSize.body,
+        lineHeight: AppLineHeight.body,
+        color: p.muted,
+      ),
       prefixIconColor: p.muted,
       suffixIconColor: p.muted,
       border: OutlineInputBorder(
@@ -365,12 +488,17 @@ ThemeData _buildTheme(Brightness brightness) {
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       iconColor: p.muted,
       textColor: p.text,
-      titleTextStyle: TextStyle(
-        fontSize: AppTextSize.body,
-        fontWeight: FontWeight.w500,
+      titleTextStyle: t(
+        size: AppTextSize.body,
+        lineHeight: AppLineHeight.body,
+        weight: FontWeight.w500,
         color: p.text,
       ),
-      subtitleTextStyle: TextStyle(fontSize: AppTextSize.bodySm, color: p.muted),
+      subtitleTextStyle: t(
+        size: AppTextSize.bodySm,
+        lineHeight: AppLineHeight.bodySm,
+        color: p.muted,
+      ),
       shape: const RoundedRectangleBorder(),
     ),
     navigationRailTheme: NavigationRailThemeData(
@@ -378,15 +506,17 @@ ThemeData _buildTheme(Brightness brightness) {
       indicatorColor: p.primarySoft,
       selectedIconTheme: IconThemeData(color: p.primary, size: 22),
       unselectedIconTheme: IconThemeData(color: p.muted, size: 22),
-      selectedLabelTextStyle: TextStyle(
+      selectedLabelTextStyle: t(
         color: p.primary,
-        fontSize: AppTextSize.body,
-        fontWeight: FontWeight.w600,
+        size: AppTextSize.body,
+        lineHeight: AppLineHeight.body,
+        weight: FontWeight.w600,
       ),
-      unselectedLabelTextStyle: TextStyle(
+      unselectedLabelTextStyle: t(
         color: p.muted,
-        fontSize: AppTextSize.body,
-        fontWeight: FontWeight.w500,
+        size: AppTextSize.body,
+        lineHeight: AppLineHeight.body,
+        weight: FontWeight.w500,
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
@@ -396,9 +526,10 @@ ThemeData _buildTheme(Brightness brightness) {
       height: 68,
       labelTextStyle: WidgetStateProperty.resolveWith((Set<WidgetState> states) {
         final bool selected = states.contains(WidgetState.selected);
-        return TextStyle(
-          fontSize: AppTextSize.sm,
-          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+        return t(
+          size: AppTextSize.sm,
+          lineHeight: AppLineHeight.sm,
+          weight: selected ? FontWeight.w600 : FontWeight.w500,
           color: selected ? p.primary : p.muted,
         );
       }),
@@ -414,12 +545,20 @@ ThemeData _buildTheme(Brightness brightness) {
         borderRadius: BorderRadius.circular(AppRadius.xxl),
         side: BorderSide(color: p.line),
       ),
-      textStyle: TextStyle(fontSize: AppTextSize.body, color: p.text),
+      textStyle: t(
+        size: AppTextSize.body,
+        lineHeight: AppLineHeight.body,
+        color: p.text,
+      ),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: dark ? p.surface2 : const Color(0xFF1F2328),
-      contentTextStyle: const TextStyle(fontSize: AppTextSize.body, color: Colors.white),
+      contentTextStyle: t(
+        size: AppTextSize.body,
+        lineHeight: AppLineHeight.body,
+        color: Colors.white,
+      ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.xxl)),
       insetPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       elevation: 4,
@@ -442,43 +581,97 @@ ThemeData _buildTheme(Brightness brightness) {
         color: dark ? p.surface2 : const Color(0xFF1F2328),
         borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
-      textStyle: const TextStyle(fontSize: AppTextSize.sm, color: Colors.white),
+      textStyle: t(
+        size: AppTextSize.sm,
+        lineHeight: AppLineHeight.sm,
+        color: Colors.white,
+      ),
     ),
     textTheme: TextTheme(
-      displayLarge: TextStyle(
-        fontSize: AppTextSize.display,
-        height: AppLineHeight.display / AppTextSize.display,
-        fontWeight: FontWeight.w600,
+      displayLarge: t(
+        size: AppTextSize.display,
+        lineHeight: AppLineHeight.display,
+        weight: FontWeight.w600,
         color: p.text,
       ),
-      titleLarge: TextStyle(
-        fontSize: AppTextSize.title,
-        height: AppLineHeight.title / AppTextSize.title,
-        fontWeight: FontWeight.w600,
+      displayMedium: t(
+        size: AppTextSize.title,
+        lineHeight: AppLineHeight.title,
+        weight: FontWeight.w600,
         color: p.text,
       ),
-      titleMedium: TextStyle(
-        fontSize: AppTextSize.titleSm,
-        height: AppLineHeight.titleSm / AppTextSize.titleSm,
-        fontWeight: FontWeight.w600,
+      displaySmall: t(
+        size: AppTextSize.title,
+        lineHeight: AppLineHeight.title,
+        weight: FontWeight.w600,
         color: p.text,
       ),
-      bodyMedium: TextStyle(
-        fontSize: AppTextSize.body,
-        height: AppLineHeight.body / AppTextSize.body,
-        fontWeight: FontWeight.w400,
+      headlineLarge: t(
+        size: AppTextSize.display,
+        lineHeight: AppLineHeight.display,
+        weight: FontWeight.w700,
         color: p.text,
       ),
-      bodySmall: TextStyle(
-        fontSize: AppTextSize.bodySm,
-        height: AppLineHeight.bodySm / AppTextSize.bodySm,
-        fontWeight: FontWeight.w400,
+      headlineMedium: t(
+        size: AppTextSize.title,
+        lineHeight: AppLineHeight.title,
+        weight: FontWeight.w700,
+        color: p.text,
+      ),
+      headlineSmall: t(
+        size: AppTextSize.titleSm,
+        lineHeight: AppLineHeight.titleSm,
+        weight: FontWeight.w600,
+        color: p.text,
+      ),
+      titleLarge: t(
+        size: AppTextSize.title,
+        lineHeight: AppLineHeight.title,
+        weight: FontWeight.w600,
+        color: p.text,
+      ),
+      titleMedium: t(
+        size: AppTextSize.titleSm,
+        lineHeight: AppLineHeight.titleSm,
+        weight: FontWeight.w600,
+        color: p.text,
+      ),
+      titleSmall: t(
+        size: AppTextSize.body,
+        lineHeight: AppLineHeight.body,
+        weight: FontWeight.w600,
+        color: p.text,
+      ),
+      bodyLarge: t(
+        size: AppTextSize.body,
+        lineHeight: AppLineHeight.body,
+        color: p.text,
+      ),
+      bodyMedium: t(
+        size: AppTextSize.body,
+        lineHeight: AppLineHeight.body,
+        color: p.text,
+      ),
+      bodySmall: t(
+        size: AppTextSize.bodySm,
+        lineHeight: AppLineHeight.bodySm,
         color: p.muted,
       ),
-      labelSmall: TextStyle(
-        fontSize: AppTextSize.sm,
-        height: AppLineHeight.sm / AppTextSize.sm,
-        fontWeight: FontWeight.w400,
+      labelLarge: t(
+        size: AppTextSize.body,
+        lineHeight: AppLineHeight.body,
+        weight: FontWeight.w500,
+        color: p.text,
+      ),
+      labelMedium: t(
+        size: AppTextSize.sm,
+        lineHeight: AppLineHeight.sm,
+        weight: FontWeight.w500,
+        color: p.text,
+      ),
+      labelSmall: t(
+        size: AppTextSize.sm,
+        lineHeight: AppLineHeight.sm,
         color: p.muted,
       ),
     ),

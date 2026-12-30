@@ -7,6 +7,7 @@ import 'package:bookmarkhub_android/content/zhihu_content.dart';
 import 'package:bookmarkhub_android/features/reader/zhihu_reader_page.dart';
 import 'package:bookmarkhub_android/item_detail.dart';
 import 'package:bookmarkhub_android/models.dart';
+import 'package:bookmarkhub_android/sync_units.dart';
 import 'package:bookmarkhub_android/ui.dart';
 import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
 
@@ -14,7 +15,9 @@ FavEntry _entry(String id, String title,
         {String platform = 'B站',
         String platformKey = 'bilibili',
         String contentType = 'video',
-        String rowId = ''}) =>
+        String rowId = '',
+        String sourceFolderId = '',
+        String sourceFolderName = ''}) =>
     FavEntry(
       rowId: rowId,
       id: id,
@@ -22,9 +25,43 @@ FavEntry _entry(String id, String title,
       platform: platform,
       platformKey: platformKey,
       contentType: contentType,
+      sourceFolderId: sourceFolderId,
+      sourceFolderName: sourceFolderName,
       url: 'https://www.zhihu.com/question/$id/answer/$id',
       questionId: id,
     );
+
+class _FakeSyncRepository implements SyncUnitRepository {
+  _FakeSyncRepository(this.units);
+
+  final List<SyncUnit> units;
+
+  @override
+  int get version => 1;
+
+  @override
+  Future<List<SyncUnit>> loadUnits() async => units;
+
+  @override
+  Future<FolderLoadResult> loadFolders(SyncPlatform platform) async =>
+      const FolderLoadResult.failed(FolderLoadFailure.network);
+
+  @override
+  Future<SaveUnitsResult> saveUnits(
+    List<UnitDraft> drafts, {
+    required int expectedVersion,
+  }) async =>
+      const SaveUnitsResult.lockChanged();
+
+  @override
+  Future<void> deleteUnit(String unitId) async {}
+
+  @override
+  Future<SyncUnit> renameUnit(String unitId, String name) async => units.first;
+
+  @override
+  Future<SyncUnit> syncUnit(SyncUnit unit) async => unit;
+}
 
 ContentDocument _doc(String title, String paragraph) => ContentDocument(
       platform: 'zhihu',
@@ -55,6 +92,7 @@ Future<void> _pumpWorkspace(
   WidgetTester tester, {
   required List<FavEntry> entries,
   ZhihuContentSource? source,
+  SyncUnitRepository? syncRepository,
 }) async {
   tester.view.physicalSize = const Size(1440, 900);
   tester.view.devicePixelRatio = 1.0;
@@ -65,6 +103,7 @@ Future<void> _pumpWorkspace(
       home: CollectHomePage(
         client: ApiClient(),
         loadEntries: () async => entries,
+        syncRepository: syncRepository,
         zhihuContentSource: source,
       ),
     ),
@@ -97,6 +136,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(EntryDetailPage), findsNothing);
     expect(find.byType(CmpEmptyState), findsOneWidget);
+  });
+
+  testWidgets('详情页展示与条目匹配的真实同步单元，而非空态提示', (WidgetTester tester) async {
+    final _FakeSyncRepository repo = _FakeSyncRepository(<SyncUnit>[
+      const SyncUnit(
+        id: 'u-xhh',
+        platform: SyncPlatform.xiaoheihe,
+        folderId: 'all',
+        folderName: '全部收藏',
+        name: '小黑盒收藏',
+        itemCount: 2,
+      ),
+      const SyncUnit(
+        id: 'u-zhihu',
+        platform: SyncPlatform.zhihu,
+        folderId: 'all',
+        folderName: '全部收藏',
+        name: '知乎收藏',
+        itemCount: 5,
+      ),
+    ]);
+    final List<FavEntry> entries = <FavEntry>[
+      _entry(
+        'x1',
+        '小黑盒条目',
+        platform: '小黑盒',
+        platformKey: 'xiaoheihe',
+        contentType: 'link',
+        sourceFolderId: 'all',
+        sourceFolderName: '全部收藏',
+      ),
+    ];
+    await _pumpWorkspace(tester, entries: entries, syncRepository: repo);
+
+    await tester.tap(find.byKey(const ValueKey<String>('entry-card-x1')));
+    await tester.pumpAndSettle();
+
+    final EntryDetailPage detail =
+        tester.widget<EntryDetailPage>(find.byType(EntryDetailPage));
+    expect(detail.entry.syncUnits, hasLength(1));
+    expect(find.text(emptySyncUnitsTitle), findsNothing);
+    expect(find.text('小黑盒收藏'), findsOneWidget);
+    expect(find.text('小黑盒 · 全部收藏 · 2 条'), findsOneWidget);
+    expect(find.text('知乎收藏'), findsNothing);
   });
 
   testWidgets('宽屏知乎阅读区：切换条目正文随之更新，且阅读区宽于列表栏',

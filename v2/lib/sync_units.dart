@@ -34,6 +34,18 @@ const String unitDelConfirm = '删除';
 const String unitDelCancel = '取消';
 const String unitTiebaBlocked = '贴吧暂不支持自动同步收藏。';
 
+/// `unit.sync_action`：单元行上的同步按钮提示。
+const String unitSyncAction = '同步';
+
+/// `status.syncing_now`：单元同步中的状态文案。
+const String statusSyncingNow = '正在同步…';
+
+/// `unit.sync_progress`：批量同步时的进度文案。
+const String unitSyncProgress = '正在同步 {done}/{total} 个单元…';
+
+String unitSyncProgressText(int done, int total) =>
+    unitSyncProgress.replaceAll('{done}', '$done').replaceAll('{total}', '$total');
+
 // ── 本文件界面用到的通用文案键（#241 收口：界面中文一律按名引用）──────────
 
 /// `nav.sync_units`：同步单元页标题与侧栏入口。
@@ -677,9 +689,13 @@ class SyncUnitsPage extends StatefulWidget {
     this.credentials,
     this.adapterProvider,
     this.isAndroid,
+    this.refreshSignal,
   });
 
   final ApiClient client;
+
+  /// 切到本页时由外壳递增，页面收到信号后重新读库里的单元与条目数。
+  final ValueNotifier<int>? refreshSignal;
 
   /// 测试可注入；默认走内存仓库（收藏夹按 #192 的适配器拉）。
   final SyncUnitRepository? repository;
@@ -707,10 +723,25 @@ class _SyncUnitsPageState extends State<SyncUnitsPage> {
 
   List<SyncUnit> _units = <SyncUnit>[];
   bool _loading = true;
+  final Set<String> _syncingIds = <String>{};
+  int _batchTotal = 0;
+  int _batchDone = 0;
 
   @override
   void initState() {
     super.initState();
+    widget.refreshSignal?.addListener(_onRefreshSignal);
+    _reload();
+  }
+
+  @override
+  void dispose() {
+    widget.refreshSignal?.removeListener(_onRefreshSignal);
+    super.dispose();
+  }
+
+  void _onRefreshSignal() {
+    if (!mounted) return;
     _reload();
   }
 
@@ -732,11 +763,49 @@ class _SyncUnitsPageState extends State<SyncUnitsPage> {
       ),
     );
     if (created == null || created.isEmpty || !mounted) return;
-    // 保存后立即触发一次同步，再刷新列表。
-    for (final SyncUnit unit in created) {
-      await _repository.syncUnit(unit);
-    }
+    // 先把新行显示出来再逐个跑真实同步，让进度可见。
+    setState(() {
+      _batchTotal = created.length;
+      _batchDone = 0;
+    });
     await _reload();
+    for (final SyncUnit unit in created) {
+      if (!mounted) return;
+      await _syncOne(unit);
+      if (!mounted) return;
+      setState(() => _batchDone++);
+    }
+    if (!mounted) return;
+    setState(() {
+      _batchTotal = 0;
+      _batchDone = 0;
+    });
+    await _reload();
+  }
+
+  Future<void> _syncOne(SyncUnit unit) async {
+    if (_syncingIds.contains(unit.id)) return;
+    setState(() {
+      _syncingIds.add(unit.id);
+      _replaceUnit(unit.copyWith(status: SyncUnitStatus.syncing));
+    });
+    try {
+      final SyncUnit updated = await _repository.syncUnit(unit);
+      if (!mounted) return;
+      setState(() => _replaceUnit(updated));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _replaceUnit(unit.copyWith(status: SyncUnitStatus.failed)));
+    } finally {
+      if (mounted) {
+        setState(() => _syncingIds.remove(unit.id));
+      }
+    }
+  }
+
+  void _replaceUnit(SyncUnit unit) {
+    final int index = _units.indexWhere((SyncUnit item) => item.id == unit.id);
+    if (index >= 0) _units[index] = unit;
   }
 
   Future<void> _rename(SyncUnit unit) async {
@@ -826,6 +895,9 @@ class _SyncUnitsPageState extends State<SyncUnitsPage> {
             const SizedBox(height: AppSpacing.s2),
         itemBuilder: (BuildContext context, int index) {
           final SyncUnit unit = _units[index];
+          final bool syncing = _syncingIds.contains(unit.id);
+          final bool failed =
+              !syncing && unit.status == SyncUnitStatus.failed;
           return CmpSurface(
             padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
             child: Row(
@@ -854,15 +926,34 @@ class _SyncUnitsPageState extends State<SyncUnitsPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      Text(
-                        unit.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: AppTextSize.body,
-                          fontWeight: FontWeight.w600,
-                          color: p.text,
-                        ),
+                      Row(
+                        children: <Widget>[
+                          Flexible(
+                            child: Text(
+                              unit.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: AppTextSize.body,
+                                fontWeight: FontWeight.w600,
+                                color: p.text,
+                              ),
+                            ),
+                          ),
+                          if (syncing) ...<Widget>[
+                            const SizedBox(width: 8),
+                            const CmpStatusChip(
+                              label: statusSyncingNow,
+                              tone: CmpTone.info,
+                            ),
+                          ] else if (failed) ...<Widget>[
+                            const SizedBox(width: 8),
+                            const CmpStatusChip(
+                              label: unitStatusFailed,
+                              tone: CmpTone.danger,
+                            ),
+                          ],
+                        ],
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -871,18 +962,44 @@ class _SyncUnitsPageState extends State<SyncUnitsPage> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: AppTextSize.sm, color: p.muted),
                       ),
+                      if (syncing) ...<Widget>[
+                        const SizedBox(height: 6),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                          child: const LinearProgressIndicator(minHeight: 3),
+                        ),
+                      ],
                     ],
                   ),
                 ),
+                if (syncing)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 10),
+                    child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                else
+                  IconButton(
+                    key: ValueKey<String>('sync-unit-${unit.id}'),
+                    tooltip: unitSyncAction,
+                    icon: Icon(
+                      failed ? Icons.sync_problem_rounded : Icons.sync_rounded,
+                      size: 19,
+                    ),
+                    onPressed: () => _syncOne(unit),
+                  ),
                 IconButton(
                   tooltip: btnEdit,
                   icon: const Icon(Icons.edit, size: 19),
-                  onPressed: () => _rename(unit),
+                  onPressed: syncing ? null : () => _rename(unit),
                 ),
                 IconButton(
                   tooltip: btnDelete,
                   icon: const Icon(Icons.delete, size: 19),
-                  onPressed: () => _delete(unit),
+                  onPressed: syncing ? null : () => _delete(unit),
                 ),
               ],
             ),
@@ -908,6 +1025,45 @@ class _SyncUnitsPageState extends State<SyncUnitsPage> {
                   ),
                 ],
               ),
+              if (_batchTotal > 0)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.s3),
+                  child: CmpSurface(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                    borderColor: p.info.withValues(alpha: 0.25),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Row(
+                          children: <Widget>[
+                            Icon(Icons.sync_rounded, size: 16, color: p.info),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                unitSyncProgressText(_batchDone, _batchTotal),
+                                style: TextStyle(
+                                  fontSize: AppTextSize.sm,
+                                  fontWeight: FontWeight.w600,
+                                  color: p.info,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                          child: LinearProgressIndicator(
+                            value: _batchTotal == 0
+                                ? null
+                                : _batchDone / _batchTotal,
+                            minHeight: 4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               Expanded(child: body),
             ],
           ),

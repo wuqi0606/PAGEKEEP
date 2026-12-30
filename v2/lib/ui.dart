@@ -56,6 +56,19 @@ const String inboxSelectDesc = '从左侧选择一条收藏查看详情';
 /// 收藏箱页头副标：已加载条数。
 String inboxCountText(int count) => '共 $count 条收藏';
 
+/// 收藏箱平台筛选的「全部」项。
+///
+/// `nav.chip.all`：沿用文案库既有键，避免再登记一条同义文案。
+const String platformFilterAll = '全部';
+
+/// 收藏箱筛选后的数量：命中条数 / 全部条数。
+String inboxFilteredCountText(int visible, int total) =>
+    '$visible / $total 条收藏';
+
+/// 平台筛选 key：优先用内部标识，旧数据没有标识时退回展示名。
+String platformFilterKey(FavEntry entry) =>
+    entry.platformKey.isNotEmpty ? entry.platformKey : entry.platform;
+
 /// `nav.settings`：设置页标题与侧栏入口。
 const String navSettings = '设置';
 
@@ -339,6 +352,7 @@ class _HomePageState extends State<HomePage> {
   // 页面只建一次：切宽度、切 tab 都复用同一批子树，不重建整棵树。
   late final List<Widget> _pages;
   final GlobalKey _pagesKey = GlobalKey(debugLabel: 'home-pages');
+  final ValueNotifier<int> _syncUnitsTick = ValueNotifier<int>(0);
 
   @override
   void initState() {
@@ -347,12 +361,17 @@ class _HomePageState extends State<HomePage> {
       CollectHomePage(
         client: widget.client,
         loadEntries: widget.loadEntries,
+        syncRepository: widget.syncRepository,
         linkAddRepository: widget.linkAddRepository,
         searchEntries: widget.searchEntries,
         renameItemTitle: widget.renameItemTitle,
         zhihuContentSource: widget.zhihuContentSource,
       ),
-      SyncUnitsPage(client: widget.client, repository: widget.syncRepository),
+      SyncUnitsPage(
+        client: widget.client,
+        repository: widget.syncRepository,
+        refreshSignal: _syncUnitsTick,
+      ),
       SettingsPage(
         storage: widget.storage,
         client: widget.client,
@@ -374,7 +393,16 @@ class _HomePageState extends State<HomePage> {
     ];
   }
 
-  void _selectTab(int index) => setState(() => _tab = index);
+  void _selectTab(int index) {
+    if (index == 1) _syncUnitsTick.value++;
+    setState(() => _tab = index);
+  }
+
+  @override
+  void dispose() {
+    _syncUnitsTick.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -514,6 +542,7 @@ class CollectHomePage extends StatefulWidget {
     super.key,
     required this.client,
     this.loadEntries,
+    this.syncRepository,
     this.linkAddRepository,
     this.searchEntries,
     this.renameItemTitle,
@@ -524,6 +553,9 @@ class CollectHomePage extends StatefulWidget {
 
   /// 测试可注入的数据加载器；默认走 [ApiClient.favoriteEntries]。
   final Future<List<FavEntry>> Function()? loadEntries;
+
+  /// 同步单元仓库；用于详情页展示真实同步单元，不传则详情页不显示单元信息。
+  final SyncUnitRepository? syncRepository;
 
   /// 手动添加链接的存储（#199）；为空则不显示「添加链接」入口。
   final LinkAddRepository? linkAddRepository;
@@ -553,9 +585,11 @@ class _CollectHomePageState extends State<CollectHomePage> {
   final ScrollController _tableScroll = ScrollController();
 
   List<FavEntry> _entries = <FavEntry>[];
+  List<SyncUnit> _syncUnits = <SyncUnit>[];
   bool _loading = true;
   Object? _loadError;
   String _keyword = '';
+  String _platformFilter = '';
   bool _cardView = true;
   String? _selectedKey;
   bool _syncing = false;
@@ -628,10 +662,16 @@ class _CollectHomePageState extends State<CollectHomePage> {
       if (!mounted) return;
       setState(() {
         _entries = entries;
+        if (_platformFilter.isNotEmpty &&
+            !entries.any(
+                (FavEntry entry) => platformFilterKey(entry) == _platformFilter)) {
+          _platformFilter = '';
+        }
         _loading = false;
         _syncFailed = false;
         _lastSyncAt = DateTime.now();
       });
+      unawaited(_loadSyncUnits());
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -640,6 +680,43 @@ class _CollectHomePageState extends State<CollectHomePage> {
         _syncFailed = true;
       });
     }
+  }
+
+  Future<void> _loadSyncUnits() async {
+    final SyncUnitRepository? repository = widget.syncRepository;
+    if (repository == null) return;
+    try {
+      final List<SyncUnit> units = await repository.loadUnits();
+      if (!mounted) return;
+      setState(() => _syncUnits = units);
+    } catch (_) {
+      // 同步单元读取失败不影响收藏箱主体展示。
+    }
+  }
+
+  List<DetailSyncUnit> _detailSyncUnitsFor(FavEntry entry) {
+    final String platformKey = platformFilterKey(entry);
+    return _syncUnits
+        .where((SyncUnit unit) {
+          final bool samePlatform = entry.platformKey.isNotEmpty
+              ? unit.platform.name == entry.platformKey
+              : unit.platform.label == entry.platform ||
+                  platformKey == entry.platform;
+          if (!samePlatform) return false;
+          if (entry.sourceFolderId.isNotEmpty) {
+            return unit.folderId == entry.sourceFolderId;
+          }
+          if (entry.sourceFolderName.isNotEmpty) {
+            return unit.folderName == entry.sourceFolderName;
+          }
+          return true;
+        })
+        .map((SyncUnit unit) => DetailSyncUnit(
+              name: unit.name,
+              lastSync: unit.rowSubtitle,
+              failed: unit.status == SyncUnitStatus.failed,
+            ))
+        .toList();
   }
 
   Future<void> _sync() async {
@@ -654,6 +731,7 @@ class _CollectHomePageState extends State<CollectHomePage> {
         _syncFailed = false;
         _lastSyncAt = DateTime.now();
       });
+      unawaited(_loadSyncUnits());
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -755,6 +833,7 @@ class _CollectHomePageState extends State<CollectHomePage> {
         collectedAt: entry.collectedAt,
         timeUnknown: entry.collectedAt == null,
         sourceFolder: entry.sourceFolderName,
+        syncUnits: _detailSyncUnitsFor(entry),
       ),
       // 改标题的落点（#232）：**返回是否真的写成功**，由详情页判成败。
       // 收藏箱这边只要刷新列表——重新从库里读（`_reload`），
@@ -825,8 +904,119 @@ class _CollectHomePageState extends State<CollectHomePage> {
     });
   }
 
-  List<FavEntry> get _visibleEntries =>
-      _entries.where((FavEntry entry) => entry.matches(_keyword)).toList();
+  List<FavEntry> get _visibleEntries => _entries
+      .where((FavEntry entry) =>
+          (_platformFilter.isEmpty ||
+              platformFilterKey(entry) == _platformFilter) &&
+          entry.matches(_keyword))
+      .toList();
+
+  /// 收藏箱页头/列表头部显示的数量：筛选时显示「命中 / 全部」。
+  String? get _countText {
+    if (_loading || _loadError != null || _entries.isEmpty) return null;
+    final int visible = _visibleEntries.length;
+    if (_platformFilter.isEmpty && _keyword.isEmpty) {
+      return inboxCountText(_entries.length);
+    }
+    return inboxFilteredCountText(visible, _entries.length);
+  }
+
+  void _selectPlatform(String key) {
+    if (_platformFilter == key) return;
+    setState(() {
+      _platformFilter = key;
+      final FavEntry? selected = _selectedEntry;
+      if (selected != null &&
+          key.isNotEmpty &&
+          platformFilterKey(selected) != key) {
+        _selectedKey = null;
+      }
+    });
+  }
+
+  String _platformLabelOf(String key) {
+    for (final FavEntry entry in _entries) {
+      if (platformFilterKey(entry) == key) {
+        return entry.platform;
+      }
+    }
+    return platformLabels[key] ?? key;
+  }
+
+  Widget _buildPlatformFilter(BuildContext context) {
+    if (_entries.isEmpty) return const SizedBox.shrink();
+    final CmpPalette p = cmpPaletteOf(context);
+    final Map<String, int> counts = <String, int>{};
+    for (final FavEntry entry in _entries) {
+      final String key = platformFilterKey(entry);
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+    final List<String> keys = counts.keys.toList()
+      ..sort((String a, String b) {
+        const List<String> order = <String>[
+          'bilibili',
+          'zhihu',
+          'xiaoheihe',
+          'xiaohongshu',
+          'tieba',
+          'browser',
+        ];
+        final int ai = order.indexOf(a);
+        final int bi = order.indexOf(b);
+        if (ai >= 0 && bi >= 0) return ai.compareTo(bi);
+        if (ai >= 0) return -1;
+        if (bi >= 0) return 1;
+        return a.compareTo(b);
+      });
+    Widget chip({
+      required String key,
+      required String label,
+      required int count,
+      required bool selected,
+    }) {
+      return Padding(
+        padding: const EdgeInsets.only(right: 6),
+        child: ChoiceChip(
+          key: ValueKey<String>('platform-filter-$key'),
+          label: Text('$label $count'),
+          selected: selected,
+          onSelected: (_) => _selectPlatform(key == 'all' ? '' : key),
+          visualDensity: VisualDensity.compact,
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          labelStyle: TextStyle(
+            fontSize: AppTextSize.sm,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            color: selected ? p.primary : p.muted,
+          ),
+          selectedColor: p.primarySoft,
+          backgroundColor: p.surface2,
+          side: BorderSide(color: selected ? p.primary : p.line),
+        ),
+      );
+    }
+
+    return SizedBox(
+      height: 36,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: <Widget>[
+          chip(
+            key: 'all',
+            label: platformFilterAll,
+            count: _entries.length,
+            selected: _platformFilter.isEmpty,
+          ),
+          for (final String key in keys)
+            chip(
+              key: key,
+              label: _platformLabelOf(key),
+              count: counts[key] ?? 0,
+              selected: _platformFilter == key,
+            ),
+        ],
+      ),
+    );
+  }
 
   String _formatTime(DateTime? time) {
     if (time == null) return '时间未知';
@@ -860,9 +1050,7 @@ class _CollectHomePageState extends State<CollectHomePage> {
                 children: <Widget>[
                   CmpPageHeader(
                     title: navInbox,
-                    subtitle: _loading || _loadError != null || _entries.isEmpty
-                        ? null
-                        : inboxCountText(_entries.length),
+                    subtitle: _countText,
                     actions: <Widget>[
                       if (!_loading && _loadError == null)
                         _buildSyncBanner(context),
@@ -870,6 +1058,8 @@ class _CollectHomePageState extends State<CollectHomePage> {
                   ),
                   if (narrow) ...<Widget>[
                     _buildSearchBar(context),
+                    const SizedBox(height: AppSpacing.s2),
+                    _buildPlatformFilter(context),
                     const SizedBox(height: AppSpacing.s2),
                     Row(
                       children: <Widget>[
@@ -879,7 +1069,7 @@ class _CollectHomePageState extends State<CollectHomePage> {
                           _buildAddButton(context, compact: true),
                       ],
                     ),
-                  ] else
+                  ] else ...<Widget>[
                     Row(
                       children: <Widget>[
                         Expanded(
@@ -896,6 +1086,9 @@ class _CollectHomePageState extends State<CollectHomePage> {
                         ],
                       ],
                     ),
+                    const SizedBox(height: AppSpacing.s2),
+                    _buildPlatformFilter(context),
+                  ],
                   if (_searchNotices.isNotEmpty) ...<Widget>[
                     const SizedBox(height: AppSpacing.s2),
                     _buildSearchNotice(context),
@@ -958,12 +1151,10 @@ class _CollectHomePageState extends State<CollectHomePage> {
                                   color: p.text,
                                 ),
                               ),
-                              if (!_loading &&
-                                  _loadError == null &&
-                                  _entries.isNotEmpty) ...<Widget>[
+                              if (_countText != null) ...<Widget>[
                                 const SizedBox(height: 2),
                                 Text(
-                                  inboxCountText(_entries.length),
+                                  _countText!,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -985,6 +1176,11 @@ class _CollectHomePageState extends State<CollectHomePage> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: _buildSearchBar(context),
+                  ),
+                  const SizedBox(height: AppSpacing.s2),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: _buildPlatformFilter(context),
                   ),
                   const SizedBox(height: AppSpacing.s2),
                   Padding(
