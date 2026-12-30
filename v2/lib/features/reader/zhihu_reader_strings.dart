@@ -94,6 +94,9 @@ const String zhihuReaderCachedBadge = '离线缓存';
 /// `zhihu.reader_refreshing_done`：后台刷新成功提示。
 const String zhihuReaderRefreshingDone = '正文已更新';
 
+/// `zhihu.reader_close`：关闭阅读按钮提示。
+const String zhihuReaderCloseTooltip = '关闭阅读';
+
 String zhihuReaderVotesText(int voteCount) =>
     zhihuReaderVotes.replaceAll('{voteCount}', '$voteCount');
 

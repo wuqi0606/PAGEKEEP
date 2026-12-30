@@ -94,6 +94,7 @@ class ZhihuReaderPage extends StatefulWidget {
     this.embedded = false,
     this.onRenameTitle,
     this.onCopyLink,
+    this.onClose,
   });
 
   final FavEntry entry;
@@ -101,6 +102,9 @@ class ZhihuReaderPage extends StatefulWidget {
   final bool embedded;
   final Future<bool> Function(String newTitle)? onRenameTitle;
   final Future<void> Function(String text)? onCopyLink;
+
+  /// 宽屏内嵌阅读时关闭当前条目的回调。
+  final VoidCallback? onClose;
 
   @override
   State<ZhihuReaderPage> createState() => _ZhihuReaderPageState();
@@ -114,8 +118,12 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
   bool _cacheRefreshFailed = false;
   String? _errorText;
   String? _localTitle;
+  int _requestToken = 0;
 
   FavEntry get entry => widget.entry;
+
+  String _identityOf(FavEntry value) =>
+      value.rowId.isNotEmpty ? 'row:${value.rowId}' : '${value.platformKey}:${value.id}';
 
   String get _itemId =>
       entry.rowId.isNotEmpty ? entry.rowId : 'zhihu:${entry.id}:favorite';
@@ -150,20 +158,42 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
     _bootstrap();
   }
 
+  @override
+  void didUpdateWidget(covariant ZhihuReaderPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_identityOf(oldWidget.entry) == _identityOf(widget.entry)) return;
+    // 同类型阅读页复用到另一条收藏时，清空上一条正文、错误与本地标题，重新抓取。
+    _requestToken++;
+    _doc = null;
+    _loading = false;
+    _refreshing = false;
+    _fromCache = false;
+    _cacheRefreshFailed = false;
+    _errorText = null;
+    _localTitle = null;
+    _bootstrap();
+  }
+
   Future<void> _bootstrap() async {
+    final int token = ++_requestToken;
     final ZhihuContentSource? source = widget.contentSource;
-    if (source == null) return;
-    setState(() {
-      _loading = true;
-      _errorText = null;
-    });
+    if (source == null) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _errorText = null;
+      });
+    }
     ContentDocument? cached;
     try {
       cached = await source.cached(_itemId);
     } catch (_) {
       cached = null;
     }
-    if (!mounted) return;
+    if (!mounted || token != _requestToken) return;
     if (cached != null) {
       setState(() {
         _doc = cached;
@@ -171,10 +201,11 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
         _loading = true;
       });
     }
-    await _fetch(silent: cached != null);
+    await _fetch(silent: cached != null, token: token);
   }
 
-  Future<void> _fetch({bool silent = false}) async {
+  Future<void> _fetch({bool silent = false, int? token}) async {
+    final int request = token ?? ++_requestToken;
     final ZhihuContentSource? source = widget.contentSource;
     if (source == null) {
       if (mounted) setState(() => _loading = false);
@@ -193,7 +224,7 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
     }
     try {
       final ContentDocument doc = await source.fetch(_target);
-      if (!mounted) return;
+      if (!mounted || request != _requestToken) return;
       setState(() {
         _doc = doc;
         _fromCache = false;
@@ -203,7 +234,7 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
         _cacheRefreshFailed = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || request != _requestToken) return;
       final String message = _errorMessage(error);
       setState(() {
         _loading = false;
@@ -290,18 +321,58 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
     if (widget.embedded) {
       return ColoredBox(
         color: rc.page,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              _buildToolbar(rc, embedded: true),
-              const SizedBox(height: AppSpacing.s2),
-              _buildReaderSheet(rc),
-              const SizedBox(height: AppSpacing.s3),
-              _buildLocalPanel(rc),
-            ],
-          ),
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final bool sideInfo = constraints.maxWidth >= 1040;
+            return Column(
+              children: <Widget>[
+                _buildToolbar(rc, embedded: true),
+                Expanded(
+                  child: sideInfo
+                      ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Expanded(
+                              child: SingleChildScrollView(
+                                padding: const EdgeInsets.fromLTRB(28, 24, 20, 40),
+                                child: Center(
+                                  child: ConstrainedBox(
+                                    constraints:
+                                        const BoxConstraints(maxWidth: 760),
+                                    child: _buildReaderSheet(rc),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            SizedBox(
+                              width: 304,
+                              child: SingleChildScrollView(
+                                padding: const EdgeInsets.fromLTRB(0, 24, 24, 40),
+                                child: _buildLocalPanel(rc),
+                              ),
+                            ),
+                          ],
+                        )
+                      : SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 760),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: <Widget>[
+                                  _buildReaderSheet(rc),
+                                  const SizedBox(height: AppSpacing.s4),
+                                  _buildLocalPanel(rc),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                ),
+              ],
+            );
+          },
         ),
       );
     }
@@ -351,7 +422,7 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
               children: <Widget>[
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(24, 8, 12, 32),
+                    padding: const EdgeInsets.fromLTRB(28, 20, 16, 40),
                     child: Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 760),
@@ -361,9 +432,9 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
                   ),
                 ),
                 SizedBox(
-                  width: 308,
+                  width: 304,
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(0, 8, 20, 32),
+                    padding: const EdgeInsets.fromLTRB(0, 20, 24, 40),
                     child: _buildLocalPanel(rc),
                   ),
                 ),
@@ -371,14 +442,19 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
             );
           }
           return SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 28),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                _buildReaderSheet(rc),
-                const SizedBox(height: AppSpacing.s3),
-                _buildLocalPanel(rc),
-              ],
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    _buildReaderSheet(rc),
+                    const SizedBox(height: AppSpacing.s4),
+                    _buildLocalPanel(rc),
+                  ],
+                ),
+              ),
             ),
           );
         },
@@ -388,28 +464,54 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
 
   Widget _buildToolbar(_ReaderColors rc, {required bool embedded}) {
     if (!embedded) return const SizedBox.shrink();
-    return Row(
-      children: <Widget>[
-        Expanded(
-          child: Text(
-            _appBarTitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: AppTextSize.body,
-              fontWeight: FontWeight.w600,
-              color: rc.text,
+    return Container(
+      height: 54,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: rc.sheet,
+        border: Border(bottom: BorderSide(color: rc.border)),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(Icons.menu_book_rounded, size: 18, color: rc.accent),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              _appBarTitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: AppTextSize.body,
+                fontWeight: FontWeight.w600,
+                color: rc.text,
+              ),
             ),
           ),
-        ),
-        if (widget.contentSource != null)
-          IconButton(
-            key: const ValueKey<String>('zhihu-reader-refresh'),
-            tooltip: zhihuReaderRefreshTooltip,
-            onPressed: _loading || _refreshing ? null : () => _fetch(),
-            icon: Icon(Icons.refresh_rounded, color: rc.accent),
-          ),
-      ],
+          if (widget.contentSource != null)
+            IconButton(
+              key: const ValueKey<String>('zhihu-reader-refresh'),
+              tooltip: zhihuReaderRefreshTooltip,
+              onPressed: _loading || _refreshing ? null : () => _fetch(),
+              icon: _refreshing
+                  ? SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: rc.accent,
+                      ),
+                    )
+                  : Icon(Icons.refresh_rounded, size: 20, color: rc.muted),
+            ),
+          if (widget.onClose != null)
+            IconButton(
+              key: const ValueKey<String>('reader-close-button'),
+              tooltip: zhihuReaderCloseTooltip,
+              onPressed: widget.onClose,
+              icon: Icon(Icons.close_rounded, size: 20, color: rc.text),
+            ),
+        ],
+      ),
     );
   }
 
@@ -428,7 +530,7 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
           ),
         ],
       ),
-      padding: const EdgeInsets.fromLTRB(22, 20, 22, 24),
+      padding: const EdgeInsets.fromLTRB(28, 28, 28, 34),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -522,8 +624,8 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
         Text(
           _displayTitle,
           style: TextStyle(
-            fontSize: 26,
-            height: 1.32,
+            fontSize: 30,
+            height: 1.3,
             fontWeight: FontWeight.w700,
             letterSpacing: 0.1,
             color: rc.text,
@@ -770,8 +872,8 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
         Text(
           text,
           style: TextStyle(
-            fontSize: 16.5,
-            height: 1.85,
+            fontSize: 17,
+            height: 1.9,
             color: rc.text,
           ),
         ),
@@ -889,8 +991,8 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
   }
 
   TextStyle _bodyStyle(_ReaderColors rc) => TextStyle(
-        fontSize: 16.5,
-        height: 1.85,
+        fontSize: 17,
+        height: 1.9,
         letterSpacing: 0.15,
         color: rc.text,
       );

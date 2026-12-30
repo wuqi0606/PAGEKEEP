@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'adapters.dart';
 import 'content/zhihu_content.dart';
 import 'features/reader/zhihu_reader_page.dart';
+import 'features/reader/zhihu_reader_strings.dart';
 import 'api.dart';
 import 'data_privacy.dart';
 import 'http_transport.dart';
@@ -550,7 +551,7 @@ class _CollectHomePageState extends State<CollectHomePage> {
   Object? _loadError;
   String _keyword = '';
   bool _cardView = true;
-  String? _selectedId;
+  String? _selectedKey;
   bool _syncing = false;
   bool _syncFailed = false;
   DateTime? _lastSyncAt;
@@ -685,11 +686,21 @@ class _CollectHomePageState extends State<CollectHomePage> {
     );
   }
 
-  /// 点击收藏箱条目：先记选中态；窄屏/中屏整页进入详情，宽屏（≥1024）由右栏承载。
+  String _entryKey(FavEntry entry) => entry.rowId.isNotEmpty
+      ? 'row:${entry.rowId}'
+      : '${entry.platformKey}:${entry.id}:${entry.contentType}';
+
+  /// 点击收藏箱条目：宽屏在右侧阅读区打开，再点同一条取消选中；
+  /// 窄屏/中屏整页进入详情页。
   void _openEntry(FavEntry entry) {
-    setState(() => _selectedId = entry.id);
+    final String key = _entryKey(entry);
+    final bool wide = MediaQuery.sizeOf(context).width >= kCmpWideBreakpoint;
+    if (wide) {
+      setState(() => _selectedKey = _selectedKey == key ? null : key);
+      return;
+    }
+    setState(() => _selectedKey = key);
     if (!mounted) return;
-    if (MediaQuery.sizeOf(context).width >= kCmpWideBreakpoint) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (BuildContext context) => _detailPage(entry),
@@ -697,12 +708,21 @@ class _CollectHomePageState extends State<CollectHomePage> {
     );
   }
 
-  Widget _detailPage(FavEntry entry, {bool embedded = false}) {
+  void _clearSelection() {
+    if (_selectedKey == null) return;
+    setState(() => _selectedKey = null);
+  }
+
+  Widget _detailPage(FavEntry entry,
+      {bool embedded = false, VoidCallback? onClose}) {
+    final String pageKey = _entryKey(entry);
     if (entry.platformKey == 'zhihu' || entry.platform == '知乎') {
       return ZhihuReaderPage(
+        key: ValueKey<String>('zhihu-reader-$pageKey'),
         entry: entry,
         contentSource: widget.zhihuContentSource,
         embedded: embedded,
+        onClose: embedded ? onClose : null,
         onRenameTitle: (String newTitle) async {
           final Future<int> Function(String, String)? save =
               widget.renameItemTitle;
@@ -714,7 +734,8 @@ class _CollectHomePageState extends State<CollectHomePage> {
         },
       );
     }
-    return EntryDetailPage(
+    final Widget detail = EntryDetailPage(
+      key: ValueKey<String>('entry-detail-$pageKey'),
       embedded: embedded,
       entry: EntryDetail(
         title: entry.title,
@@ -740,6 +761,47 @@ class _CollectHomePageState extends State<CollectHomePage> {
         if (mounted) await _reload();
         return true;
       },
+    );
+    if (!embedded || onClose == null) return detail;
+    final CmpPalette p = cmpPaletteOf(context);
+    return ColoredBox(
+      color: p.surface,
+      child: Column(
+        children: <Widget>[
+          Container(
+            height: 54,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: p.line)),
+            ),
+            child: Row(
+              children: <Widget>[
+                Icon(Icons.bookmark_rounded, size: 18, color: p.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    entry.title.isEmpty ? itemPlaceholderTitle : entry.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: AppTextSize.body,
+                      fontWeight: FontWeight.w600,
+                      color: p.text,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  key: const ValueKey<String>('reader-close-button'),
+                  tooltip: zhihuReaderCloseTooltip,
+                  onPressed: onClose,
+                  icon: Icon(Icons.close_rounded, size: 20, color: p.text),
+                ),
+              ],
+            ),
+          ),
+          Expanded(child: detail),
+        ],
+      ),
     );
   }
 
@@ -777,6 +839,9 @@ class _CollectHomePageState extends State<CollectHomePage> {
             final bool wide = constraints.maxWidth >= kCmpWideBreakpoint;
             final bool narrow = constraints.maxWidth < kCmpRailBreakpoint;
             final FavEntry? selected = _selectedEntry;
+            if (wide) {
+              return _buildWideWorkspace(context, constraints, selected);
+            }
             return CmpPageBody(
               padding: EdgeInsets.fromLTRB(
                 narrow ? AppSpacing.s4 : AppSpacing.s6,
@@ -784,81 +849,53 @@ class _CollectHomePageState extends State<CollectHomePage> {
                 narrow ? AppSpacing.s4 : AppSpacing.s6,
                 0,
               ),
-              child: Row(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                  CmpPageHeader(
+                    title: navInbox,
+                    subtitle: _loading || _loadError != null || _entries.isEmpty
+                        ? null
+                        : inboxCountText(_entries.length),
+                    actions: <Widget>[
+                      if (!_loading && _loadError == null)
+                        _buildSyncBanner(context),
+                    ],
+                  ),
+                  if (narrow) ...<Widget>[
+                    _buildSearchBar(context),
+                    const SizedBox(height: AppSpacing.s2),
+                    Row(
                       children: <Widget>[
-                        CmpPageHeader(
-                          title: navInbox,
-                          subtitle:
-                              _loading || _loadError != null || _entries.isEmpty
-                                  ? null
-                                  : inboxCountText(_entries.length),
-                          actions: <Widget>[
-                            if (!_loading && _loadError == null)
-                              _buildSyncBanner(context),
-                          ],
-                        ),
-                        if (narrow) ...<Widget>[
-                          _buildSearchBar(context),
-                          const SizedBox(height: AppSpacing.s2),
-                          Row(
-                            children: <Widget>[
-                              _buildViewToggle(context),
-                              const Spacer(),
-                              if (widget.linkAddRepository != null)
-                                _buildAddButton(context, compact: true),
-                            ],
-                          ),
-                        ] else
-                          Row(
-                            children: <Widget>[
-                              Expanded(
-                                child: ConstrainedBox(
-                                  constraints:
-                                      const BoxConstraints(maxWidth: 360),
-                                  child: _buildSearchBar(context),
-                                ),
-                              ),
-                              const SizedBox(width: AppSpacing.s2),
-                              _buildViewToggle(context),
-                              if (widget.linkAddRepository != null) ...<Widget>[
-                                const SizedBox(width: AppSpacing.s2),
-                                _buildAddButton(context, compact: false),
-                              ],
-                            ],
-                          ),
-                        if (_searchNotices.isNotEmpty) ...<Widget>[
-                          const SizedBox(height: AppSpacing.s2),
-                          _buildSearchNotice(context),
-                        ],
-                        const SizedBox(height: AppSpacing.s3),
-                        Expanded(child: _buildListArea(context)),
+                        _buildViewToggle(context),
+                        const Spacer(),
+                        if (widget.linkAddRepository != null)
+                          _buildAddButton(context, compact: true),
                       ],
                     ),
-                  ),
-                  if (wide) ...<Widget>[
-                    const SizedBox(width: AppSpacing.s5),
-                    Container(
-                      width: 360,
-                      decoration: BoxDecoration(
-                        color: cmpPaletteOf(context).surface,
-                        borderRadius: BorderRadius.circular(AppRadius.xxl),
-                        border: Border.all(color: cmpPaletteOf(context).line),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: selected == null
-                          ? const CmpEmptyState(
-                              icon: Icons.bookmark_border_rounded,
-                              title: inboxSelectTitle,
-                              description: inboxSelectDesc,
-                            )
-                          : _detailPage(selected, embedded: true),
+                  ] else
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 360),
+                            child: _buildSearchBar(context),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.s2),
+                        _buildViewToggle(context),
+                        if (widget.linkAddRepository != null) ...<Widget>[
+                          const SizedBox(width: AppSpacing.s2),
+                          _buildAddButton(context, compact: false),
+                        ],
+                      ],
                     ),
+                  if (_searchNotices.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: AppSpacing.s2),
+                    _buildSearchNotice(context),
                   ],
+                  const SizedBox(height: AppSpacing.s3),
+                  Expanded(child: _buildListArea(context)),
                 ],
               ),
             );
@@ -868,10 +905,141 @@ class _CollectHomePageState extends State<CollectHomePage> {
     );
   }
 
+  /// 宽屏阅读工作区：左侧收藏列表（窄栏） + 右侧阅读区（主舞台）。
+  Widget _buildWideWorkspace(
+    BuildContext context,
+    BoxConstraints constraints,
+    FavEntry? selected,
+  ) {
+    final CmpPalette p = cmpPaletteOf(context);
+    final double listWidth =
+        (constraints.maxWidth * 0.32).clamp(320.0, 400.0).toDouble();
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.s5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          SizedBox(
+            width: listWidth,
+            child: Container(
+              decoration: BoxDecoration(
+                color: p.surface,
+                borderRadius: BorderRadius.circular(AppRadius.xxl),
+                border: Border.all(color: p.line),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 12, 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Text(
+                                navInbox,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  height: 1.25,
+                                  fontWeight: FontWeight.w700,
+                                  color: p.text,
+                                ),
+                              ),
+                              if (!_loading &&
+                                  _loadError == null &&
+                                  _entries.isNotEmpty) ...<Widget>[
+                                const SizedBox(height: 2),
+                                Text(
+                                  inboxCountText(_entries.length),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: AppTextSize.sm,
+                                    color: p.muted,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        if (!_loading && _loadError == null) ...<Widget>[
+                          const SizedBox(width: AppSpacing.s2),
+                          Flexible(child: _buildSyncBanner(context)),
+                        ],
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: _buildSearchBar(context),
+                  ),
+                  const SizedBox(height: AppSpacing.s2),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                    child: Row(
+                      children: <Widget>[
+                        _buildViewToggle(context),
+                        const Spacer(),
+                        if (widget.linkAddRepository != null)
+                          _buildAddButton(context, compact: true),
+                      ],
+                    ),
+                  ),
+                  if (_searchNotices.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                      child: _buildSearchNotice(context),
+                    ),
+                  Divider(height: 1, color: p.line),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                      child: _buildListArea(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.s4),
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(
+                color: p.surface,
+                borderRadius: BorderRadius.circular(AppRadius.xxl),
+                border: Border.all(color: p.line),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: selected == null
+                  ? const CmpEmptyState(
+                      icon: Icons.menu_book_rounded,
+                      title: inboxSelectTitle,
+                      description: inboxSelectDesc,
+                    )
+                  : _detailPage(
+                      selected,
+                      embedded: true,
+                      onClose: _clearSelection,
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   FavEntry? get _selectedEntry {
-    if (_selectedId == null) return null;
+    final String? key = _selectedKey;
+    if (key == null) return null;
     for (final FavEntry entry in _entries) {
-      if (entry.id == _selectedId) return entry;
+      if (_entryKey(entry) == key) return entry;
     }
     return null;
   }
@@ -1114,7 +1282,7 @@ class _CollectHomePageState extends State<CollectHomePage> {
 
   Widget _buildEntryCard(BuildContext context, FavEntry entry) {
     final CmpPalette p = cmpPaletteOf(context);
-    final bool selected = entry.id == _selectedId;
+    final bool selected = _entryKey(entry) == _selectedKey;
     final BorderRadius radius = BorderRadius.circular(AppRadius.xxl);
     return Opacity(
       opacity: entry.available ? 1 : 0.72,
@@ -1280,7 +1448,7 @@ class _CollectHomePageState extends State<CollectHomePage> {
             );
           }
           final FavEntry entry = entries[index - 1];
-          final bool selected = entry.id == _selectedId;
+          final bool selected = _entryKey(entry) == _selectedKey;
           return Material(
             key: ValueKey<String>('entry-row-${entry.id}'),
             color: selected ? p.primarySoft.withValues(alpha: 0.65) : p.surface,
@@ -2175,3 +2343,4 @@ class AboutPage extends StatelessWidget {
     );
   }
 }
+
