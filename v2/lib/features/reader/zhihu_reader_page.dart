@@ -120,18 +120,6 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
   String get _itemId =>
       entry.rowId.isNotEmpty ? entry.rowId : 'zhihu:${entry.id}:favorite';
 
-  String get _title {
-    final String fallback = entry.title.trim().isEmpty
-        ? (_doc?.title ?? '')
-        : entry.title;
-    if (_localTitle != null) return _localTitle!;
-    if (_doc != null && _doc!.title.trim().isNotEmpty && _doc!.title != fallback) {
-      // 正文里拿到的原站标题优先展示；用户改过标题时顶部栏仍显示本机标题。
-      return _doc!.title;
-    }
-    return fallback;
-  }
-
   String get _displayTitle {
     if (_localTitle != null) return _localTitle!;
     final String? docTitle = _doc?.title;
@@ -139,8 +127,9 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
     return entry.title.trim().isEmpty ? itemPlaceholderTitle : entry.title;
   }
 
-  String get _appBarTitle =>
-      _localTitle ?? (entry.title.trim().isEmpty ? itemPlaceholderTitle : entry.title);
+  String get _title => _displayTitle;
+
+  String get _appBarTitle => _displayTitle;
 
   ZhihuContentTarget get _target => ZhihuContentTarget(
         itemId: _itemId,
