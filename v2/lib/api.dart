@@ -28,6 +28,9 @@ class ApiClient {
 
   String _cookie = '';
 
+  /// 登录用户的 mid：收藏夹列表端点要 `up_mid={mid}`，传 0 平台会回 code=-400。
+  int? _mid;
+
   void setCookie(String cookie) => _cookie = cookie.trim();
 
   /// 登录态探活（成功即返回 true）。
@@ -50,7 +53,10 @@ class ApiClient {
     }
     final Object? code = body?['code'];
     if (code is int) {
-      if (code == 0) return const ProbeResult(ProbeKind.valid);
+      if (code == 0) {
+        _mid = _midFrom(body);
+        return const ProbeResult(ProbeKind.valid);
+      }
       if (code == -101) return const ProbeResult(ProbeKind.notLoggedIn);
       if (code == -412 || code == -509) {
         return const ProbeResult(ProbeKind.riskControl);
@@ -67,8 +73,10 @@ class ApiClient {
 
   /// 我的收藏夹（含分组）。
   Future<List<Folder>> folders() async {
+    final int? mid = _mid ?? await _fetchMid();
+    if (mid == null) return const <Folder>[];
     final http.Response r = await _get(
-      'https://api.bilibili.com/x/v3/fav/folder/created/list-all?up_mid=0',
+      'https://api.bilibili.com/x/v3/fav/folder/created/list-all?up_mid=$mid',
     );
     final Map<String, dynamic> j = jsonDecode(r.body) as Map<String, dynamic>;
     final List<Map<String, dynamic>> list =
@@ -82,6 +90,29 @@ class ApiClient {
               mediaCount: e['media_count'] as int,
             ))
         .toList();
+  }
+
+  /// nav 响应里的登录用户 mid。
+  static int? _midFrom(Map<String, dynamic>? body) {
+    final Object? data = body?['data'];
+    if (data is! Map<String, dynamic>) return null;
+    final Object? mid = data['mid'];
+    if (mid is int) return mid;
+    return int.tryParse('$mid');
+  }
+
+  /// 没探过活就先调一次 nav，把 mid 拿回来。
+  Future<int?> _fetchMid() async {
+    try {
+      final http.Response response = await _get(_navUrl);
+      final Object? decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) return null;
+      final int? mid = _midFrom(decoded);
+      _mid = mid;
+      return mid;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// 收藏夹内容（分页）。

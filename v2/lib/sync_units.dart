@@ -1,13 +1,19 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'adapters.dart';
 import 'api.dart';
-import 'models.dart';
+import 'http_transport.dart';
+import 'sync_pipeline.dart';
+import 'ui/theme/tokens.dart';
 
 // ── 文案（逐字照 #145《同步单元业务口径与失败文案》）────────────────
 
 const String unitEmptyTitle = '还没有同步单元';
+
+/// `unit.empty.cta`：空态与新建对话框的入口按钮。
 const String unitEmptyCta = '新建同步单元';
 const String unitPickOne = '先选一个收藏夹';
 const String unitBatchConfirm = '确认创建';
@@ -21,43 +27,204 @@ const String unitLockCancel = '取消';
 const String unitDelTitle = '删除同步单元？';
 const String unitDelConfirm = '删除';
 const String unitDelCancel = '取消';
-const String unitTiebaBlocked = '贴吧暂时不能自动同步收藏，可以先把帖子链接手动添加到收藏箱。';
+const String unitTiebaBlocked = '贴吧暂不支持自动同步收藏。';
+
+// ── 本文件界面用到的通用文案键（#241 收口：界面中文一律按名引用）──────────
+
+/// `nav.sync_units`：同步单元页标题与侧栏入口。
+const String navSyncUnits = '同步单元';
+
+/// `btn.edit`：单元行上的编辑按钮提示。
+const String btnEdit = '编辑';
+
+/// `btn.delete`：单元行上的删除按钮提示。
+const String btnDelete = '删除';
+
+/// `btn.cancel`：新建单元各步的取消。
+const String btnCancel = '取消';
+
+/// `btn.back`：新建单元各步的返回。
+const String btnBack = '返回';
+
+/// `btn.next`：新建单元的下一步。
+const String btnNext = '下一步';
+
+/// `btn.close`：档位拦截横幅的关闭提示。
+const String btnClose = '关闭';
+
+/// `btn.retry`：收藏夹加载失败后的重试。
+///
+/// 名字带 Folders 后缀是因为 `ui.dart` 同时导入本文件与 `tag_management.dart`，
+/// 后者已有 `btnRetry`；同名会让导入方出现歧义引用。
+const String btnRetryFolders = '重试';
+
+/// `btn.relogin`：登录态过期后的重新登录。
+const String btnRelogin = '重新登录';
+
+/// `btn.select_all`：收藏夹列表全选。
+const String btnSelectAll = '全选';
+
+// ── 档位文案（按 #206 登记在 copy/ 里的 key 名引用，文本与 ui-strings.csv 一致）──
+
+/// `tier.need_device.badge`：小红书档角标。
+const String tierNeedDeviceBadge = '需应用内登录';
+
+/// `tier.need_device.pc`：小红书需真机说明（PC 版）。
+/// `tier.need_device.pc`：小红书需真机说明（PC 版）。
+///
+/// #220 定稿：带「电脑上暂时不行」这个原因——PC 用户要知道**为什么这台机器上不行**。
+const String tierNeedDevicePc =
+    '小红书要在手机应用内登录后才能同步；电脑上暂时不行，这条登录路径我们还没做，做好之后就能用。';
+
+/// `tier.need_device.android`：小红书需真机说明（安卓版）。
+///
+/// 本轮 PC 与安卓**两端都灰显**（安卓的应用内登录路径本轮没实现），
+/// 所以两端统一用这一句——它不承诺「换手机就能用」。
+const String tierNeedDeviceAndroid = '小红书要在应用内登录后才能同步；应用内登录我们还没做，做好之后就能用。';
+
+/// `tier.need_adapter`：小黑盒需适配说明。
+const String tierNeedAdapter = '小黑盒的接口每次都要算一串校验码，我们还没做这块；做好之后这里就能用，现在先不占你时间。';
+
+/// `tier.need_adapter.badge`：小黑盒档角标。
+const String tierNeedAdapterBadge = '待适配';
+
+/// `tier.unavailable.badge`：贴吧档角标。
+const String tierUnavailableBadge = '暂不支持';
+
+/// `tier.card.title`：不可用档说明卡标题（{platform}：{condition}）。
+const String tierCardTitle = '{platform}：{condition}';
+
+/// `tier.action.guide`：说明卡的下一步。
+const String tierActionGuide = '看使用指南';
+
+/// `tier.action.dismiss`：说明卡的关闭按钮。
+const String tierActionDismiss = '知道了';
+
+/// `tier.blocked.batch`：批量创建里含多个不可用平台时的拦截横幅。
+const String tierBlockedBatch = '有 {n} 个平台现在还不能同步：{list}';
+
+/// `unit.tier_changed`：平台档位后来变了时，单元上的角标。
+const String unitTierChanged = '这个平台现在需要{条件}';
 const String unitStatusOk = '正常';
 const String unitStatusFailed = '同步失败';
 const String unitEmptyFolder = '这个收藏夹里还没有内容';
 const String unitAllFavoriteSuffix = '全部收藏';
 const String unitRenameTitle = '重命名同步单元';
+
+/// `unit.rename_save`：重命名对话框的保存。
 const String unitRenameSave = '保存';
 
-String unitBatchTitle(int count) => '将创建 $count 个同步单元';
+// ── #252：带占位符的文案常量（值逐字等于 copy/ui-strings.json 的登记文案）──
+
+/// `unit.will_create`：批量创建标题。
+const String unitWillCreate = '将创建 {count} 个同步单元';
+
+String unitBatchTitle(int count) =>
+    unitWillCreate.replaceAll('{count}', '$count');
+
+/// `unit.will_create_detail`：批量创建正文。
+const String unitWillCreateDetail =
+    '这次会创建：{folderNames}。确认后开始创建，重复的收藏夹会提示「该收藏夹已绑定」并跳过。';
 
 String unitBatchBody(List<String> folderNames) =>
-    '这次会创建：${folderNames.join('、')}。确认后开始创建，重复的收藏夹会提示「该收藏夹已绑定」并跳过。';
+    unitWillCreateDetail.replaceAll('{folderNames}', folderNames.join('、'));
+
+/// `unit.folder_already_bound`：收藏夹已有同步单元。
+const String unitFolderAlreadyBound =
+    '「{folderName}」已经有一个同步单元了：{unitName}。换个收藏夹，或者直接去那个单元看。';
 
 String unitBindBody(String folderName, String unitName) =>
-    '「$folderName」已经有一个同步单元了：$unitName。换个收藏夹，或者直接去那个单元看。';
+    unitFolderAlreadyBound
+        .replaceAll('{folderName}', folderName)
+        .replaceAll('{unitName}', unitName);
+
+/// `unit.lock_conflict`：同步单元在别处被改过。
+const String unitLockConflict =
+    '你打开这个窗口之后，同步单元在别处有变动（{change}）。这次保存没有生效，刷新后再试一次。';
 
 String unitLockBody(String change) =>
-    '你打开这个窗口之后，同步单元在别处有变动（$change）。这次保存没有生效，刷新后再试一次。';
+    unitLockConflict.replaceAll('{change}', change);
+
+/// `unit.delete_body`：删除同步单元确认框正文（前半）。
+const String unitDeleteBody =
+    '「{unitName}」会从同步单元列表移除，之后不再自动同步{platform}的「{folderName}」。';
+
+/// `unit.deleted_keep_items`：删除同步单元确认框正文（后半）。
+const String unitDeletedKeepItems = '已经导入收藏箱的 {count} 条内容仍留在收藏箱，不会跟着删除。';
 
 String unitDelBody(
         String unitName, String platform, String folderName, int count) =>
-    '「$unitName」会从同步单元列表移除，之后不再自动同步$platform的「$folderName」。'
-    '已经导入收藏箱的 $count 条内容仍留在收藏箱，不会跟着删除。';
+    unitDeleteBody
+        .replaceAll('{unitName}', unitName)
+        .replaceAll('{platform}', platform)
+        .replaceAll('{folderName}', folderName) +
+    unitDeletedKeepItems.replaceAll('{count}', '$count');
 
-String unitDelDone(int count) => '已删除同步单元；已导入的 $count 条内容仍在收藏箱';
+/// `unit.deleted_note`：删除后的提示。
+const String unitDeletedNote = '已删除同步单元；已导入的 {count} 条内容仍在收藏箱';
 
-String unitBoundSummary(int count) => '有 $count 个收藏夹已绑定，已跳过';
+String unitDelDone(int count) =>
+    unitDeletedNote.replaceAll('{count}', '$count');
 
-String failNetwork(String platform) => '$platform响应太慢或连不上，请检查网络后再试。';
+/// `unit.bound_skipped`：已绑定的收藏夹被跳过。
+const String unitBoundSkipped = '有 {count} 个收藏夹已绑定，已跳过';
 
-String failLoginExpired(String platform) => '$platform的登录已过期，需要重新登录才能读收藏夹。';
+String unitBoundSummary(int count) =>
+    unitBoundSkipped.replaceAll('{count}', '$count');
 
-String failRateLimited(String platform) => '$platform暂时限制了访问，请过 30 分钟再试，别连着重试。';
+/// `fail.slow_or_unreachable`：平台响应太慢或连不上。
+const String failSlowOrUnreachable = '{platform}响应太慢或连不上，请检查网络后再试。';
 
-String failNoFolders(String platform) => '这个账号在$platform还没有收藏夹，先去平台上建一个吧。';
+String failNetwork(String platform) =>
+    failSlowOrUnreachable.replaceAll('{platform}', platform);
+
+/// `fail.auth_expired_read_folders_period`：登录过期读不到收藏夹（带句号）。
+const String failAuthExpiredReadFoldersPeriod =
+    '{platform}的登录已过期，需要重新登录才能读收藏夹。';
+
+String failLoginExpired(String platform) =>
+    failAuthExpiredReadFoldersPeriod.replaceAll('{platform}', platform);
+
+/// `fail.rate_limited_30min_long`：平台限流（长版）。
+const String failRateLimited30minLong = '{platform}暂时限制了访问，请过 30 分钟再试，别连着重试。';
+
+String failRateLimited(String platform) =>
+    failRateLimited30minLong.replaceAll('{platform}', platform);
+
+/// `unit.no_folders_platform`：该平台还没有收藏夹。
+const String unitNoFoldersPlatform = '这个账号在{platform}还没有收藏夹，先去平台上建一个吧。';
+
+String failNoFolders(String platform) =>
+    unitNoFoldersPlatform.replaceAll('{platform}', platform);
+
+/// `unit.name_with_suffix`：同名单元加序号后缀。
+const String unitNameWithSuffix = '{name}（{suffix}）';
+
+/// `unit.row_platform_folder_count`：同步单元行副标题。
+const String unitRowPlatformFolderCount =
+    '{label} · {folderName} · {itemCount} 条';
+
+/// `sync.count_items`：收藏夹条数。
+const String syncCountItems = '{count} 条';
 
 // ── 数据模型 ───────────────────────────────────────────────────────
+
+/// 平台档位（#195 §2 的四档：面向用户的可用性）。
+///
+/// 与 #136 的技术三档不冲突：#136 说「能不能采」，这里说「我现在能不能用」。
+enum PlatformTier {
+  /// 可用：正常勾选与同步（B站、知乎）。
+  available,
+
+  /// 需真机：技术上能做，但只能在安卓应用内 WebView 里做（小红书）。
+  needDevice,
+
+  /// 需适配：接口存在，但需要本仓尚未实现的能力（小黑盒）。
+  needAdapter,
+
+  /// 不可行：用户登录态下也拿不到该列表（贴吧）。
+  unavailable,
+}
 
 enum SyncPlatform { bilibili, zhihu, xiaohongshu, xiaoheihe, tieba }
 
@@ -77,12 +244,61 @@ extension SyncPlatformInfo on SyncPlatform {
     }
   }
 
-  /// 贴吧采集档位为「不可行」，不可选。
-  bool get selectable => this != SyncPlatform.tieba;
+  /// 档位（#195 §3 逐平台写死）。
+  PlatformTier get tier {
+    switch (this) {
+      case SyncPlatform.bilibili:
+      case SyncPlatform.zhihu:
+        return PlatformTier.available;
+      case SyncPlatform.xiaohongshu:
+        return PlatformTier.needDevice;
+      case SyncPlatform.xiaoheihe:
+        return PlatformTier.needAdapter;
+      case SyncPlatform.tieba:
+        return PlatformTier.unavailable;
+    }
+  }
 
-  /// 小红书 / 小黑盒只有一条「全部收藏」，默认选中且不可取消。
-  bool get singleAllOnly =>
-      this == SyncPlatform.xiaohongshu || this == SyncPlatform.xiaoheihe;
+  /// 只有「可用」档能勾选（#195 §4.1）。
+  bool get selectable => tier == PlatformTier.available;
+
+  /// 档位角标文字（#206 的 key）。
+  String get tierBadge {
+    switch (tier) {
+      case PlatformTier.available:
+        return '';
+      case PlatformTier.needDevice:
+        return tierNeedDeviceBadge;
+      case PlatformTier.needAdapter:
+        return tierNeedAdapterBadge;
+      case PlatformTier.unavailable:
+        return tierUnavailableBadge;
+    }
+  }
+
+  /// 档位说明卡的原因正文（照引 #195 §5 / #206 的 key）。
+  ///
+  /// 小红书**按端取**：PC 行用 `tier.need_device.pc`（带「电脑上暂时不行」这个原因），
+  /// 安卓行用 `tier.need_device.android`（#195 §4.1 与 #202 §3.2 原本就是按端分行）。
+  String get tierExplanation =>
+      tierExplanationOn(isAndroid: Platform.isAndroid);
+
+  /// 按端取说明文案（`isAndroid` 可注入，测试用）。
+  String tierExplanationOn({required bool isAndroid}) {
+    switch (tier) {
+      case PlatformTier.available:
+        return '';
+      case PlatformTier.needDevice:
+        return isAndroid ? tierNeedDeviceAndroid : tierNeedDevicePc;
+      case PlatformTier.needAdapter:
+        return tierNeedAdapter;
+      case PlatformTier.unavailable:
+        return unitTiebaBlocked;
+    }
+  }
+
+  /// 说明卡标题里的「{condition}」。
+  String get tierCondition => tierBadge;
 }
 
 class PlatformFolder {
@@ -94,7 +310,13 @@ class PlatformFolder {
   final int count;
 }
 
-enum FolderLoadFailure { network, loginExpired, rateLimited, noFolders }
+enum FolderLoadFailure {
+  network,
+  loginExpired,
+  rateLimited,
+  noFolders,
+  unavailable
+}
 
 String folderFailureMessage(SyncPlatform platform, FolderLoadFailure failure) {
   switch (failure) {
@@ -106,6 +328,9 @@ String folderFailureMessage(SyncPlatform platform, FolderLoadFailure failure) {
       return failRateLimited(platform.label);
     case FolderLoadFailure.noFolders:
       return failNoFolders(platform.label);
+    case FolderLoadFailure.unavailable:
+      // 不可用档不是「失败」，是「这个平台现在用不了」：给档位说明，不给失败话术。
+      return platform.tierExplanation;
   }
 }
 
@@ -139,7 +364,10 @@ class SyncUnit {
   final int itemCount;
   final SyncUnitStatus status;
 
-  String get rowSubtitle => '${platform.label} · $folderName · $itemCount 条';
+  String get rowSubtitle => unitRowPlatformFolderCount
+      .replaceAll('{label}', platform.label)
+      .replaceAll('{folderName}', folderName)
+      .replaceAll('{itemCount}', '$itemCount');
 
   SyncUnit copyWith({int? itemCount, SyncUnitStatus? status}) => SyncUnit(
         id: id,
@@ -176,23 +404,113 @@ class UniqueConflict {
 class SaveUnitsResult {
   const SaveUnitsResult.saved(this.units)
       : conflicts = const <UniqueConflict>[],
-        lockChanged = false;
+        lockChanged = false,
+        unavailablePlatform = null;
 
   const SaveUnitsResult.conflicts(this.conflicts)
       : units = const <SyncUnit>[],
-        lockChanged = false;
+        lockChanged = false,
+        unavailablePlatform = null;
 
   const SaveUnitsResult.lockChanged()
       : units = const <SyncUnit>[],
         conflicts = const <UniqueConflict>[],
-        lockChanged = true;
+        lockChanged = true,
+        unavailablePlatform = null;
+
+  /// 保存前拦截：该平台档位不可用，**不创建单元**（#195 §4.2）。
+  const SaveUnitsResult.unavailable(this.unavailablePlatform)
+      : units = const <SyncUnit>[],
+        conflicts = const <UniqueConflict>[],
+        lockChanged = false;
 
   final List<SyncUnit> units;
   final List<UniqueConflict> conflicts;
   final bool lockChanged;
+
+  /// 被拦下的平台（不可用档）。
+  final SyncPlatform? unavailablePlatform;
 }
 
 // ── 仓库（内存态；测试可注入假实现）────────────────────────────────
+
+/// 按平台与 Cookie 提供适配器（测试可注入假适配器，不打真人账号）。
+typedef PlatformAdapterProvider = PlatformAdapter? Function(
+  SyncPlatform platform,
+  String cookie,
+);
+
+/// 生产默认的适配器提供方：真实 HTTP 取数。
+PlatformAdapter? defaultAdapterProvider(
+  SyncPlatform platform,
+  String cookie,
+  HttpTransport transport,
+) {
+  switch (platform) {
+    case SyncPlatform.bilibili:
+      return BilibiliAdapter(transport: transport, cookie: cookie);
+    case SyncPlatform.zhihu:
+      return ZhihuAdapter(transport: transport, cookie: cookie);
+    case SyncPlatform.xiaohongshu:
+    case SyncPlatform.xiaoheihe:
+    case SyncPlatform.tieba:
+      // 这三档本轮不可用，不给适配器（也就不会有任何请求）。
+      return null;
+  }
+}
+
+/// 按 #192 的适配器列出收藏夹。
+///
+/// **四种情形严格分开**（#195 §6.1；墨渊 2026-12-11 采纳的对照表）：
+/// - 不可用档 → **零请求**，直接给「不可用」，**不说「没有收藏夹」**；
+/// - 凭证缺失或过期 → `loginExpired`（登录提示），**与空列表分开**；
+/// - 限流 / 网络失败 → `rateLimited` / `network`；
+/// - 登录有效但没有收藏夹 → `noFolders`（中性提示）。
+Future<FolderLoadResult> loadFoldersWithAdapters(
+  SyncPlatform platform, {
+  required CredentialStore? credentials,
+  required PlatformAdapterProvider? provider,
+}) async {
+  if (!platform.selectable) {
+    return const FolderLoadResult.failed(FolderLoadFailure.unavailable);
+  }
+  if (credentials == null || provider == null) {
+    return const FolderLoadResult.failed(FolderLoadFailure.network);
+  }
+  final String? cookie = await credentials.loadCookie(platform.name);
+  if (cookie == null || cookie.isEmpty) {
+    // 没凭证：给登录提示，**不是**「还没有收藏夹」。
+    return const FolderLoadResult.failed(FolderLoadFailure.loginExpired);
+  }
+  final PlatformAdapter? adapter = provider(platform, cookie);
+  if (adapter == null) {
+    return const FolderLoadResult.failed(FolderLoadFailure.network);
+  }
+  final LoginStatus login = await adapter.checkLogin();
+  switch (login) {
+    case LoginStatus.notLoggedIn:
+      return const FolderLoadResult.failed(FolderLoadFailure.loginExpired);
+    case LoginStatus.riskControl:
+      return const FolderLoadResult.failed(FolderLoadFailure.rateLimited);
+    case LoginStatus.networkError:
+      return const FolderLoadResult.failed(FolderLoadFailure.network);
+    case LoginStatus.valid:
+      break;
+  }
+  final List<RemoteFolder> folders = await adapter.listFolders();
+  if (folders.isEmpty) {
+    return const FolderLoadResult.failed(FolderLoadFailure.noFolders);
+  }
+  return FolderLoadResult.folders(folders
+      .map((RemoteFolder folder) => PlatformFolder(
+            id: folder.id,
+            name: folder.name,
+            // 不显示平台给的条目数（墨渊 2026-12-11 裁定）：#213 实测平台自称 236、
+            // 它自己的列表只有 235，那个数字自己都跟列表对不上。
+            count: 0,
+          ))
+      .toList());
+}
 
 abstract class SyncUnitRepository {
   /// 乐观锁版本：打开弹窗时读到，保存时带回。
@@ -216,9 +534,17 @@ abstract class SyncUnitRepository {
 
 /// 内存态实现：B 站收藏夹走真实接口，其余平台按 #145 的降级表现。
 class InMemorySyncUnitRepository implements SyncUnitRepository {
-  InMemorySyncUnitRepository({ApiClient? client}) : _client = client;
+  InMemorySyncUnitRepository({
+    CredentialStore? credentials,
+    PlatformAdapterProvider? adapterProvider,
+    HttpTransport? transport,
+  })  : _credentials = credentials,
+        _adapterProvider = adapterProvider,
+        _transport = transport ?? const RealHttpTransport();
 
-  final ApiClient? _client;
+  final CredentialStore? _credentials;
+  final PlatformAdapterProvider? _adapterProvider;
+  final HttpTransport _transport;
   final List<SyncUnit> _units = <SyncUnit>[];
   int _version = 1;
   int _nextId = 1;
@@ -231,39 +557,16 @@ class InMemorySyncUnitRepository implements SyncUnitRepository {
       List<SyncUnit>.unmodifiable(_units);
 
   @override
-  Future<FolderLoadResult> loadFolders(SyncPlatform platform) async {
-    if (platform == SyncPlatform.tieba) {
-      return const FolderLoadResult.failed(FolderLoadFailure.noFolders);
-    }
-    if (platform.singleAllOnly) {
-      return FolderLoadResult.folders(<PlatformFolder>[
-        PlatformFolder(
-            id: '', name: '${platform.label} $unitAllFavoriteSuffix'),
-      ]);
-    }
-    if (platform != SyncPlatform.bilibili) {
-      return const FolderLoadResult.failed(FolderLoadFailure.noFolders);
-    }
-    final ApiClient? client = _client;
-    if (client == null) {
-      return const FolderLoadResult.failed(FolderLoadFailure.network);
-    }
-    try {
-      final List<Folder> folders =
-          await client.folders().timeout(const Duration(seconds: 15));
-      return FolderLoadResult.folders(folders
-          .map((Folder folder) => PlatformFolder(
-                id: '${folder.id}',
-                name: folder.title,
-                count: folder.mediaCount,
-              ))
-          .toList());
-    } on TimeoutException {
-      return const FolderLoadResult.failed(FolderLoadFailure.network);
-    } catch (_) {
-      return const FolderLoadResult.failed(FolderLoadFailure.network);
-    }
-  }
+  Future<FolderLoadResult> loadFolders(SyncPlatform platform) =>
+      loadFoldersWithAdapters(
+        platform,
+        credentials: _credentials,
+        provider: _provider,
+      );
+
+  PlatformAdapter? _provider(SyncPlatform platform, String cookie) =>
+      _adapterProvider?.call(platform, cookie) ??
+      defaultAdapterProvider(platform, cookie, _transport);
 
   @override
   Future<SaveUnitsResult> saveUnits(
@@ -272,6 +575,12 @@ class InMemorySyncUnitRepository implements SyncUnitRepository {
   }) async {
     if (expectedVersion != _version) {
       return const SaveUnitsResult.lockChanged();
+    }
+    // 保存前拦截：不可用档一律**不创建单元**（#195 §4.2）。
+    for (final UnitDraft draft in drafts) {
+      if (!draft.platform.selectable) {
+        return SaveUnitsResult.unavailable(draft.platform);
+      }
     }
     final List<UniqueConflict> conflicts = <UniqueConflict>[];
     for (final UnitDraft draft in drafts) {
@@ -308,7 +617,9 @@ class InMemorySyncUnitRepository implements SyncUnitRepository {
     String candidate = name;
     int suffix = 2;
     while (_units.any((SyncUnit unit) => unit.name == candidate)) {
-      candidate = '$name（$suffix）';
+      candidate = unitNameWithSuffix
+          .replaceAll('{name}', name)
+          .replaceAll('{suffix}', '$suffix');
       suffix++;
     }
     return candidate;
@@ -354,20 +665,40 @@ class InMemorySyncUnitRepository implements SyncUnitRepository {
 // ── 同步单元页 ─────────────────────────────────────────────────────
 
 class SyncUnitsPage extends StatefulWidget {
-  const SyncUnitsPage({super.key, required this.client, this.repository});
+  const SyncUnitsPage({
+    super.key,
+    required this.client,
+    this.repository,
+    this.credentials,
+    this.adapterProvider,
+    this.isAndroid,
+  });
 
   final ApiClient client;
 
-  /// 测试可注入；默认走内存仓库（B 站收藏夹拉真实接口）。
+  /// 测试可注入；默认走内存仓库（收藏夹按 #192 的适配器拉）。
   final SyncUnitRepository? repository;
+
+  /// 应用自己的凭证存储（默认仓库用它读各平台的 Cookie）。
+  final CredentialStore? credentials;
+
+  /// 适配器提供方（测试注入假适配器，不打真人账号）。
+  final PlatformAdapterProvider? adapterProvider;
+
+  /// 当前是否安卓端：小红书的说明文案**按端取**（#195 §4.1）。
+  /// 不填按运行平台判定；测试可注入。
+  final bool? isAndroid;
 
   @override
   State<SyncUnitsPage> createState() => _SyncUnitsPageState();
 }
 
 class _SyncUnitsPageState extends State<SyncUnitsPage> {
-  late final SyncUnitRepository _repository =
-      widget.repository ?? InMemorySyncUnitRepository(client: widget.client);
+  late final SyncUnitRepository _repository = widget.repository ??
+      InMemorySyncUnitRepository(
+        credentials: widget.credentials,
+        adapterProvider: widget.adapterProvider,
+      );
 
   List<SyncUnit> _units = <SyncUnit>[];
   bool _loading = true;
@@ -390,8 +721,10 @@ class _SyncUnitsPageState extends State<SyncUnitsPage> {
   Future<void> _openNewUnitDialog() async {
     final List<SyncUnit>? created = await showDialog<List<SyncUnit>>(
       context: context,
-      builder: (BuildContext context) =>
-          NewSyncUnitDialog(repository: _repository),
+      builder: (BuildContext context) => NewSyncUnitDialog(
+        repository: _repository,
+        isAndroid: widget.isAndroid,
+      ),
     );
     if (created == null || created.isEmpty || !mounted) return;
     // 保存后立即触发一次同步，再刷新列表。
@@ -468,7 +801,7 @@ class _SyncUnitsPageState extends State<SyncUnitsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('同步单元')),
+      appBar: AppBar(title: const Text(navSyncUnits)),
       floatingActionButton: FloatingActionButton(
         onPressed: _openNewUnitDialog,
         child: const Icon(Icons.add),
@@ -481,9 +814,9 @@ class _SyncUnitsPageState extends State<SyncUnitsPage> {
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
                       const Icon(Icons.repeat, size: 48),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppSpacing.s3),
                       const Text(unitEmptyTitle),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppSpacing.s3),
                       FilledButton(
                         onPressed: _openNewUnitDialog,
                         child: const Text(unitEmptyCta),
@@ -504,12 +837,12 @@ class _SyncUnitsPageState extends State<SyncUnitsPage> {
                         mainAxisSize: MainAxisSize.min,
                         children: <Widget>[
                           IconButton(
-                            tooltip: '编辑',
+                            tooltip: btnEdit,
                             icon: const Icon(Icons.edit),
                             onPressed: () => _rename(unit),
                           ),
                           IconButton(
-                            tooltip: '删除',
+                            tooltip: btnDelete,
                             icon: const Icon(Icons.delete),
                             onPressed: () => _delete(unit),
                           ),
@@ -524,12 +857,43 @@ class _SyncUnitsPageState extends State<SyncUnitsPage> {
 
 // ── 新建同步单元（五步）──────────────────────────────────────────
 
+/// 档位角标（#202 §2：列表行右侧角标）。
+class _TierBadge extends StatelessWidget {
+  const _TierBadge(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+      ),
+      child: Text(
+        text,
+        style:
+            TextStyle(fontSize: AppTextSize.sm, color: scheme.onSurfaceVariant),
+      ),
+    );
+  }
+}
+
 enum _NewUnitStep { platform, folders, select, name }
 
 class NewSyncUnitDialog extends StatefulWidget {
-  const NewSyncUnitDialog({super.key, required this.repository});
+  const NewSyncUnitDialog({
+    super.key,
+    required this.repository,
+    this.isAndroid,
+  });
 
   final SyncUnitRepository repository;
+
+  /// 当前是否安卓端：小红书的说明文案**按端取**（#195 §4.1）。
+  final bool? isAndroid;
 
   @override
   State<NewSyncUnitDialog> createState() => _NewSyncUnitDialogState();
@@ -547,6 +911,9 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
   Set<String> _selected = <String>{};
   bool _saving = false;
 
+  /// 保存前被拦下的平台（页顶横幅，#202 §4）。
+  SyncPlatform? _blockedPlatform;
+
   @override
   void dispose() {
     _nameController.dispose();
@@ -555,9 +922,8 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
 
   Future<void> _choosePlatform(SyncPlatform platform) async {
     if (!platform.selectable) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text(unitTiebaBlocked)),
-      );
+      // 不可用档：点开说明卡（#202 §3）。不进收藏夹步骤、**不发任何请求**。
+      await _showTierCard(platform);
       return;
     }
     setState(() {
@@ -585,15 +951,37 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
       }
       _folders = folders;
       _step = _NewUnitStep.select;
-      // 受限平台只有「全部收藏」，默认选中且不可取消。
-      if (platform.singleAllOnly) {
-        _selected = <String>{folders.first.id};
-      }
     });
   }
 
+  /// 不可用档的说明卡（#202 §3.1：标题 + 原因 + 可点的下一步 + 关闭）。
+  Future<void> _showTierCard(SyncPlatform platform) async {
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: Text(tierCardTitle
+            .replaceAll('{platform}', platform.label)
+            .replaceAll('{condition}', platform.tierCondition)),
+        content: Text(
+          platform.tierExplanationOn(
+            isAndroid: widget.isAndroid ?? Platform.isAndroid,
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text(tierActionGuide),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text(tierActionDismiss),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _toggleFolder(PlatformFolder folder) {
-    if (_platform?.singleAllOnly ?? false) return;
     setState(() {
       if (_selected.contains(folder.id)) {
         _selected.remove(folder.id);
@@ -668,11 +1056,26 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
 
   Future<void> _save(List<UnitDraft> drafts) async {
     if (_saving) return;
+    // 保存前拦截（#202 §4）：不可用档一律**不创建单元**，页顶横幅说明原因。
+    final List<SyncPlatform> blocked = drafts
+        .map((UnitDraft draft) => draft.platform)
+        .where((SyncPlatform platform) => !platform.selectable)
+        .toSet()
+        .toList();
+    if (blocked.isNotEmpty) {
+      setState(() => _blockedPlatform = blocked.first);
+      return;
+    }
     setState(() => _saving = true);
     final SaveUnitsResult result = await widget.repository
         .saveUnits(drafts, expectedVersion: _expectedVersion);
     if (!mounted) return;
     setState(() => _saving = false);
+    if (result.unavailablePlatform != null) {
+      // 仓库侧也兜了一道（不可用档不建单元）。
+      setState(() => _blockedPlatform = result.unavailablePlatform);
+      return;
+    }
     if (result.lockChanged) {
       await _showLockConflict(drafts);
       return;
@@ -740,7 +1143,7 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('新建同步单元'),
+      title: const Text(unitEmptyCta),
       content: SizedBox(
         width: 420,
         child: SingleChildScrollView(
@@ -748,6 +1151,7 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
+              _buildBlockedBanner(),
               _buildPlatformStep(),
               _buildFoldersStep(),
               _buildSelectStep(),
@@ -765,7 +1169,7 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
       return <Widget>[
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('取消'),
+          child: const Text(btnCancel),
         ),
       ];
     }
@@ -773,11 +1177,11 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
       return <Widget>[
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('取消'),
+          child: const Text(btnCancel),
         ),
         TextButton(
           onPressed: () => setState(() => _step = _NewUnitStep.platform),
-          child: const Text('返回'),
+          child: const Text(btnBack),
         ),
       ];
     }
@@ -785,11 +1189,11 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
       return <Widget>[
         TextButton(
           onPressed: () => setState(() => _step = _NewUnitStep.platform),
-          child: const Text('返回'),
+          child: const Text(btnBack),
         ),
         FilledButton(
           onPressed: _next,
-          child: const Text('下一步'),
+          child: const Text(btnNext),
         ),
       ];
     }
@@ -798,7 +1202,7 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
     return <Widget>[
       TextButton(
         onPressed: () => setState(() => _step = _NewUnitStep.select),
-        child: const Text('返回'),
+        child: const Text(btnBack),
       ),
       FilledButton(
         onPressed: _saving || !nameValid
@@ -810,21 +1214,62 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
                 height: 16,
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
-            : const Text('保存'),
+            : const Text(unitRenameSave),
       ),
     ];
   }
 
+  Widget _buildBlockedBanner() {
+    final SyncPlatform? blocked = _blockedPlatform;
+    if (blocked == null) return const SizedBox.shrink();
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Container(
+      key: const ValueKey<String>('tier-blocked-banner'),
+      margin: const EdgeInsets.only(bottom: AppSpacing.s3),
+      padding: const EdgeInsets.all(AppSpacing.s3),
+      decoration: BoxDecoration(
+        color: scheme.tertiaryContainer,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border(left: BorderSide(color: scheme.tertiary, width: 4)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Expanded(
+            child: Text(
+              tierBlockedBatch
+                  .replaceAll('{n}', '1')
+                  .replaceAll('{list}', blocked.label),
+              style: TextStyle(color: scheme.onTertiaryContainer),
+            ),
+          ),
+          IconButton(
+            tooltip: btnClose,
+            icon: const Icon(Icons.close),
+            onPressed: () => setState(() => _blockedPlatform = null),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildPlatformStep() {
     if (_step != _NewUnitStep.platform) return const SizedBox.shrink();
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: SyncPlatform.values.map((SyncPlatform platform) {
+        final bool enabled = platform.selectable;
         return ListTile(
           contentPadding: EdgeInsets.zero,
-          title: Text(platform.label),
-          subtitle: platform.selectable ? null : const Text('暂不支持'),
-          enabled: platform.selectable,
+          // 不可用档仍可点：点了弹说明卡（#202 §3.1「点它会看到说明卡」）。
+          enabled: true,
+          title: Text(
+            platform.label,
+            // 灰显（#195 §4.1）：不可用档标题用弱化色。
+            style: enabled ? null : TextStyle(color: scheme.onSurfaceVariant),
+          ),
+          trailing: enabled ? null : _TierBadge(platform.tierBadge),
           onTap: () => _choosePlatform(platform),
         );
       }).toList(),
@@ -835,7 +1280,7 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
     if (_step != _NewUnitStep.folders) return const SizedBox.shrink();
     if (_loadingFolders) {
       return const Padding(
-        padding: EdgeInsets.all(24),
+        padding: EdgeInsets.all(AppSpacing.s6),
         child: Center(child: CircularProgressIndicator()),
       );
     }
@@ -847,16 +1292,16 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Text(folderFailureMessage(platform, failure)),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.s3),
         if (failure == FolderLoadFailure.network)
           TextButton(
             onPressed: () => _choosePlatform(platform),
-            child: const Text('重试'),
+            child: const Text(btnRetryFolders),
           ),
         if (failure == FolderLoadFailure.loginExpired)
           TextButton(
             onPressed: () => _choosePlatform(platform),
-            child: const Text('重新登录'),
+            child: const Text(btnRelogin),
           ),
         // 平台限流：等待，不提供「立刻重试」按钮。
         // 收藏夹为空：中性提示，换平台（返回上一步即可）。
@@ -866,25 +1311,25 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
 
   Widget _buildSelectStep() {
     if (_step != _NewUnitStep.select) return const SizedBox.shrink();
-    final bool limited = _platform?.singleAllOnly ?? false;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        if (!limited)
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _selected.length == _folders.length,
-            onChanged: (bool? _) => _toggleAll(),
-            title: const Text('全选'),
-          ),
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          value: _selected.length == _folders.length,
+          onChanged: (bool? _) => _toggleAll(),
+          title: const Text(btnSelectAll),
+        ),
         for (final PlatformFolder folder in _folders)
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             value: _selected.contains(folder.id),
             onChanged: (bool? _) => _toggleFolder(folder),
             title: Text(folder.name),
-            subtitle: folder.count > 0 ? Text('${folder.count} 条') : null,
+            subtitle: folder.count > 0
+                ? Text(syncCountItems.replaceAll('{count}', '${folder.count}'))
+                : null,
           ),
       ],
     );

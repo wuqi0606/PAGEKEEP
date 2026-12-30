@@ -118,3 +118,9 @@ class AppDensity {
   static const double pcCardGap = 8;
   static const double androidCardGap = 10;
 }
+
+/// focus 环令牌（像素量）：外环宽度与偏移
+class AppFocus {
+  static const double ringWidth = 2;
+  static const double ringOffset = 2;
+}

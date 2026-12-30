@@ -114,6 +114,36 @@ void main() {
   });
 
   test('导入：合法备份合并，重复导入全部跳过', () async {
+    // 这一份备份必须是**合法的**（#169 §7.1 的 E6：条目不能缺必填字段）。
+    // 原来的夹具只写了 `{'id': 'a'}`，那是**非法**备份——#201 补上 E6 校验后
+    // 它会被正确拒绝。这里补齐必填字段，测试的意图（合法备份 → 合并 →
+    // 再导一次全部跳过）保持不变。
+    Map<String, Object?> legalItem(String id) => <String, Object?>{
+          'id': id,
+          'contentKey': 'platform:$id',
+          'sourceType': 'favorite',
+          'platform': 'bilibili',
+          'nativeId': id,
+          'title': '标题 $id',
+          'summary': null,
+          'url': 'https://www.bilibili.com/video/$id',
+          'jumpUrl': 'https://www.bilibili.com/video/$id',
+          'coverUrl': null,
+          'authorName': null,
+          'authorUrl': null,
+          'collectedAt': null,
+          'timeConfidence': 'unknown',
+          'sourceFolderId': null,
+          'sourceFolderName': null,
+          'tags': <String>[],
+          'note': null,
+          'status': 'available',
+          'favoriteState': 'on',
+          'likeState': 'unknown',
+          'importedAt': '2026-12-11T15:40:00+08:00',
+          'lastSeenAt': '2026-12-11T15:40:00+08:00',
+        };
+
     final Map<String, Object?> doc = <String, Object?>{
       'schemaVersion': 1,
       'appVersion': '2.0.10',
@@ -127,8 +157,8 @@ void main() {
         'syncUnits': 0,
       },
       'items': <Map<String, Object?>>[
-        <String, Object?>{'id': 'a'},
-        <String, Object?>{'id': 'b'},
+        legalItem('a'),
+        legalItem('b'),
       ],
       'tags': <dynamic>[],
       'collections': <dynamic>[],

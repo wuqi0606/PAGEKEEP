@@ -1,24 +1,36 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 
 import 'api.dart';
 import 'data_privacy.dart';
 import 'db.dart';
+import 'http_transport.dart';
 import 'models.dart';
 import 'notifications.dart';
+import 'search.dart';
 import 'settings_storage.dart';
 import 'storage.dart';
+import 'sync_pipeline.dart';
 import 'sync_units.dart';
 import 'tag_management.dart';
 import 'trash.dart';
+import 'ui/theme/app_theme.dart';
 import 'ui.dart';
 
 /// V2 入口：装配存储、客户端与书库，交给启动分流决定进登录页还是外壳。
+///
+/// 应用标题 `nav.inbox`「收藏箱」直接用 [ui.dart] 的 `navInbox`——同一个键
+/// 只留一条声明路径，不在两个文件里各写一份字面量。
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final Library library = await Library.openDefault();
+  final AccountStorage storage = AccountStorage();
+  // 书库要拿到同一个凭证存储：同步单元页靠它读各平台的 Cookie 才能列出收藏夹。
+  final Library library = await Library.openDefault(credentials: storage);
   runApp(
     AppRoot(
-      storage: AccountStorage(),
+      storage: storage,
       client: ApiClient(),
       library: library,
     ),
@@ -41,18 +53,10 @@ class AppRoot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: '收藏箱',
+      title: navInbox,
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorSchemeSeed: Colors.orange,
-        useMaterial3: true,
-        brightness: Brightness.light,
-      ),
-      darkTheme: ThemeData(
-        colorSchemeSeed: Colors.orange,
-        useMaterial3: true,
-        brightness: Brightness.dark,
-      ),
+      theme: buildCmpLightTheme(),
+      darkTheme: buildCmpDarkTheme(),
       home: StartupGate(storage: storage, client: client, library: library),
     );
   }
@@ -73,6 +77,7 @@ class StartupGate extends StatefulWidget {
     this.tagRepository,
     this.dataPrivacyController,
     this.library,
+    this.libraryPath,
   });
 
   final AccountStorage storage;
@@ -97,6 +102,9 @@ class StartupGate extends StatefulWidget {
   /// 书库（SQLite）；为空时测试用内存实现兜底。
   final Library? library;
 
+  /// 库文件路径（导入前拿来做文件级备份）。
+  final String? libraryPath;
+
   @override
   State<StartupGate> createState() => _StartupGateState();
 }
@@ -117,16 +125,74 @@ class _StartupGateState extends State<StartupGate> {
   late final TagRepository _tagRepository =
       widget.tagRepository ?? InMemoryTagRepository();
   late final DataPrivacyController _dataPrivacyController =
-      widget.dataPrivacyController ?? InMemoryDataPrivacyController();
+      widget.dataPrivacyController ?? _defaultDataPrivacyController();
 
-  /// 默认加载器：从平台拉取后写入书库，再返回给收藏箱（真实落库路径）。
+  /// 数据与隐私页的默认控制器：**有真实库就用真实实现**（导出落真实文件、
+  /// 导入写真实库、统计走真实表）；没有库时才退回内存桩（测试用）。
+  DataPrivacyController _defaultDataPrivacyController() {
+    final Library? library = widget.library;
+    if (library == null) return InMemoryDataPrivacyController();
+    return SqliteDataPrivacyController(
+      db: library.db,
+      backupDirectory: _backupDirectory(),
+      dbPath: library.path,
+    );
+  }
+
+  /// 导出目录：库文件旁边的 backups 子目录。
+  Directory _backupDirectory() {
+    final Library? library = widget.library;
+    final String base =
+        library?.path ?? p.join(Directory.current.path, libraryFileName);
+    return Directory(p.join(p.dirname(base), 'backups'));
+  }
+
+  /// 收藏箱的数据层检索（#221）：按关键词查库，返回条数与命中总数。
+  Future<SearchOutcome> _searchEntries(String keyword) async {
+    final Library? library = widget.library;
+    if (library == null) {
+      final List<FavEntry> entries = await widget.client.favoriteEntries();
+      return SearchOutcome(
+        entries:
+            entries.where((FavEntry entry) => entry.matches(keyword)).toList(),
+        totalCount: entries.length,
+        returnedCount: entries.length,
+        truncatedByResultLimit: false,
+        truncatedByScanLimit: false,
+      );
+    }
+    return searchItems(library.db, keyword);
+  }
+
+  /// 详情页改标题（#232）：按行主键更新，**返回受影响行数**。
+  ///
+  /// 没有库时返回 0（改不动），调用方据此判失败、不假装成功。
+  Future<int> _renameItemTitle(String rowId, String newTitle) async {
+    final Library? library = widget.library;
+    if (library == null) return 0;
+    return library.items.updateItemTitle(rowId, newTitle);
+  }
+
+  /// 默认加载器：按已登录的平台跑真实同步管线（拉取 + 按 #179 写进真实库），
+  /// 再把库里的条目返回给收藏箱。
+  ///
+  /// 凭证只从应用自己的凭证存储取（登录页粘贴的那份），不读人工验收用的凭证目录。
   Future<List<FavEntry>> _loadEntriesFromLibrary() async {
     final Library? library = widget.library;
     if (library == null) {
       return widget.client.favoriteEntries();
     }
-    final List<FavEntry> entries = await widget.client.favoriteEntries();
-    await library.items.saveAll(entries);
+    try {
+      final SyncCoordinator coordinator = SyncCoordinator(
+        credentials: widget.storage,
+        store: library.syncStore,
+        transport: const RealHttpTransport(),
+      );
+      await coordinator.runAll();
+    } catch (_) {
+      // 同步这一步出问题也要让用户看到库里已有的条目，所以这里不把异常抛给页面。
+      // 平台侧的登录失效与网络失败由管线自己记进批次，不走异常。
+    }
     return library.items.loadAll();
   }
 
@@ -202,6 +268,9 @@ class _StartupGateState extends State<StartupGate> {
           _loggedIn = false;
           _loginError = null;
         }),
+        linkAddRepository: widget.library?.linkAdd,
+        searchEntries: _searchEntries,
+        renameItemTitle: _renameItemTitle,
       );
     }
     return LoginPage(

@@ -17,14 +17,36 @@ const String toastNotifOn = '通知已开启';
 const String toastNotifOff = '已关闭通知';
 const String notifResultGone = '这次同步的结果已过期，已回到收藏箱';
 
-String notifDone(String platform, int count) => '同步完成 · $platform 新增 $count 条';
+/// `nav.notifications`：通知设置页标题。
+const String navNotifications = '通知设置';
 
-String notifDoneMerged(int units, int count) =>
-    '同步完成 · $units 个单元 · 共 $count 条';
+// ── #252：带占位符的文案常量（值逐字等于 copy/ui-strings.json 的登记文案）──
 
-String notifFail(String platform) => '同步失败 · $platform，点开查看原因';
+/// `notif.sync_done_platform`：单平台同步完成通知。
+const String notifSyncDonePlatform = '同步完成 · {platform} 新增 {count} 条';
 
-String notifFailMerged(int units) => '同步失败 · $units 个单元，点开查看原因';
+String notifDone(String platform, int count) => notifSyncDonePlatform
+    .replaceAll('{platform}', platform)
+    .replaceAll('{count}', '$count');
+
+/// `notif.sync_done_units`：多单元同步完成通知。
+const String notifSyncDoneUnits = '同步完成 · {units} 个单元 · 共 {count} 条';
+
+String notifDoneMerged(int units, int count) => notifSyncDoneUnits
+    .replaceAll('{units}', '$units')
+    .replaceAll('{count}', '$count');
+
+/// `notif.sync_fail_platform`：单平台同步失败通知。
+const String notifSyncFailPlatform = '同步失败 · {platform}，点开查看原因';
+
+String notifFail(String platform) =>
+    notifSyncFailPlatform.replaceAll('{platform}', platform);
+
+/// `notif.sync_fail_units`：多单元同步失败通知。
+const String notifSyncFailUnits = '同步失败 · {units} 个单元，点开查看原因';
+
+String notifFailMerged(int units) =>
+    notifSyncFailUnits.replaceAll('{units}', '$units');
 
 // ── 权限 ───────────────────────────────────────────────────────────
 
@@ -392,7 +414,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
   Widget build(BuildContext context) {
     final bool denied = _permission == NotificationPermission.denied;
     return Scaffold(
-      appBar: AppBar(title: const Text('通知设置')),
+      appBar: AppBar(title: const Text(navNotifications)),
       body: ListView(
         children: <Widget>[
           SwitchListTile(

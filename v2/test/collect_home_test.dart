@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:bookmarkhub_android/api.dart';
+import 'package:bookmarkhub_android/link_add.dart';
 import 'package:bookmarkhub_android/models.dart';
 import 'package:bookmarkhub_android/ui.dart';
 
@@ -91,7 +92,8 @@ void main() {
     expect(find.text('带封面的条目'), findsOneWidget);
     expect(find.text('B站 · 学习 · 2026-12-01 09:30'), findsOneWidget);
     // 缺标题、缺来源夹、缺时间的降级显示，不报错、不空行。
-    expect(find.text('未命名内容'), findsOneWidget);
+    // 占位文案本轮统一为「（无标题）」（#232 把旧的「未命名内容」改掉）。
+    expect(find.text(itemPlaceholderTitle), findsOneWidget);
     expect(find.text('B站 · 未分类 · 时间未知'), findsOneWidget);
     // 无缩略图用占位块。
     expect(find.byIcon(Icons.image), findsNWidgets(2));

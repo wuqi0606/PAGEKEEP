@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'ui/theme/tokens.dart';
 
 // ── 文案（逐字照 #149《回收站与设置存储业务口径及文案》）──────────
 
@@ -13,12 +14,25 @@ const String dialogLogoutTitle = '退出登录？';
 const String dialogLogoutCancel = '取消';
 const String btnLogoutConfirm = '退出并删除凭证';
 
-String setRedetectOk(String time) => '检测正常 · 上次检测 $time';
+// ── #252：带占位符的文案常量（值逐字等于 copy/ui-strings.json 的登记文案）──
 
-String failRedetect(String reason) => '检测失败：$reason';
+/// `diag.check_ok`：检测通过时的说明。
+const String diagCheckOk = '检测正常 · 上次检测 {time}';
+
+String setRedetectOk(String time) => diagCheckOk.replaceAll('{time}', time);
+
+/// `fail.check_reason`：检测失败原因前缀。
+const String failCheckReason = '检测失败：{reason}';
+
+String failRedetect(String reason) =>
+    failCheckReason.replaceAll('{reason}', reason);
+
+/// `unit.logout_clear_note`：退出登录对话框正文。
+const String unitLogoutClearNote =
+    '只清本机的 {platform} 登录凭证，本地收藏、标签与设置保留；重新登录后可继续同步。';
 
 String dialogLogoutBody(String platform) =>
-    '只清本机的 $platform 登录凭证，本地收藏、标签与设置保留；重新登录后可继续同步。';
+    unitLogoutClearNote.replaceAll('{platform}', platform);
 
 // ── 存储设置仓库（D5：数据层不支持迁移时入口隐藏）────────────────
 
@@ -112,7 +126,8 @@ class _StorageCardState extends State<StorageCard> {
   Widget build(BuildContext context) {
     final DateTime? last = widget.repository.lastCheckedAt;
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      margin: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.s4, vertical: AppSpacing.s2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -124,7 +139,8 @@ class _StorageCardState extends State<StorageCard> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.s4, AppSpacing.s0, AppSpacing.s4, AppSpacing.s2),
             child: Wrap(
               spacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -143,11 +159,13 @@ class _StorageCardState extends State<StorageCard> {
           ),
           if (widget.repository.readonly)
             const Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+              padding: EdgeInsets.fromLTRB(
+                  AppSpacing.s4, AppSpacing.s0, AppSpacing.s4, AppSpacing.s2),
               child: Text(setLocationReadonly),
             ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.s4, AppSpacing.s0, AppSpacing.s4, AppSpacing.s3),
             child: Text(
               _detecting
                   ? setRedetectRunning

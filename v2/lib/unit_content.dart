@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'ui/theme/tokens.dart';
 
 // ── 文案（逐字照 #155《条目详情三tab与内容浏览业务口径》）────────
 
@@ -13,21 +14,64 @@ const String btnRelogin = '重新登录';
 const String refreshRunning = '正在刷新…';
 const String toastRefreshOk = '已是最新';
 
-String toastRefreshUpdated(int added) => '已刷新 · 新增 $added 条';
+// ── 本文件界面用到的通用文案键（#241 收口：界面中文一律按名引用）──────────
 
-String failRefresh(String reason) => '刷新失败：$reason';
+/// `btn.retry`：加载失败后的重试。
+const String btnRetry = '重试';
 
-String failFoldersNetwork(String platform) => '连不上$platform，检查网络后再试';
+/// `unit.my_folders`：我的收藏夹页标题。
+const String unitMyFolders = '我的收藏夹';
 
-String failFoldersLogin(String platform) => '$platform 的登录已过期，需要重新登录才能读收藏夹';
+// ── #252：带占位符的文案常量（值逐字等于 copy/ui-strings.json 的登记文案）──
 
-String failFoldersLimit(String platform) => '$platform 暂时限制了访问，请过 30 分钟再试';
+/// `unit.refreshed`：刷新成功提示。
+const String unitRefreshed = '已刷新 · 新增 {added} 条';
+
+String toastRefreshUpdated(int added) =>
+    unitRefreshed.replaceAll('{added}', '$added');
+
+/// `fail.refresh_reason`：刷新失败原因前缀。
+const String failRefreshReason = '刷新失败：{reason}';
+
+String failRefresh(String reason) =>
+    failRefreshReason.replaceAll('{reason}', reason);
+
+/// `fail.unreachable_check_network`：连不上平台。
+const String failUnreachableCheckNetwork = '连不上{platform}，检查网络后再试';
+
+String failFoldersNetwork(String platform) =>
+    failUnreachableCheckNetwork.replaceAll('{platform}', platform);
+
+/// `fail.auth_expired_read_folders`：登录过期读不到收藏夹。
+const String failAuthExpiredReadFolders = '{platform} 的登录已过期，需要重新登录才能读收藏夹';
+
+String failFoldersLogin(String platform) =>
+    failAuthExpiredReadFolders.replaceAll('{platform}', platform);
+
+/// `fail.rate_limited_30min_polite`：平台限流（客气版）。
+const String failRateLimited30minPolite = '{platform} 暂时限制了访问，请过 30 分钟再试';
+
+String failFoldersLimit(String platform) =>
+    failRateLimited30minPolite.replaceAll('{platform}', platform);
+
+/// `fail.folder_structure_changed_detail`：平台收藏夹结构变了。
+const String failFolderStructureChangedDetail =
+    '{platform} 的收藏夹结构变了，我们这边需要适配。这不是你的网络问题';
 
 String failFoldersChanged(String platform) =>
-    '$platform 的收藏夹结构变了，我们这边需要适配。这不是你的网络问题';
+    failFolderStructureChangedDetail.replaceAll('{platform}', platform);
 
-String pageIndicator(int page, int? total) =>
-    total == null ? '第 $page 页' : '第 $page/$total 页';
+/// `unit.pager_page`：分页指示（无总数）。
+const String unitPagerPage = '第 {page} 页';
+
+/// `unit.pager_page_total`：分页指示（带总数）。
+const String unitPagerPageTotal = '第 {page}/{total} 页';
+
+String pageIndicator(int page, int? total) => total == null
+    ? unitPagerPage.replaceAll('{page}', '$page')
+    : unitPagerPageTotal
+        .replaceAll('{page}', '$page')
+        .replaceAll('{total}', '$total');
 
 /// 列表失败四类（判定顺序：登录失效 → 无网络 → 平台限流 → 平台改版）。
 enum FoldersFailure { login, network, limited, changed }
@@ -198,7 +242,7 @@ class _UnitContentPageState extends State<UnitContentPage> {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Text(emptyUnitTitle),
-            SizedBox(height: 8),
+            SizedBox(height: AppSpacing.s2),
             Text(emptyUnitDesc),
           ],
         ),
@@ -216,7 +260,8 @@ class _UnitContentPageState extends State<UnitContentPage> {
   Widget _buildPager(BuildContext context) {
     final bool atEnd = !_hasNext;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.s4, vertical: AppSpacing.s2),
       child: Row(
         children: <Widget>[
           TextButton(
@@ -248,7 +293,7 @@ class _UnitContentPageState extends State<UnitContentPage> {
     return Container(
       width: double.infinity,
       color: scheme.errorContainer,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpacing.s3),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -256,7 +301,7 @@ class _UnitContentPageState extends State<UnitContentPage> {
             failure.message(widget.platform),
             style: TextStyle(color: scheme.onErrorContainer),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.s1),
           Wrap(
             spacing: 8,
             children: <Widget>[
@@ -264,7 +309,7 @@ class _UnitContentPageState extends State<UnitContentPage> {
                   failure == FoldersFailure.changed)
                 TextButton(
                   onPressed: () => _load(_requestedPage),
-                  child: const Text('重试'),
+                  child: const Text(btnRetry),
                 ),
               if (failure == FoldersFailure.login)
                 TextButton(
@@ -381,12 +426,12 @@ class _MyFoldersPageState extends State<MyFoldersPage> {
     }
     if (_failure != null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('我的收藏夹')),
+        appBar: AppBar(title: const Text(unitMyFolders)),
         body: _buildFailureView(context, _failure!),
       );
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('我的收藏夹')),
+      appBar: AppBar(title: const Text(unitMyFolders)),
       body: RefreshIndicator(
         onRefresh: _refresh,
         child: ListView(
@@ -394,11 +439,11 @@ class _MyFoldersPageState extends State<MyFoldersPage> {
           children: <Widget>[
             if (_refreshing)
               const Padding(
-                padding: EdgeInsets.all(8),
+                padding: EdgeInsets.all(AppSpacing.s2),
                 child: Column(
                   children: <Widget>[
                     LinearProgressIndicator(),
-                    SizedBox(height: 4),
+                    SizedBox(height: AppSpacing.s1),
                     Text(refreshRunning),
                   ],
                 ),
@@ -416,7 +461,7 @@ class _MyFoldersPageState extends State<MyFoldersPage> {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppSpacing.s6),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
@@ -425,7 +470,7 @@ class _MyFoldersPageState extends State<MyFoldersPage> {
               textAlign: TextAlign.center,
               style: TextStyle(color: scheme.onSurface),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.s3),
             Wrap(
               spacing: 8,
               children: <Widget>[
@@ -433,7 +478,7 @@ class _MyFoldersPageState extends State<MyFoldersPage> {
                     failure == FoldersFailure.changed)
                   FilledButton(
                     onPressed: _load,
-                    child: const Text('重试'),
+                    child: const Text(btnRetry),
                   ),
                 if (failure == FoldersFailure.login)
                   FilledButton(
@@ -458,7 +503,7 @@ class _MyFoldersPageState extends State<MyFoldersPage> {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Container(
       color: scheme.errorContainer,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpacing.s3),
       child: Row(
         children: <Widget>[
           Expanded(
@@ -469,7 +514,7 @@ class _MyFoldersPageState extends State<MyFoldersPage> {
           ),
           TextButton(
             onPressed: _refresh,
-            child: const Text('重试'),
+            child: const Text(btnRetry),
           ),
         ],
       ),

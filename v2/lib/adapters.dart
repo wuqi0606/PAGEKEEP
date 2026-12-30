@@ -1,0 +1,574 @@
+import 'dart:io';
+
+import 'http_transport.dart';
+
+/// 登录态判定四档（业务口径 #138 §6）。
+enum LoginStatus { valid, notLoggedIn, riskControl, networkError }
+
+/// 平台标识（schema 的 platform 枚举值）。
+const String platformBilibili = 'bilibili';
+const String platformZhihu = 'zhihu';
+
+/// 标题占位文案。
+///
+/// #179 §6.1 规定「title 为空但 url 非空」时用占位 `item.placeholder_title`「（无标题）」；
+/// #142 §3.4 对知乎写的是「未命名内容」。本卡按主理人委托的 #179 §6 执行，
+/// 并在交单里标出这处文档漂移。两份文档都要求同时打 `extra.titleMissing`。
+const String placeholderTitle = '（无标题）';
+
+/// 端内跳转地址（#142 §5）。
+///
+/// 电脑端直接用网页地址；安卓端优先 APP scheme（未装 App 时由界面回退到 `url`）。
+/// 五条 scheme 都还没有真机验证（#142 §5.2 红线），所以只在安卓端启用。
+String buildJumpUrl({
+  required String platform,
+  required String nativeId,
+  required String url,
+  required bool isAndroid,
+}) {
+  if (!isAndroid) return url;
+  switch (platform) {
+    case 'bilibili':
+      return 'bilibili://video/$nativeId';
+    case 'zhihu':
+      return 'zhihu://answers/$nativeId';
+  }
+  return url;
+}
+
+/// 秒级时间戳 → ISO 8601 带时区（UTC，`Z` 后缀）。
+String formatEpochSeconds(int seconds) =>
+    DateTime.fromMillisecondsSinceEpoch(seconds * 1000, isUtc: true)
+        .toIso8601String();
+
+/// 平台给的收藏时间 → ISO 8601 带时区。
+///
+/// 两种形态都见过：知乎给 ISO 8601 原值（#136 §4.4.2 实测「ISO 8601 带时区」），
+/// B 站给秒级时间戳。已是带时区的 ISO 就原样保留（#142「不做格式重排」）。
+String? formatPlatformTime(Object? raw) {
+  if (raw is int) return formatEpochSeconds(raw);
+  if (raw is String) {
+    final String trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    final DateTime? parsed = DateTime.tryParse(trimmed);
+    if (parsed == null) {
+      final int? epoch = int.tryParse(trimmed);
+      return epoch == null ? null : formatEpochSeconds(epoch);
+    }
+    if (_hasTimezone(trimmed)) return trimmed;
+    // 没有时区信息的字符串按 UTC 处理，补上 `Z` 让格式统一。
+    return parsed.toUtc().toIso8601String();
+  }
+  return null;
+}
+
+bool _hasTimezone(String value) {
+  if (value.endsWith('Z') || value.endsWith('z')) return true;
+  final int timeSep = value.indexOf('T');
+  if (timeSep < 0) return false;
+  final String tail = value.substring(timeSep);
+  return tail.contains('+') || (tail.lastIndexOf('-') > 0);
+}
+
+/// 按 #142 映射后的统一条目（写库之前）。
+class PlatformItem {
+  const PlatformItem({
+    required this.platform,
+    required this.nativeId,
+    required this.sourceType,
+    required this.title,
+    required this.url,
+    required this.jumpUrl,
+    this.summary,
+    this.coverUrl,
+    this.authorName,
+    this.authorUrl,
+    this.collectedAt,
+    this.timeConfidence = 'unknown',
+    this.sourceFolderId,
+    this.sourceFolderName,
+    this.status = 'available',
+    this.favoriteState = 'on',
+    this.likeState = 'unknown',
+    this.extra = const <String, Object?>{},
+  });
+
+  final String platform;
+  final String nativeId;
+  final String sourceType;
+  final String title;
+  final String url;
+  final String jumpUrl;
+  final String? summary;
+  final String? coverUrl;
+  final String? authorName;
+  final String? authorUrl;
+  final String? collectedAt;
+  final String timeConfidence;
+  final String? sourceFolderId;
+  final String? sourceFolderName;
+  final String status;
+  final String favoriteState;
+  final String likeState;
+  final Map<String, Object?> extra;
+
+  /// #142 §2：`id` = 平台:平台内ID:来源类型。
+  String get id => '$platform:$nativeId:$sourceType';
+
+  /// #142 §2：`contentKey` = 平台:平台内ID。
+  String get contentKey => '$platform:$nativeId';
+}
+
+/// 平台收藏夹（平台接口返回的那一份）。
+///
+/// 名字与 `sync_units.dart` 的 `PlatformFolder`（界面用的那份）刻意区分开，
+/// 免得同一个仓里两个同名类各说各话。
+class RemoteFolder {
+  const RemoteFolder({
+    required this.id,
+    required this.name,
+    this.count = 0,
+    this.isPublic,
+  });
+
+  final String id;
+  final String name;
+
+  /// 收藏夹内条目数（平台侧计数）。
+  final int count;
+
+  /// 是否公开（知乎收藏夹有 `is_public`；其它平台没有这个概念）。
+  final bool? isPublic;
+}
+
+/// 一页取数的结果：本页条目与「还有没有下一页」。
+class FetchPage {
+  const FetchPage({required this.items, this.hasMore = false});
+
+  final List<PlatformItem> items;
+  final bool hasMore;
+}
+
+/// 平台适配器：登录态 → 收藏夹列表 → 夹内条目。
+abstract class PlatformAdapter {
+  /// 平台标识（schema 枚举值）。
+  String get platform;
+
+  /// 展示用平台名。
+  String get label;
+
+  /// 登录必需的 Cookie 字段（#138 §4 逐平台）。
+  List<String> get requiredCookieKeys;
+
+  /// 登录态校验。
+  Future<LoginStatus> checkLogin();
+
+  /// 收藏夹列表。
+  Future<List<RemoteFolder>> listFolders();
+
+  /// 取一页夹内条目（`page` 从 1 开始）。
+  ///
+  /// 分页交给调用者，是为了按 #159 §4.1 的「连续 2 页无变更即停」控制扫描深度。
+  Future<FetchPage> fetchPage(RemoteFolder folder, int page);
+
+  /// 夹内条目（已按 #142 映射）；一路翻到没有下一页。
+  Future<List<PlatformItem>> fetchItems(RemoteFolder folder) async {
+    final List<PlatformItem> items = <PlatformItem>[];
+    for (int page = 1; page <= maxPagesPerSync; page++) {
+      final FetchPage result = await fetchPage(folder, page);
+      items.addAll(result.items);
+      if (!result.hasMore) break;
+      if (items.length >= maxItemsPerSync) break;
+    }
+    return items;
+  }
+
+  /// 一次同步最多拉多少条（#159 §2.1 的 1,000 条上限）。
+  int get maxItemsPerSync => 1000;
+
+  /// 一次同步最多翻多少页（#159 §2.1 的 50 页上限）。
+  int get maxPagesPerSync => 50;
+}
+
+// ── B 站 ────────────────────────────────────────────────────────────
+
+/// B 站适配器：登录态（nav）→ 收藏夹列表 → 夹内分页。
+///
+/// 端点与字段口径来自 #189 实测与 #142 §3.3：
+/// 收藏夹 `x/v3/fav/folder/created/list-all`，夹内 `x/v3/fav/resource/list`，
+/// 条目字段 `bvid` / `title` / `cover` / `upper.name` / `upper.mid` / `intro` /
+/// `fav_time` / `attr`。
+class BilibiliAdapter extends PlatformAdapter {
+  BilibiliAdapter({
+    required this.transport,
+    required this.cookie,
+    bool? isAndroid,
+  }) : isAndroid = isAndroid ?? Platform.isAndroid;
+
+  final HttpTransport transport;
+  final String cookie;
+  final bool isAndroid;
+
+  /// 登录用户的 mid（收藏夹列表端点要它）。
+  int? _mid;
+
+  static const String _referer = 'https://www.bilibili.com/';
+  static const String _ua =
+      'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) '
+      'Chrome/128.0.0.0 Mobile Safari/537.36';
+
+  @override
+  String get platform => 'bilibili';
+
+  @override
+  String get label => 'B站';
+
+  @override
+  List<String> get requiredCookieKeys => const <String>['SESSDATA'];
+
+  Map<String, String> get _headers => <String, String>{
+        'Referer': _referer,
+        'User-Agent': _ua,
+        if (cookie.isNotEmpty) 'Cookie': cookie,
+      };
+
+  @override
+  Future<LoginStatus> checkLogin() async {
+    final HttpTextResponse? response = await _get(
+      Uri.parse('https://api.bilibili.com/x/web-interface/nav'),
+    );
+    if (response == null) return LoginStatus.networkError;
+    final Map<String, dynamic>? body = decodeObject(response.body);
+    final Object? code = body?['code'];
+    if (code is int) {
+      if (code == 0) {
+        _mid = _midFrom(body);
+        return LoginStatus.valid;
+      }
+      if (code == -101) return LoginStatus.notLoggedIn;
+      // -412 / -509 是风控码，不能当成登录过期（#138 §4.3.3）。
+      if (code == -412 || code == -509) return LoginStatus.riskControl;
+    }
+    if (response.statusCode == 401) return LoginStatus.notLoggedIn;
+    if (response.statusCode == 403) return LoginStatus.riskControl;
+    return LoginStatus.networkError;
+  }
+
+  /// nav 响应里的登录用户 mid。
+  static int? _midFrom(Map<String, dynamic>? body) {
+    final Object? data = body?['data'];
+    if (data is! Map<String, dynamic>) return null;
+    final Object? mid = data['mid'];
+    if (mid is int) return mid;
+    return int.tryParse('$mid');
+  }
+
+  @override
+  Future<List<RemoteFolder>> listFolders() async {
+    // 收藏夹列表端点要 `up_mid={mid}`：传 0 会被平台拒（实测返回 code=-400）。
+    final int? mid = _mid ?? await _fetchMid();
+    if (mid == null) return const <RemoteFolder>[];
+    final HttpTextResponse? response = await _get(
+      Uri.parse(
+        'https://api.bilibili.com/x/v3/fav/folder/created/list-all?up_mid=$mid',
+      ),
+    );
+    if (response == null) return const <RemoteFolder>[];
+    final Map<String, dynamic>? body = decodeObject(response.body);
+    if (body?['code'] != 0) return const <RemoteFolder>[];
+    final Map<String, dynamic>? data = body?['data'] as Map<String, dynamic>?;
+    final List<Object?> list = decodeList(data?['list']);
+    final List<RemoteFolder> folders = <RemoteFolder>[];
+    for (final Object? raw in list) {
+      if (raw is! Map<String, dynamic>) continue;
+      final String id = asText(raw['id']);
+      if (id.isEmpty) continue;
+      folders.add(RemoteFolder(
+        id: id,
+        name: asText(raw['title']),
+        count: (raw['media_count'] as int?) ?? 0,
+      ));
+    }
+    return folders;
+  }
+
+  /// 没探过活就先调一次 nav，把 mid 拿回来。
+  Future<int?> _fetchMid() async {
+    final HttpTextResponse? response = await _get(
+      Uri.parse('https://api.bilibili.com/x/web-interface/nav'),
+    );
+    if (response == null) return null;
+    final int? mid = _midFrom(decodeObject(response.body));
+    _mid = mid;
+    return mid;
+  }
+
+  @override
+  Future<FetchPage> fetchPage(RemoteFolder folder, int page) async {
+    final HttpTextResponse? response = await _get(
+      Uri.parse(
+        'https://api.bilibili.com/x/v3/fav/resource/list'
+        '?media_id=${folder.id}&pn=$page&ps=20',
+      ),
+    );
+    if (response == null) return const FetchPage(items: <PlatformItem>[]);
+    final Map<String, dynamic>? body = decodeObject(response.body);
+    if (body?['code'] != 0) {
+      return const FetchPage(items: <PlatformItem>[]);
+    }
+    final Map<String, dynamic>? data = body?['data'] as Map<String, dynamic>?;
+    final List<Object?> medias = decodeList(data?['medias']);
+    final List<PlatformItem> items = <PlatformItem>[];
+    for (final Object? raw in medias) {
+      if (raw is! Map<String, dynamic>) continue;
+      items.add(_toItem(raw, folder));
+    }
+    return FetchPage(items: items, hasMore: data?['has_more'] == true);
+  }
+
+  PlatformItem _toItem(Map<String, dynamic> raw, RemoteFolder folder) {
+    final String bvid = asText(raw['bvid']);
+    final Map<String, dynamic> upper =
+        (raw['upper'] as Map<String, dynamic>?) ?? const <String, dynamic>{};
+    final Object? mid = upper['mid'];
+    final Object? favTime = raw['fav_time'];
+    final int attr = (raw['attr'] as int?) ?? 0;
+    final String url = 'https://www.bilibili.com/video/$bvid';
+    return PlatformItem(
+      platform: platform,
+      nativeId: bvid,
+      sourceType: 'favorite',
+      title: _stripHighlight(asText(raw['title'])),
+      url: url,
+      jumpUrl: buildJumpUrl(
+        platform: platform,
+        nativeId: bvid,
+        url: url,
+        isAndroid: isAndroid,
+      ),
+      summary: nullIfEmpty(asText(raw['intro'])),
+      coverUrl: nullIfEmpty(asText(raw['cover'])),
+      authorName: nullIfEmpty(asText(upper['name'])),
+      authorUrl:
+          mid == null ? null : 'https://space.bilibili.com/${asText(mid)}',
+      collectedAt: formatPlatformTime(favTime),
+      timeConfidence: favTime == null ? 'unknown' : 'exact',
+      sourceFolderId: folder.id,
+      sourceFolderName: folder.name,
+      // #142 §3.3：attr==1 落 status=gone。
+      status: attr == 1 ? 'gone' : 'available',
+      favoriteState: 'on',
+      likeState: 'unknown',
+      extra: <String, Object?>{
+        'attr': attr,
+        'cnt_info': raw['cnt_info'],
+        'duration': raw['duration'],
+      },
+    );
+  }
+
+  /// B 站搜索命中词会把标题包成 `<em class="keyword">`，落库前去掉标签。
+  static String _stripHighlight(String title) =>
+      title.replaceAll('<em class="keyword">', '').replaceAll('</em>', '');
+
+  Future<HttpTextResponse?> _get(Uri url) async {
+    try {
+      return await transport.get(url, headers: _headers);
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+// ── 知乎 ────────────────────────────────────────────────────────────
+
+/// 知乎适配器：登录态（/api/v4/me）→ 收藏夹列表（favlists）→ 夹内条目。
+///
+/// 端点与字段口径来自 #189 实测与 #142 §3.4：
+/// - `favlists` 端点**只要 Cookie 就通，不需要 `x-zse-96`**（#189 §3.1 实测）；
+/// - 夹内条目 `answer` 类 `title` 为空是平台字段特性，按 #179 §6 空壳规则处理。
+class ZhihuAdapter extends PlatformAdapter {
+  ZhihuAdapter({
+    required this.transport,
+    required this.cookie,
+    bool? isAndroid,
+  }) : isAndroid = isAndroid ?? Platform.isAndroid;
+
+  final HttpTransport transport;
+  final String cookie;
+  final bool isAndroid;
+
+  String? _urlToken;
+
+  @override
+  String get platform => 'zhihu';
+
+  @override
+  String get label => '知乎';
+
+  @override
+  List<String> get requiredCookieKeys => const <String>['z_c0'];
+
+  Map<String, String> get _headers => <String, String>{
+        'User-Agent':
+            'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) '
+                'Chrome/128.0.0.0 Mobile Safari/537.36',
+        if (cookie.isNotEmpty) 'Cookie': cookie,
+      };
+
+  @override
+  Future<LoginStatus> checkLogin() async {
+    final HttpTextResponse? response = await _get(
+      Uri.parse('https://www.zhihu.com/api/v4/me'),
+    );
+    if (response == null) return LoginStatus.networkError;
+    // 401 判未登录/过期；403 多半是被风控（#138 §4.4.3）。
+    if (response.statusCode == 401) return LoginStatus.notLoggedIn;
+    if (response.statusCode == 403) return LoginStatus.riskControl;
+    if (response.statusCode != 200) return LoginStatus.networkError;
+    final Map<String, dynamic>? body = decodeObject(response.body);
+    _urlToken = nullIfEmpty(asText(body?['url_token']));
+    return LoginStatus.valid;
+  }
+
+  @override
+  Future<List<RemoteFolder>> listFolders() async {
+    final String? token = await _ensureUrlToken();
+    if (token == null) return const <RemoteFolder>[];
+    final HttpTextResponse? response = await _get(
+      Uri.parse(
+        'https://www.zhihu.com/api/v4/members/$token/favlists?offset=0&limit=20',
+      ),
+    );
+    if (response == null) return const <RemoteFolder>[];
+    final Map<String, dynamic>? body = decodeObject(response.body);
+    if (body == null) return const <RemoteFolder>[];
+    final List<Object?> list = decodeList(body['data']);
+    final List<RemoteFolder> folders = <RemoteFolder>[];
+    for (final Object? raw in list) {
+      if (raw is! Map<String, dynamic>) continue;
+      final String id = asText(raw['id']);
+      if (id.isEmpty) continue;
+      folders.add(RemoteFolder(
+        id: id,
+        name: asText(raw['title']),
+        count: (raw['item_count'] as int?) ?? 0,
+        isPublic: raw['is_public'] as bool?,
+      ));
+    }
+    return folders;
+  }
+
+  @override
+  Future<FetchPage> fetchPage(RemoteFolder folder, int page) async {
+    const int pageSize = 20;
+    final int offset = (page - 1) * pageSize;
+    final HttpTextResponse? response = await _get(
+      Uri.parse(
+        'https://www.zhihu.com/api/v4/collections/${folder.id}/items'
+        '?offset=$offset&limit=$pageSize',
+      ),
+    );
+    if (response == null) return const FetchPage(items: <PlatformItem>[]);
+    final Map<String, dynamic>? body = decodeObject(response.body);
+    if (body == null) return const FetchPage(items: <PlatformItem>[]);
+    final List<Object?> list = decodeList(body['data']);
+    final List<PlatformItem> items = <PlatformItem>[];
+    for (final Object? raw in list) {
+      if (raw is! Map<String, dynamic>) continue;
+      items.add(_toItem(raw, folder));
+    }
+    final Map<String, dynamic>? paging =
+        body['paging'] as Map<String, dynamic>?;
+    return FetchPage(items: items, hasMore: paging?['is_end'] != true);
+  }
+
+  PlatformItem _toItem(Map<String, dynamic> raw, RemoteFolder folder) {
+    // 真实响应里条目的字段都包在 `content` 对象里（实测：
+    // data[].content.{type,id,url,created_time,author,excerpt,thumbnail,question}），
+    // 顶层只有 `content` 与 `created` 两个键。
+    final Map<String, dynamic> content =
+        (raw['content'] as Map<String, dynamic>?) ?? raw;
+    final Map<String, dynamic> object =
+        (content['object'] as Map<String, dynamic>?) ??
+            const <String, dynamic>{};
+    final String nativeId = asText(content['id'] ?? object['id']);
+    final String? questionId = _questionId(content, object);
+    // #142 §3.4：缺 questionId 就拼不出可跳转链接 → 按「不可跳转」处理。
+    final String url = questionId == null
+        ? ''
+        : 'https://www.zhihu.com/question/$questionId/answer/$nativeId';
+    final Map<String, dynamic> author =
+        (content['author'] as Map<String, dynamic>?) ??
+            (object['author'] as Map<String, dynamic>?) ??
+            const <String, dynamic>{};
+    return PlatformItem(
+      platform: platform,
+      nativeId: nativeId,
+      sourceType: 'favorite',
+      // answer 类没有 title 字段（实测：data[] 顶层只有 content 与 created），
+      // 空标题按 #179 §6 空壳规则处理，不是数据错误。
+      title: asText(content['title']),
+      url: url,
+      jumpUrl: buildJumpUrl(
+        platform: platform,
+        nativeId: nativeId,
+        url: url,
+        isAndroid: isAndroid,
+      ),
+      summary: nullIfEmpty(asText(content['excerpt'])),
+      coverUrl: nullIfEmpty(asText(content['thumbnail'])),
+      authorName: nullIfEmpty(asText(author['name'])),
+      authorUrl: nullIfEmpty(asText(author['url'])),
+      collectedAt: formatPlatformTime(content['created_time']),
+      timeConfidence: content['created_time'] == null ? 'unknown' : 'exact',
+      sourceFolderId: folder.id,
+      sourceFolderName: folder.name,
+      status: 'available',
+      favoriteState: 'on',
+      likeState: 'unknown',
+      extra: <String, Object?>{
+        'type': content['type'],
+        'questionId': questionId,
+        // #142 §3.4：extra 存收藏夹对象字段（isPublic、itemCount 等）。
+        'isPublic': folder.isPublic,
+        'itemCount': folder.count,
+      },
+    );
+  }
+
+  String? _questionId(
+      Map<String, dynamic> content, Map<String, dynamic> object) {
+    final Map<String, dynamic>? question =
+        (content['question'] as Map<String, dynamic>?) ??
+            (object['question'] as Map<String, dynamic>?);
+    final String fromObject = asText(question?['id']);
+    if (fromObject.isNotEmpty) return fromObject;
+    // 兜底：从条目自带链接里裁出 questionId。
+    final String link = asText(content['url']);
+    final RegExpMatch? match = RegExp(r'/question/(\d+)').firstMatch(link);
+    if (match != null) return match.group(1);
+    return null;
+  }
+
+  Future<String?> _ensureUrlToken() async {
+    if (_urlToken != null) return _urlToken;
+    final HttpTextResponse? response = await _get(
+      Uri.parse('https://www.zhihu.com/api/v4/me'),
+    );
+    if (response == null || response.statusCode != 200) return null;
+    final Map<String, dynamic>? body = decodeObject(response.body);
+    final String token = asText(body?['url_token']);
+    if (token.isEmpty) return null;
+    _urlToken = token;
+    return token;
+  }
+
+  Future<HttpTextResponse?> _get(Uri url) async {
+    try {
+      return await transport.get(url, headers: _headers);
+    } catch (_) {
+      return null;
+    }
+  }
+}

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'ui/theme/tokens.dart';
 
 // ── 文案（逐字照 #156《V2.0.10 标签管理页规格》）────────────────
 
@@ -16,6 +17,8 @@ const String dialogTagMergeTitle = '合并标签';
 const String dialogTagDeleteTitle = '删除标签';
 const String toastTagRenamed = '标签已改名';
 const String offlineTags = '离线：标签管理可用，变更只存本机';
+
+/// `fail.load_retry`：加载失败横幅的提示。
 const String failLoadRetry = '加载失败，请重试';
 const String btnRetry = '重试';
 const String btnCancel = '取消';
@@ -25,25 +28,67 @@ const String btnClearSearch = '清除搜索';
 const String tagIrreversible = '此操作不可撤销';
 const String listNoMore = '没有更多了';
 const String btnCreate = '创建';
+
+/// `btn.merge`：标签行菜单里的合并。
 const String btnMergeConfirm = '合并';
+
+/// `btn.delete`：标签行菜单里的删除。
 const String btnDeleteConfirm = '删除';
 
-String tagHeader(int count) => '标签 · 共 $count 个';
+// ── 本文件界面用到的通用文案键（#241 收口：界面中文一律按名引用）──────────
+
+/// `nav.tags_manage`：标签管理页标题。
+const String navTagsManage = '标签管理';
+
+/// `btn.rename`：标签行菜单里的重命名。
+const String btnRename = '重命名';
+
+/// `unit.rename_save`：改名对话框的保存。
+const String btnSaveTagRename = '保存';
+
+// ── #252：带占位符的文案常量（值逐字等于 copy/ui-strings.json 的登记文案）──
+
+/// `tag.list_header_count`：标签列表表头计数。
+const String tagListHeaderCount = '标签 · 共 {count} 个';
+
+String tagHeader(int count) =>
+    tagListHeaderCount.replaceAll('{count}', '$count');
 
 String failTagDup(String name) => '标签重名：已有同名标签「$name」，可以合并';
 
-String emptySearchQuery(String query) => '没有找到「$query」';
+/// `tag.search_no_match`：搜索无结果。
+const String tagSearchNoMatch = '没有找到「{query}」';
+
+String emptySearchQuery(String query) =>
+    tagSearchNoMatch.replaceAll('{query}', query);
 
 String dialogTagMergeBody(String from, String to) =>
     '合并后「$from」的条目并入「$to」，条目本身不删除';
 
+/// `tag.delete_rel_note`：删除标签只解除关联。
+const String tagDeleteRelNote = '删除只解除「{name}」与 {count} 条条目的关联，条目本身不删除';
+
 String dialogTagDeleteBody(String name, int count) =>
-    '删除只解除「$name」与 $count 条条目的关联，条目本身不删除';
+    tagDeleteRelNote.replaceAll('{name}', name).replaceAll('{count}', '$count');
 
-String toastTagCreated(String name) => '已新建标签「$name」';
+/// `tag.created`：新建标签成功。
+const String tagCreated = '已新建标签「{name}」';
 
-String toastTagMerged(String from, String to, int count) =>
-    '已合并：$from 并入 $to，共 $count 条';
+String toastTagCreated(String name) => tagCreated.replaceAll('{name}', name);
+
+/// `tag.merged`：合并标签成功。
+const String tagMerged = '已合并：{from} 并入 {to}，共 {count} 条';
+
+String toastTagMerged(String from, String to, int count) => tagMerged
+    .replaceAll('{from}', from)
+    .replaceAll('{to}', to)
+    .replaceAll('{count}', '$count');
+
+/// `tag.row_with_count`：标签行「名称（N 条）」。
+const String tagRowWithCount = '{name}（{itemCount} 条）';
+
+/// `tag.item_count`：标签行右侧条数。
+const String tagItemCount = '{itemCount} 条';
 
 String toastTagDeleted(String name) => '已删除标签「$name」，条目保留';
 
@@ -320,7 +365,7 @@ class _TagManagementPageState extends State<TagManagementPage> {
                   onChanged: (String value) =>
                       setDialogState(() => error = null),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.s3),
                 Wrap(
                   spacing: 8,
                   children: tagPresetColors
@@ -345,12 +390,12 @@ class _TagManagementPageState extends State<TagManagementPage> {
                 ),
                 if (error != null)
                   Padding(
-                    padding: const EdgeInsets.only(top: 8),
+                    padding: const EdgeInsets.only(top: AppSpacing.s2),
                     child: Text(error!,
                         style: TextStyle(
                             color: Theme.of(context).colorScheme.error)),
                   ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpacing.s1),
                 Text(tagNamingRule,
                     style: Theme.of(context).textTheme.bodySmall),
               ],
@@ -409,11 +454,11 @@ class _TagManagementPageState extends State<TagManagementPage> {
                 decoration: const InputDecoration(labelText: '标签名'),
                 onChanged: (String value) => setDialogState(() => error = null),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.s2),
               const Text(dialogTagRenameBody),
               if (error != null)
                 Padding(
-                  padding: const EdgeInsets.only(top: 8),
+                  padding: const EdgeInsets.only(top: AppSpacing.s2),
                   child: Text(error!,
                       style: TextStyle(
                           color: Theme.of(context).colorScheme.error)),
@@ -442,7 +487,7 @@ class _TagManagementPageState extends State<TagManagementPage> {
                   setDialogState(() => error = failTagDup(e.name));
                 }
               },
-              child: const Text('保存'),
+              child: const Text(btnSaveTagRename),
             ),
           ],
         ),
@@ -471,16 +516,18 @@ class _TagManagementPageState extends State<TagManagementPage> {
                 items: others
                     .map((Tag tag) => DropdownMenuItem<Tag>(
                           value: tag,
-                          child: Text('${tag.name}（${tag.itemCount} 条）'),
+                          child: Text(tagRowWithCount
+                              .replaceAll('{name}', tag.name)
+                              .replaceAll('{itemCount}', '${tag.itemCount}')),
                         ))
                     .toList(),
                 onChanged: (Tag? value) {
                   if (value != null) setDialogState(() => target = value);
                 },
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.s2),
               Text(dialogTagMergeBody(from.name, target.name)),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.s2),
               const Text(tagIrreversible),
             ],
           ),
@@ -520,7 +567,7 @@ class _TagManagementPageState extends State<TagManagementPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(dialogTagDeleteBody(tag.name, tag.itemCount)),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.s2),
             const Text(tagIrreversible),
           ],
         ),
@@ -550,7 +597,7 @@ class _TagManagementPageState extends State<TagManagementPage> {
     final List<Tag> filtered = _filteredTags;
     final List<Tag> visible = filtered.take(_visibleCount).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('标签管理')),
+      appBar: AppBar(title: const Text(navTagsManage)),
       body: Column(
         children: <Widget>[
           if (widget.offline) _buildBanner(context, offlineTags),
@@ -568,7 +615,7 @@ class _TagManagementPageState extends State<TagManagementPage> {
     return Container(
       width: double.infinity,
       color: scheme.secondaryContainer,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpacing.s3),
       child: Text(text, style: TextStyle(color: scheme.onSecondaryContainer)),
     );
   }
@@ -578,7 +625,7 @@ class _TagManagementPageState extends State<TagManagementPage> {
     return Container(
       width: double.infinity,
       color: scheme.errorContainer,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpacing.s3),
       child: Row(
         children: <Widget>[
           Expanded(
@@ -593,7 +640,8 @@ class _TagManagementPageState extends State<TagManagementPage> {
 
   Widget _buildHeader(BuildContext context, int count) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s4, AppSpacing.s3, AppSpacing.s4, AppSpacing.s2),
       child: Row(
         children: <Widget>[
           Expanded(child: Text(tagHeader(count))),
@@ -608,7 +656,8 @@ class _TagManagementPageState extends State<TagManagementPage> {
 
   Widget _buildSearch(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s4, AppSpacing.s0, AppSpacing.s4, AppSpacing.s2),
       child: TextField(
         controller: _search,
         decoration: InputDecoration(
@@ -649,9 +698,9 @@ class _TagManagementPageState extends State<TagManagementPage> {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             const Text(emptyTagsTitle),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.s2),
             const Text(emptyTagsDesc),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.s3),
             FilledButton(
               onPressed: widget.onGoInbox,
               child: const Text(btnGoTagInbox),
@@ -666,7 +715,7 @@ class _TagManagementPageState extends State<TagManagementPage> {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Text(emptySearchQuery(_query)),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.s2),
             const Text(emptyTagSearchDesc),
             TextButton(
               onPressed: () {
@@ -691,7 +740,7 @@ class _TagManagementPageState extends State<TagManagementPage> {
         ),
         if (_visibleCount >= filtered.length)
           const Padding(
-            padding: EdgeInsets.all(12),
+            padding: EdgeInsets.all(AppSpacing.s3),
             child: Text(listNoMore),
           ),
       ],
@@ -709,7 +758,7 @@ class _TagManagementPageState extends State<TagManagementPage> {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Text('${tag.itemCount} 条'),
+          Text(tagItemCount.replaceAll('{itemCount}', '${tag.itemCount}')),
           PopupMenuButton<String>(
             tooltip: tagMenuHint,
             onSelected: (String action) {
@@ -719,9 +768,11 @@ class _TagManagementPageState extends State<TagManagementPage> {
             },
             itemBuilder: (BuildContext context) =>
                 const <PopupMenuEntry<String>>[
-              PopupMenuItem<String>(value: 'rename', child: Text('重命名')),
-              PopupMenuItem<String>(value: 'merge', child: Text('合并')),
-              PopupMenuItem<String>(value: 'delete', child: Text('删除')),
+              PopupMenuItem<String>(value: 'rename', child: Text(btnRename)),
+              PopupMenuItem<String>(
+                  value: 'merge', child: Text(btnMergeConfirm)),
+              PopupMenuItem<String>(
+                  value: 'delete', child: Text(btnDeleteConfirm)),
             ],
           ),
         ],

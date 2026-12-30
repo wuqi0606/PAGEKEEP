@@ -1,0 +1,123 @@
+# V2 工程的 CI（产品仓库内这一份）
+#
+# 与工作区根那份 .github/workflows/flutter-ci.yml 的分工：
+#   · 本文件在产品仓库内（release/rust/bookmark_hub/app/.github/workflows/），只管 v2/；
+#   · 工作区根那份旧配置跑的是 V1 老工程（app/**），**不归本仓库管、没有动它**；
+#   · 两边的工作目录与产物路径各自独立，互不混用。
+#
+# 判据与仓库内的门禁脚本 release/tools/gate/run-gates.ps1 的 TEST 门同口径：
+# 退出码 0 **且**输出含「All tests passed!」——只看退出码的话，
+# v2 下没有测试文件时 CI 会把「一个测试都没跑」当成通过。
+name: Flutter CI (V2)
+
+on:
+  push:
+    paths:
+      - 'v2/**'
+      - '.github/workflows/**'
+  pull_request:
+    paths:
+      - 'v2/**'
+      - '.github/workflows/**'
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: v2
+
+jobs:
+  analyze-and-test:
+    name: Analyze & Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze (no errors allowed)
+        run: flutter analyze
+
+      # 退出码 0 且输出含「All tests passed!」才算通过（管道开了 pipefail，
+      # 所以 flutter test 自己失败也会让这一步失败）
+      - name: Test (must really pass)
+        run: |
+          set -o pipefail
+          flutter test --reporter expanded | tee flutter-test.log
+          grep -q "All tests passed!" flutter-test.log
+
+      - name: Upload test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v2-flutter-test-log
+          path: v2/flutter-test.log
+          if-no-files-found: warn
+
+  build-windows:
+    name: Build Windows desktop
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Windows release
+        run: flutter build windows --release
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: v2-windows-release
+          path: v2/build/windows/x64/runner/Release/
+          if-no-files-found: error
+
+  build-android:
+    name: Build Android debug APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build debug APK
+        run: flutter build apk --debug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: v2-android-debug-apk
+          path: v2/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error

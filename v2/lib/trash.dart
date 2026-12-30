@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import 'ui/theme/tokens.dart';
 
 // ── 文案（逐字照 #149《回收站与设置存储业务口径及文案》）──────────
 
+/// `recycle.title`：回收站页标题。
 const String recycleTitle = '回收站';
 const String recycleEmptyTitle = '回收站是空的';
 const String recycleEmptyDesc = '删除的条目会在这里保留 30 天，之后自动清理。';
@@ -17,17 +19,52 @@ const String dialogPurgeBody = '删除后无法恢复，条目与它的标签、
 const String dialogEmptyRecycleTitle = '清空回收站';
 const String cancel = '取消';
 
-String recycleCount(int count) => '共 $count 条';
+// ── #252：带占位符的文案常量（值逐字等于 copy/ui-strings.json 的登记文案）──
+
+/// `recycle.count_total`：回收站条目总数。
+const String recycleCountTotal = '共 {count} 条';
+
+String recycleCount(int count) =>
+    recycleCountTotal.replaceAll('{count}', '$count');
+
+/// `recycle.days_left`：剩余天数。
+const String recycleDaysLeftTemplate = '剩余 {days} 天';
+
+/// `recycle.days_left_one`：最后一天（带「今天到期」）。
+const String recycleDaysLeftOne = '剩余 1 天（{recycleExpiresToday}）';
 
 /// `剩余 {n} 天`；最后一天（n=1）带「今天到期」。
-String recycleDaysLeft(int days) =>
-    days == 1 ? '剩余 1 天（$recycleExpiresToday）' : '剩余 $days 天';
+///
+/// 常量名带 `Template` 后缀：本文件已有同键的 `recycleDaysLeft` 函数，
+/// 同名会让调用方分不清「模板」与「拼好的串」。
+String recycleDaysLeft(int days) => days == 1
+    ? recycleDaysLeftOne.replaceAll(
+        '{recycleExpiresToday}', recycleExpiresToday)
+    : recycleDaysLeftTemplate.replaceAll('{days}', '$days');
 
-String dialogEmptyRecycleBody(int count) => '将永久删除 $count 条内容，删除后无法恢复。';
+/// `recycle.delete_forever_body`：彻底删除确认框正文。
+const String recycleDeleteForeverBody = '将永久删除 {count} 条内容，删除后无法恢复。';
 
-String failRestore(String reason) => '恢复失败：$reason';
+String dialogEmptyRecycleBody(int count) =>
+    recycleDeleteForeverBody.replaceAll('{count}', '$count');
 
-String failPurge(String reason) => '删除失败：$reason';
+/// `fail.restore_reason`：恢复失败原因前缀。
+const String failRestoreReason = '恢复失败：{reason}';
+
+String failRestore(String reason) =>
+    failRestoreReason.replaceAll('{reason}', reason);
+
+/// `fail.delete_reason`：删除失败原因前缀。
+const String failDeleteReason = '删除失败：{reason}';
+
+String failPurge(String reason) =>
+    failDeleteReason.replaceAll('{reason}', reason);
+
+/// `recycle.row_platform_folder`：回收站列表行副标题。
+const String recycleRowPlatformFolder = '{platform} · {collectionName}';
+
+/// `recycle.toast_restored`：恢复成功提示（原集合不在时带后半句）。
+const String recycleToastRestored = '{toastRestored}；{toastRestoredRoot}';
 
 // ── 模型与仓库 ─────────────────────────────────────────────────────
 
@@ -178,7 +215,9 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
     if (!mounted || restored == null) return;
     final String message = restored.collectionAvailable
         ? toastRestored
-        : '$toastRestored；$toastRestoredRoot';
+        : recycleToastRestored
+            .replaceAll('{toastRestored}', toastRestored)
+            .replaceAll('{toastRestoredRoot}', toastRestoredRoot);
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
     await _reload();
@@ -249,11 +288,11 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
                       const Icon(Icons.delete_outline, size: 48),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppSpacing.s3),
                       const Text(recycleEmptyTitle),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppSpacing.s2),
                       const Text(recycleEmptyDesc),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppSpacing.s3),
                       FilledButton(
                         onPressed: () => Navigator.of(context).pop(),
                         child: const Text(recycleBackToBox),
@@ -264,7 +303,8 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
               : Column(
                   children: <Widget>[
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                      padding: const EdgeInsets.fromLTRB(AppSpacing.s4,
+                          AppSpacing.s3, AppSpacing.s4, AppSpacing.s2),
                       child: Row(
                         children: <Widget>[
                           Expanded(child: Text(recycleCount(_items.length))),
@@ -291,7 +331,13 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
                           return ListTile(
                             title: Text(item.title),
                             subtitle: Text(
-                              '${item.platform} · ${item.collectionName.isEmpty ? '未分类' : item.collectionName}',
+                              recycleRowPlatformFolder
+                                  .replaceAll('{platform}', item.platform)
+                                  .replaceAll(
+                                      '{collectionName}',
+                                      item.collectionName.isEmpty
+                                          ? '未分类'
+                                          : item.collectionName),
                             ),
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -304,7 +350,7 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
                                         : null,
                                   ),
                                 ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: AppSpacing.s2),
                                 TextButton(
                                   onPressed: () => _restore(item),
                                   child: const Text(btnRestore),
