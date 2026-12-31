@@ -35,19 +35,22 @@ v2/
 
 ### Windows
 
+Windows 构建统一通过 `tool/build_windows.ps1`，**不要**在首次构建或清缓存后直接执行 `flutter build windows`：
+
 ```powershell
-$env:PATH = "C:\Users\Lolit\devtools\flutter-gitee\bin;C:\Users\Lolit\devtools;$env:PATH"
 cd release\rust\bookmark_hub\app\v2
-flutter build windows --release --no-pub
+
+# 日常增量构建 / 交付前构建
+pwsh -NoProfile -File tool\build_windows.ps1
+
+# 首次构建、清空 build\windows、改了 CMake 目标名后
+pwsh -NoProfile -File tool\build_windows.ps1 -Clean
 # 产物：build\windows\x64\runner\Release\pagekeep.exe
 ```
 
-若 CMake 首次配置卡住，先执行一次（PowerShell 中 `-D...` 整段加引号）：
+脚本会先用 Visual Studio 生成器并以 `CMAKE_TRY_COMPILE_CONFIGURATION=Release` 预配置，再调用 Flutter 构建；同时检查藏页是否占用产物、监控配置/构建无进展超时，并把日志写到 `build\windows\x64\configure.log` 与 `flutter_build_release.log`。
 
-```powershell
-cmake -S windows -B build\windows\x64 -G "Visual Studio 17 2022" -A x64 `
-  '-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY' '-DFLUTTER_TARGET=lib/main.dart' '-DBUILD_TYPE=release'
-```
+原因：VS 生成器默认在 Debug 配置下做编译器探测，本机曾出现 `link.exe` 链接探测程序时单核跑死、两次卡住超过 10 分钟；设置 Release 探测后配置约 3–6 秒完成。不要改用 Ninja：`flutter_inappwebview_windows` 依赖 MSBuild 的 NuGet `.targets`，Ninja 下还会把 `/wd4100` 错误转义为 `/wd"4100"` 导致 `cl` 报 D8021。若 `build\windows` 删除失败，先关闭占用进程并确认目录已清空，不要在残留缓存上继续构建。
 
 ### Android
 
