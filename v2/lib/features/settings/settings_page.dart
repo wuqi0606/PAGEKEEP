@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:bookmarkhub_android/features/auth/login_webview.dart';
-import 'package:bookmarkhub_android/ui/theme/tokens.dart';
 import 'package:bookmarkhub_android/ui/strings.dart';
 import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
 import 'package:bookmarkhub_android/ui/widgets/v2_common.dart';
@@ -11,6 +10,7 @@ import 'package:bookmarkhub_android/features/notifications/notification_settings
 import 'package:bookmarkhub_android/features/notifications/notification_strings.dart';
 import 'package:bookmarkhub_android/features/privacy/data_privacy_page.dart';
 import 'package:bookmarkhub_android/features/privacy/privacy_strings.dart';
+import 'package:bookmarkhub_android/features/settings/settings_controls.dart';
 import 'package:bookmarkhub_android/features/settings/storage_card.dart';
 import 'package:bookmarkhub_android/features/tags/tag_management_page.dart';
 import 'package:bookmarkhub_android/features/tags/tag_strings.dart';
@@ -105,57 +105,12 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget _buildThemeRow(BuildContext context) {
-    final V2Palette p = V2Palette.of(context);
-    final ThemeMode current = widget.themeMode ?? ThemeMode.system;
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.s4,
-        vertical: 12,
-      ),
-      child: Row(
-        children: <Widget>[
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: p.surfaceAlt,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-            ),
-            child: Icon(V2Icons.color, size: 18, color: p.muted),
-          ),
-          const SizedBox(width: AppSpacing.s3),
-          Text(
-            setTheme,
-            style: TextStyle(
-              fontSize: AppTextSize.body,
-              fontWeight: FontWeight.w500,
-              color: p.text,
-            ),
-          ),
-          const Spacer(),
-          Wrap(
-            spacing: 6,
-            children: <Widget>[
-              for (final (ThemeMode mode, String label)
-                  in <(ThemeMode, String)>[
-                    (ThemeMode.system, themeModeSystemLabel),
-                    (ThemeMode.light, themeModeLightLabel),
-                    (ThemeMode.dark, themeModeDarkLabel),
-                  ])
-                ToggleButton(
-                  key: ValueKey<String>('theme-mode-${mode.name}'),
-                  checked: current == mode,
-                  onChanged: widget.onThemeModeChange == null
-                      ? null
-                      : (_) => widget.onThemeModeChange!(mode),
-                  child: Text(
-                    label,
-                    style: const TextStyle(fontSize: AppTextSize.xs),
-                  ),
-                ),
-            ],
-          ),
-        ],
+    return V2SettingRow(
+      icon: V2Icons.color,
+      title: setTheme,
+      trailing: _ThemeSegmented(
+        current: widget.themeMode ?? ThemeMode.system,
+        onChanged: widget.onThemeModeChange,
       ),
     );
   }
@@ -163,6 +118,104 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     final V2Palette p = V2Palette.of(context);
+    final Widget general = SettingsGroup(
+      title: settingsGroupGeneral,
+      children: <Widget>[
+        _buildThemeRow(context),
+        const V2Divider(height: 1),
+        V2SettingRow(
+          icon: V2Icons.ringer,
+          title: navNotifications,
+          onTap: () => _push(
+            NotificationSettingsPage(
+              settings: _d.notificationSettings,
+              permission: _d.permissionGateway,
+            ),
+          ),
+        ),
+      ],
+    );
+    final Widget content = SettingsGroup(
+      title: settingsGroupContent,
+      children: <Widget>[
+        V2SettingRow(
+          icon: V2Icons.contact,
+          title: settingsAddPlatformLogin,
+          color: p.success,
+          onTap: () => _push(
+            LoginPage(
+              session: _d.session,
+              onLoggedIn: () {
+                Navigator.of(context).pop();
+                widget.onAccountsChanged?.call();
+              },
+            ),
+          ),
+        ),
+        const V2Divider(height: 1),
+        V2SettingRow(
+          icon: V2Icons.tag,
+          title: navTagsManage,
+          color: p.warning,
+          onTap: () => _push(TagManagementPage(repository: _d.tagRepository)),
+        ),
+        const V2Divider(height: 1),
+        V2SettingRow(
+          icon: V2Icons.delete,
+          title: recycleTitle,
+          onTap: () => _push(RecycleBinPage(repository: _d.trashRepository)),
+        ),
+      ],
+    );
+    final Widget storage = SettingsGroup(
+      title: settingsGroupData,
+      children: <Widget>[
+        StorageCard(repository: _d.storageSettings),
+        const V2Divider(height: 1),
+        V2SettingRow(
+          icon: V2Icons.shield,
+          title: navDataPrivacy,
+          color: p.success,
+          onTap: () => _push(
+            DataPrivacyPage(controller: _d.dataPrivacyController),
+          ),
+        ),
+      ],
+    );
+    final Widget other = SettingsGroup(
+      title: settingsGroupOther,
+      children: <Widget>[
+        V2SettingRow(
+          icon: V2Icons.wifi,
+          title: navNetworkDiag,
+          color: p.info,
+          onTap: () => _push(const NetworkDiagnosticPage()),
+        ),
+        const V2Divider(height: 1),
+        V2SettingRow(
+          icon: V2Icons.info,
+          title: navAbout,
+          onTap: () => _push(const AboutPage()),
+        ),
+      ],
+    );
+    final Widget logout = SettingsGroup(
+      title: '',
+      children: <Widget>[
+        V2SettingRow(
+          icon: V2Icons.signOut,
+          title: btnLogout,
+          danger: true,
+          onTap: _logout,
+        ),
+      ],
+    );
+    final EdgeInsets pad = EdgeInsets.fromLTRB(
+      20,
+      8,
+      20,
+      MediaQuery.sizeOf(context).width < 600 ? 88 : 32,
+    );
     return ensureFluentTheme(
       context,
       V2Scaffold(
@@ -171,172 +224,129 @@ class _SettingsPageState extends State<SettingsPage> {
           bottom: false,
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1320),
-              child: LayoutBuilder(
-                builder: (BuildContext context, BoxConstraints constraints) {
-                  final bool wide = constraints.maxWidth >= 1000;
-                  final Widget general = V2SectionCard(
-                    title: settingsGroupGeneral,
-                    padding: const EdgeInsets.fromLTRB(12, 14, 12, 8),
-                    child: Column(
-                      children: <Widget>[
-                        _buildThemeRow(context),
-                        const V2Divider(height: 1),
-                        V2SettingRow(
-                          icon: V2Icons.ringer,
-                          title: navNotifications,
-                          onTap: () => _push(
-                            NotificationSettingsPage(
-                              settings: _d.notificationSettings,
-                              permission: _d.permissionGateway,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                  final Widget content = V2SectionCard(
-                    title: settingsGroupContent,
-                    padding: const EdgeInsets.fromLTRB(12, 14, 12, 8),
-                    child: Column(
-                      children: <Widget>[
-                        V2SettingRow(
-                          icon: V2Icons.contact,
-                          title: settingsAddPlatformLogin,
-                          color: p.success,
-                          onTap: () => _push(
-                            LoginPage(
-                              session: _d.session,
-                              onLoggedIn: () {
-                                Navigator.of(context).pop();
-                                widget.onAccountsChanged?.call();
-                              },
-                            ),
-                          ),
-                        ),
-                        const V2Divider(height: 1),
-                        V2SettingRow(
-                          icon: V2Icons.tag,
-                          title: navTagsManage,
-                          color: p.warning,
-                          onTap: () => _push(
-                            TagManagementPage(repository: _d.tagRepository),
-                          ),
-                        ),
-                        const V2Divider(height: 1),
-                        V2SettingRow(
-                          icon: V2Icons.delete,
-                          title: recycleTitle,
-                          onTap: () => _push(
-                            RecycleBinPage(repository: _d.trashRepository),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                  final Widget storage = V2SectionCard(
-                    title: settingsGroupData,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        StorageCard(repository: _d.storageSettings),
-                        const V2Divider(height: 1),
-                        V2SettingRow(
-                          icon: V2Icons.shield,
-                          title: navDataPrivacy,
-                          color: p.success,
-                          onTap: () => _push(
-                            DataPrivacyPage(
-                              controller: _d.dataPrivacyController,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                  final Widget other = V2SectionCard(
-                    title: settingsGroupOther,
-                    padding: const EdgeInsets.fromLTRB(12, 14, 12, 8),
-                    child: Column(
-                      children: <Widget>[
-                        V2SettingRow(
-                          icon: V2Icons.wifi,
-                          title: navNetworkDiag,
-                          color: p.info,
-                          onTap: () => _push(const NetworkDiagnosticPage()),
-                        ),
-                        const V2Divider(height: 1),
-                        V2SettingRow(
-                          icon: V2Icons.info,
-                          title: navAbout,
-                          onTap: () => _push(const AboutPage()),
-                        ),
-                      ],
-                    ),
-                  );
-                  final Widget logout = V2Card(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: V2SettingRow(
-                      icon: V2Icons.signOut,
-                      title: btnLogout,
-                      danger: true,
-                      onTap: _logout,
-                    ),
-                  );
-                  final EdgeInsets pad = EdgeInsets.fromLTRB(
-                    20,
-                    8,
-                    20,
-                    wide ? 24 : 88,
-                  );
-                  return ListView(
-                    padding: pad,
-                    children: <Widget>[
-                      const V2PageHeader(title: navSettings),
-                      if (wide)
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Expanded(
-                              flex: 11,
-                              child: Column(
-                                children: <Widget>[
-                                  storage,
-                                  const SizedBox(height: 14),
-                                  general,
-                                  const SizedBox(height: 14),
-                                  content,
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 18),
-                            Expanded(
-                              flex: 9,
-                              child: Column(
-                                children: <Widget>[
-                                  other,
-                                  const SizedBox(height: 14),
-                                  logout,
-                                ],
-                              ),
-                            ),
-                          ],
-                        )
-                      else ...<Widget>[
-                        storage,
-                        const SizedBox(height: 14),
-                        general,
-                        const SizedBox(height: 14),
-                        content,
-                        const SizedBox(height: 14),
-                        other,
-                        const SizedBox(height: 14),
-                        logout,
-                      ],
-                    ],
-                  );
-                },
+              constraints: const BoxConstraints(maxWidth: 900),
+              child: ListView(
+                padding: pad,
+                children: <Widget>[
+                  const V2PageHeader(title: navSettings),
+                  general,
+                  const SizedBox(height: 20),
+                  content,
+                  const SizedBox(height: 20),
+                  storage,
+                  const SizedBox(height: 20),
+                  other,
+                  const SizedBox(height: 20),
+                  logout,
+                ],
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 设置页分段选择器：外观与设置页卡片一致，替换默认 Fluent ToggleButton。
+class _ThemeSegmented extends StatelessWidget {
+  const _ThemeSegmented({required this.current, required this.onChanged});
+
+  final ThemeMode current;
+  final ValueChanged<ThemeMode>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final V2Palette p = V2Palette.of(context);
+    final List<(ThemeMode, String)> items = <(ThemeMode, String)>[
+      (ThemeMode.system, themeModeSystemLabel),
+      (ThemeMode.light, themeModeLightLabel),
+      (ThemeMode.dark, themeModeDarkLabel),
+    ];
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: p.surfaceAlt,
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: p.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          for (final (ThemeMode mode, String label) in items)
+            _ThemeSegment(
+              key: ValueKey<String>('theme-mode-${mode.name}'),
+              label: label,
+              selected: current == mode,
+              onTap: onChanged == null ? null : () => onChanged!(mode),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ThemeSegment extends StatefulWidget {
+  const _ThemeSegment({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  State<_ThemeSegment> createState() => _ThemeSegmentState();
+}
+
+class _ThemeSegmentState extends State<_ThemeSegment> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final V2Palette p = V2Palette.of(context);
+    final bool enabled = widget.onTap != null;
+    final Color fg = widget.selected
+        ? p.primary
+        : enabled
+        ? p.textSecondary
+        : p.muted.withValues(alpha: 0.55);
+    return MouseRegion(
+      cursor: enabled
+          ? SystemMouseCursors.click
+          : SystemMouseCursors.basic,
+      onEnter: enabled ? (_) => setState(() => _hover = true) : null,
+      onExit: enabled ? (_) => setState(() => _hover = false) : null,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          height: 28,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: widget.selected
+                ? p.surface
+                : _hover
+                ? p.hover
+                : const Color(0x00000000),
+            borderRadius: BorderRadius.circular(7),
+            border: Border.all(
+              color: widget.selected
+                  ? p.border
+                  : const Color(0x00000000),
+            ),
+          ),
+          child: Text(
+            widget.label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: widget.selected ? FontWeight.w700 : FontWeight.w500,
+              color: fg,
             ),
           ),
         ),

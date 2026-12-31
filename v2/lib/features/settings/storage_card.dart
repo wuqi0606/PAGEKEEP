@@ -3,6 +3,7 @@ import 'package:bookmarkhub_android/ui/theme/tokens.dart';
 import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
 import 'package:bookmarkhub_android/domain/settings/storage_settings.dart';
 import 'package:bookmarkhub_android/ui/widgets/v2_icons.dart';
+import 'package:bookmarkhub_android/features/settings/settings_controls.dart';
 
 // ── 文案（逐字照 #149《回收站与设置存储业务口径及文案》）──────────
 
@@ -75,20 +76,39 @@ class _StorageCardState extends State<StorageCard> {
   Widget build(BuildContext context) {
     final DateTime? last = widget.repository.lastCheckedAt;
     final V2Palette p = V2Palette.of(context);
+    final bool failed = _failure != null;
+    final bool ok = !_detecting && !failed && _checked && last != null;
     final String status = _detecting
         ? setRedetectRunning
-        : _failure != null
+        : failed
         ? failRedetect(_failure!)
-        : _checked && last != null
+        : ok
         ? setRedetectOk(_formatTime(last))
         : setRedetectNever;
+    final Color statusColor = failed
+        ? p.danger
+        : ok
+        ? p.success
+        : p.muted;
+    final Color statusBg = failed
+        ? p.dangerSoft
+        : ok
+        ? p.successSoft
+        : p.surfaceAlt;
+    final IconData? statusIcon = failed
+        ? V2Icons.errorBadge
+        : ok
+        ? V2Icons.checkMark
+        : _detecting
+        ? null
+        : V2Icons.info;
+
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 11),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Container(
                 width: 34,
@@ -102,30 +122,42 @@ class _StorageCardState extends State<StorageCard> {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      setSavedLocation,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: p.text,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    SelectableText(
-                      widget.repository.currentPath,
-                      style: TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: AppTextSize.sm,
-                        color: p.textSecondary,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  setSavedLocation,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: p.text,
+                  ),
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: p.surfaceAlt,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: p.border),
+            ),
+            child: Row(
+              children: <Widget>[
+                Icon(V2Icons.folder, size: 15, color: p.muted),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: SelectableText(
+                    widget.repository.currentPath,
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: AppTextSize.sm,
+                      color: p.textSecondary,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 10),
           Wrap(
@@ -133,27 +165,77 @@ class _StorageCardState extends State<StorageCard> {
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
-              OutlinedButton(
+              SettingsActionButton(
+                icon: V2Icons.refresh,
+                label: btnRedetect,
                 onPressed: _detecting ? null : _redetect,
-                child: const Text(btnRedetect),
               ),
               if (widget.repository.supportsMigration)
-                OutlinedButton(
+                SettingsActionButton(
+                  icon: V2Icons.folder,
+                  label: btnChangeLocation,
                   onPressed: widget.repository.readonly ? null : () {},
-                  child: const Text(btnChangeLocation),
                 ),
             ],
           ),
-          if (widget.repository.readonly)
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Text(setLocationReadonly),
+          if (widget.repository.readonly) ...<Widget>[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: p.dangerSoft,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Icon(V2Icons.warning, size: 14, color: p.danger),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      setLocationReadonly,
+                      style: TextStyle(
+                        fontSize: AppTextSize.sm,
+                        color: p.danger,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              status,
-              style: TextStyle(fontSize: AppTextSize.sm, color: p.muted),
+          ],
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: statusBg,
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Row(
+              children: <Widget>[
+                if (statusIcon != null)
+                  Icon(statusIcon, size: 14, color: statusColor)
+                else
+                  SizedBox(
+                    width: 13,
+                    height: 13,
+                    child: ProgressRing(
+                      strokeWidth: 2,
+                      activeColor: statusColor,
+                    ),
+                  ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    status,
+                    style: TextStyle(
+                      fontSize: AppTextSize.sm,
+                      color: statusColor,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
