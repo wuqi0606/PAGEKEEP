@@ -94,9 +94,9 @@ class _BlockBuilder {
         flush();
         final String quoteText = _normalizedText(node);
         if (quoteText.isNotEmpty) {
-          blocks.add(QuoteBlock(
-            spans: <ContentSpan>[ContentSpan(text: quoteText)],
-          ));
+          blocks.add(
+            QuoteBlock(spans: <ContentSpan>[ContentSpan(text: quoteText)]),
+          );
         }
         return;
       case 'pre':
@@ -126,9 +126,9 @@ class _BlockBuilder {
         flush();
         final String tableText = _normalizedText(node);
         if (tableText.isNotEmpty) {
-          blocks.add(ParagraphBlock(<ContentSpan>[
-            ContentSpan(text: tableText),
-          ]));
+          blocks.add(
+            ParagraphBlock(<ContentSpan>[ContentSpan(text: tableText)]),
+          );
         }
         return;
       case 'p':
@@ -163,17 +163,12 @@ class _BlockBuilder {
         ? null
         : _normalizedText(captionEl);
     if (img != null) {
-      final ImageBlock? image = _imageBlock(
-        img,
-        caption: caption,
-      );
+      final ImageBlock? image = _imageBlock(img, caption: caption);
       if (image != null) blocks.add(image);
     } else {
       final String text = _normalizedText(figure);
       if (text.isNotEmpty) {
-        blocks.add(ParagraphBlock(<ContentSpan>[
-          ContentSpan(text: text),
-        ]));
+        blocks.add(ParagraphBlock(<ContentSpan>[ContentSpan(text: text)]));
       }
     }
   }
@@ -206,8 +201,8 @@ class _BlockBuilder {
 
   String? _codeLanguage(dom.Element pre) {
     final dom.Element? code = pre.querySelector('code');
-    final String cls = (code?.attributes['class'] ?? pre.attributes['class']) ??
-        '';
+    final String cls =
+        (code?.attributes['class'] ?? pre.attributes['class']) ?? '';
     for (final String token in cls.split(' ')) {
       if (token.startsWith('language-')) {
         return token.substring('language-'.length);
@@ -250,23 +245,27 @@ class _BlockBuilder {
       if (_inline.isNotEmpty &&
           !_inline.last.text.endsWith(' ') &&
           !_inline.last.text.endsWith('\n')) {
-        _appendSpan(ContentSpan(
-          text: ' ',
-          bold: style.bold,
-          italic: style.italic,
-          code: style.code,
-          href: style.href,
-        ));
+        _appendSpan(
+          ContentSpan(
+            text: ' ',
+            bold: style.bold,
+            italic: style.italic,
+            code: style.code,
+            href: style.href,
+          ),
+        );
       }
       return;
     }
-    _appendSpan(ContentSpan(
-      text: text,
-      bold: style.bold,
-      italic: style.italic,
-      code: style.code,
-      href: style.href,
-    ));
+    _appendSpan(
+      ContentSpan(
+        text: text,
+        bold: style.bold,
+        italic: style.italic,
+        code: style.code,
+        href: style.href,
+      ),
+    );
   }
 
   void _appendSpan(ContentSpan span) {

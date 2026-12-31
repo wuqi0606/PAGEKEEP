@@ -27,13 +27,15 @@ class _QueueTransport implements HttpTransport {
   }
 }
 
-Map<String, Object?> _okPage(List<Map<String, Object?>> links, {int totalPage = 1}) =>
-    <String, Object?>{
-      'status': 'ok',
-      'msg': '',
-      'result': links,
-      'total_page': totalPage,
-    };
+Map<String, Object?> _okPage(
+  List<Map<String, Object?>> links, {
+  int totalPage = 1,
+}) => <String, Object?>{
+  'status': 'ok',
+  'msg': '',
+  'result': links,
+  'total_page': totalPage,
+};
 
 HttpTextResponse _json(Object body) =>
     HttpTextResponse(statusCode: 200, body: jsonEncode(body));
@@ -60,8 +62,10 @@ void main() {
 
   group('XiaoheiheAdapter 请求与解析', () {
     const String nonce = '0123456789ABCDEF0123456789ABCDEF';
-    final DateTime fixedTime =
-        DateTime.fromMillisecondsSinceEpoch(1790000000 * 1000, isUtc: true);
+    final DateTime fixedTime = DateTime.fromMillisecondsSinceEpoch(
+      1790000000 * 1000,
+      isUtc: true,
+    );
 
     test('signedUri 带齐环境参数、hkey 与 heybox_id', () {
       final XiaoheiheAdapter adapter = XiaoheiheAdapter(
@@ -86,28 +90,43 @@ void main() {
     });
 
     test('Cookie 解析大小写不敏感并能取备用账号字段', () {
-      expect(XiaoheiheAdapter.cookieValue('HEYBOX_ID=9; x=1', 'heybox_id'), '9');
-      expect(XiaoheiheAdapter.cookieValue('a=1; user_heybox_id=8', 'user_heybox_id'), '8');
+      expect(
+        XiaoheiheAdapter.cookieValue('HEYBOX_ID=9; x=1', 'heybox_id'),
+        '9',
+      );
+      expect(
+        XiaoheiheAdapter.cookieValue('a=1; user_heybox_id=8', 'user_heybox_id'),
+        '8',
+      );
       expect(XiaoheiheAdapter.cookieValue('a=1', 'heybox_id'), '');
     });
 
     test('checkLogin：无 heybox_id 直接判未登录且不发请求', () async {
-      final _QueueTransport transport = _QueueTransport(const <HttpTextResponse>[]);
-      final XiaoheiheAdapter adapter =
-          XiaoheiheAdapter(transport: transport, cookie: 'user_pkey=ONLY');
+      final _QueueTransport transport = _QueueTransport(
+        const <HttpTextResponse>[],
+      );
+      final XiaoheiheAdapter adapter = XiaoheiheAdapter(
+        transport: transport,
+        cookie: 'user_pkey=ONLY',
+      );
       expect(await adapter.checkLogin(), LoginStatus.notLoggedIn);
       expect(transport.requests, isEmpty);
     });
 
     test('checkLogin：ok 有效、login 未登录、验证参数失败按网络失败、验证码按风控', () async {
       final _QueueTransport transport = _QueueTransport(<HttpTextResponse>[
-        _json(<String, Object?>{'status': 'ok', 'result': <String, Object?>{'total': 0}}),
+        _json(<String, Object?>{
+          'status': 'ok',
+          'result': <String, Object?>{'total': 0},
+        }),
         _json(<String, Object?>{'status': 'login', 'msg': '请先登录'}),
         _json(<String, Object?>{'status': 'failed', 'msg': '验证参数错误'}),
         _json(<String, Object?>{'status': 'show_captcha', 'msg': '请完成安全验证'}),
       ]);
-      final XiaoheiheAdapter adapter =
-          XiaoheiheAdapter(transport: transport, cookie: cookie);
+      final XiaoheiheAdapter adapter = XiaoheiheAdapter(
+        transport: transport,
+        cookie: cookie,
+      );
 
       expect(await adapter.checkLogin(), LoginStatus.valid);
       expect(await adapter.checkLogin(), LoginStatus.notLoggedIn);
@@ -162,14 +181,8 @@ void main() {
         },
         <String, Object?>{
           'linkid': 7002,
-          'link': <String, Object?>{
-            'title': '嵌套标题',
-            'description': '嵌套摘要',
-          },
-          'user': <String, Object?>{
-            'username': '作者乙',
-            'heybox_id': '222',
-          },
+          'link': <String, Object?>{'title': '嵌套标题', 'description': '嵌套摘要'},
+          'user': <String, Object?>{'username': '作者乙', 'heybox_id': '222'},
           'imgs': <Object?>['https://cdn.max-c.com/img2.jpg'],
         },
         for (int i = 0; i < 18; i++)
@@ -177,13 +190,15 @@ void main() {
       ];
       final _QueueTransport transport = _QueueTransport(<HttpTextResponse>[
         _json(_okPage(firstPage, totalPage: 2)),
-        _json(_okPage(<Map<String, Object?>>[
-          <String, Object?>{
-            'linkid': '7200',
-            'title': '',
-            'description': '<b>只有描述</b>',
-          },
-        ], totalPage: 2)),
+        _json(
+          _okPage(<Map<String, Object?>>[
+            <String, Object?>{
+              'linkid': '7200',
+              'title': '',
+              'description': '<b>只有描述</b>',
+            },
+          ], totalPage: 2),
+        ),
       ]);
       final XiaoheiheAdapter adapter = XiaoheiheAdapter(
         transport: transport,
@@ -211,7 +226,10 @@ void main() {
       expect(first.summary, '正文摘要 & 更多');
       expect(first.coverUrl, 'https://cdn.max-c.com/cover.jpg');
       expect(first.authorName, '作者甲');
-      expect(first.authorUrl, 'https://www.xiaoheihe.cn/app/user/profile/12345');
+      expect(
+        first.authorUrl,
+        'https://www.xiaoheihe.cn/app/user/profile/12345',
+      );
       expect(first.url, 'https://www.xiaoheihe.cn/app/bbs/link/7001');
       expect(first.jumpUrl, 'https://www.xiaoheihe.cn/app/bbs/link/7001');
       expect(first.collectedAt, formatEpochSeconds(1767000000));
@@ -249,8 +267,10 @@ void main() {
         cookie: cookie,
         isAndroid: false,
       );
-      const RemoteFolder folder =
-          RemoteFolder(id: xiaoheiheAllFolderId, name: xiaoheiheAllFolderName);
+      const RemoteFolder folder = RemoteFolder(
+        id: xiaoheiheAllFolderId,
+        name: xiaoheiheAllFolderName,
+      );
       // 直接验证公开的 buildJumpUrl 口径。
       expect(
         buildJumpUrl(

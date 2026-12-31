@@ -56,8 +56,10 @@ void main() {
     expect(restored.publishedAt, '2026-12-29T10:00:00Z');
     expect(restored.fetchedAt, '2026-12-30T11:00:00Z');
     expect(restored.blocks, hasLength(7));
-    expect(restored.blocks.whereType<ParagraphBlock>().single.spans[1].bold,
-        isTrue);
+    expect(
+      restored.blocks.whereType<ParagraphBlock>().single.spans[1].bold,
+      isTrue,
+    );
     expect(restored.blocks.whereType<HeadingBlock>().single.level, 3);
     expect(restored.blocks.whereType<ImageBlock>().single.width, 640);
     expect(restored.blocks.whereType<CodeBlock>().single.language, 'dart');
@@ -96,11 +98,15 @@ void main() {
     expect(doc.publishedAt, isNull);
     expect(doc.fetchedAt, isNull);
     expect(doc.blocks, hasLength(5));
-    expect(doc.blocks.whereType<ParagraphBlock>().single.spans.single.text,
-        '旧段落');
+    expect(
+      doc.blocks.whereType<ParagraphBlock>().single.spans.single.text,
+      '旧段落',
+    );
     expect(doc.blocks.whereType<HeadingBlock>().single.level, 2);
-    expect(doc.blocks.whereType<ImageBlock>().single.url,
-        'https://example.com/a.jpg');
+    expect(
+      doc.blocks.whereType<ImageBlock>().single.url,
+      'https://example.com/a.jpg',
+    );
     expect(doc.blocks.whereType<ListBlock>().single.items, <String>['1', '二']);
     expect(doc.blocks.whereType<ListBlock>().single.ordered, isFalse);
     expect(doc.blocks.whereType<DividerBlock>(), hasLength(1));
@@ -136,14 +142,13 @@ void main() {
       const ContentSpan(text: '加粗', bold: true).toJson(),
       <String, Object?>{'text': '加粗', 'bold': true},
     );
-    expect(
-      const ContentSpan(text: '空链接', href: '').toJson(),
-      <String, Object?>{'text': '空链接'},
-    );
-    expect(
-      const ContentAuthor(name: '作者').toJson(),
-      <String, Object?>{'name': '作者', 'headline': ''},
-    );
+    expect(const ContentSpan(text: '空链接', href: '').toJson(), <String, Object?>{
+      'text': '空链接',
+    });
+    expect(const ContentAuthor(name: '作者').toJson(), <String, Object?>{
+      'name': '作者',
+      'headline': '',
+    });
     expect(
       const ContentAuthor(
         name: '作者',

@@ -13,9 +13,9 @@ class InMemorySyncUnitRepository implements SyncUnitRepository {
     CredentialStore? credentials,
     PlatformAdapterProvider? adapterProvider,
     HttpTransport? transport,
-  })  : _credentials = credentials,
-        _adapterProvider = adapterProvider,
-        _transport = transport ?? const RealHttpTransport();
+  }) : _credentials = credentials,
+       _adapterProvider = adapterProvider,
+       _transport = transport ?? const RealHttpTransport();
 
   final CredentialStore? _credentials;
   final PlatformAdapterProvider? _adapterProvider;
@@ -62,10 +62,9 @@ class InMemorySyncUnitRepository implements SyncUnitRepository {
       for (final SyncUnit unit in _units) {
         if (unit.platform == draft.platform &&
             unit.folderId == draft.folderId) {
-          conflicts.add(UniqueConflict(
-            folderName: draft.folderName,
-            unitName: unit.name,
-          ));
+          conflicts.add(
+            UniqueConflict(folderName: draft.folderName, unitName: unit.name),
+          );
           break;
         }
       }
@@ -75,13 +74,15 @@ class InMemorySyncUnitRepository implements SyncUnitRepository {
     }
     final List<SyncUnit> created = <SyncUnit>[];
     for (final UnitDraft draft in drafts) {
-      created.add(SyncUnit(
-        id: 'unit-${_nextId++}',
-        platform: draft.platform,
-        folderId: draft.folderId,
-        folderName: draft.folderName,
-        name: _uniqueName(draft.name),
-      ));
+      created.add(
+        SyncUnit(
+          id: 'unit-${_nextId++}',
+          platform: draft.platform,
+          folderId: draft.folderId,
+          folderName: draft.folderName,
+          name: _uniqueName(draft.name),
+        ),
+      );
     }
     _units.addAll(created);
     _version++;

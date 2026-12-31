@@ -38,21 +38,21 @@ class XiaoheiheSigner {
       _mapByAlphabet(normalizedPath, _alphabet.length),
       _mapByAlphabet(nonce, _alphabet.length),
     ];
-    final int maxLength =
-        parts.map((String s) => s.length).reduce((int a, int b) => a > b ? a : b);
+    final int maxLength = parts
+        .map((String s) => s.length)
+        .reduce((int a, int b) => a > b ? a : b);
     final StringBuffer seed = StringBuffer();
     for (int i = 0; i < maxLength; i++) {
       for (final String part in parts) {
         if (i < part.length) seed.write(part[i]);
       }
     }
-    final String digest =
-        md5.convert(utf8.encode(seed.toString().substring(0, 20))).toString();
-    final int checksum = _mixColumns(
-          digest
-              .substring(digest.length - 6)
-              .codeUnits
-              .toList(growable: false),
+    final String digest = md5
+        .convert(utf8.encode(seed.toString().substring(0, 20)))
+        .toString();
+    final int checksum =
+        _mixColumns(
+          digest.substring(digest.length - 6).codeUnits.toList(growable: false),
         ).fold<int>(0, (int sum, int value) => sum + value) %
         100;
     return '${_mapByAlphabet(digest.substring(0, 5), _alphabet.length - 4)}'
@@ -81,10 +81,14 @@ class XiaoheiheSigner {
   static int _mix4(int value) => _mix3(value) ^ _mix2(value) ^ _mix(value);
 
   static List<int> _mixColumns(List<int> codes) {
-    final int a = _mix4(codes[0]) ^ _mix3(codes[1]) ^ _mix2(codes[2]) ^ _mix(codes[3]);
-    final int b = _mix(codes[0]) ^ _mix4(codes[1]) ^ _mix3(codes[2]) ^ _mix2(codes[3]);
-    final int c = _mix2(codes[0]) ^ _mix(codes[1]) ^ _mix4(codes[2]) ^ _mix3(codes[3]);
-    final int d = _mix3(codes[0]) ^ _mix2(codes[1]) ^ _mix(codes[2]) ^ _mix4(codes[3]);
+    final int a =
+        _mix4(codes[0]) ^ _mix3(codes[1]) ^ _mix2(codes[2]) ^ _mix(codes[3]);
+    final int b =
+        _mix(codes[0]) ^ _mix4(codes[1]) ^ _mix3(codes[2]) ^ _mix2(codes[3]);
+    final int c =
+        _mix2(codes[0]) ^ _mix(codes[1]) ^ _mix4(codes[2]) ^ _mix3(codes[3]);
+    final int d =
+        _mix3(codes[0]) ^ _mix2(codes[1]) ^ _mix(codes[2]) ^ _mix4(codes[3]);
     return <int>[a, b, c, d, ...codes.sublist(4)];
   }
 }

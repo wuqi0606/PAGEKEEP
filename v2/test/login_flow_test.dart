@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
 
 import 'package:bookmarkhub_android/data/platform/adapters.dart';
 import 'support/legacy_api.dart';
@@ -115,8 +116,8 @@ Future<void> _pumpLogin(
   HttpTransport? transport,
 }) async {
   await tester.pumpWidget(
-    MaterialApp(
-      theme: ThemeData(useMaterial3: true),
+    FluentApp(
+      theme: buildFluentLightTheme(),
       home: testLoginPage(
         storage: storage ?? _FakeStorage(),
         client: client,
@@ -124,7 +125,8 @@ Future<void> _pumpLogin(
         initialError: initialError,
         hadSavedCredential: hadSavedCredential,
         onLoggedIn: onLoggedIn,
-        webLoginOpener: opener ??
+        webLoginOpener:
+            opener ??
             (BuildContext context, LoginPlatform platform) async => _fakeCookie,
       ),
     ),
@@ -137,10 +139,10 @@ Future<void> _tapLogin(WidgetTester tester) async {
 }
 
 void main() {
-  group('启动页探活分流', () {
+  group('启动页本地分流', () {
     testWidgets('冷启动无凭证：先显示启动页，随后进登录页', (WidgetTester tester) async {
       await tester.pumpWidget(
-        MaterialApp(
+        FluentApp(
           home: testStartupGate(
             storage: _FakeStorage(),
             client: _FakeClient(<ProbeResult>[]),
@@ -156,16 +158,16 @@ void main() {
       expect(find.byType(HomePage), findsNothing);
     });
 
-    testWidgets('冷启动有有效凭证：直接进外壳', (WidgetTester tester) async {
+    testWidgets('冷启动有本机 B 站凭证：直接进外壳，不发启动网络请求', (WidgetTester tester) async {
       final _FakeStorage storage = _FakeStorage(
         saved: const SavedAccount(cookie: _fakeCookie, displayName: '已登录'),
       );
-      final _FakeClient client = _FakeClient(
-        <ProbeResult>[const ProbeResult(ProbeKind.valid)],
-      );
+      final _FakeClient client = _FakeClient(<ProbeResult>[
+        const ProbeResult(ProbeKind.valid),
+      ]);
 
       await tester.pumpWidget(
-        MaterialApp(
+        FluentApp(
           home: testStartupGate(
             storage: storage,
             client: client,
@@ -177,33 +179,10 @@ void main() {
 
       expect(find.byType(HomePage), findsOneWidget);
       expect(find.byType(LoginPage), findsNothing);
+      expect(client.probeCalls, 0);
     });
 
-    testWidgets('冷启动凭证失效（未登录）：进登录页并提示已过期', (WidgetTester tester) async {
-      final _FakeStorage storage = _FakeStorage(
-        saved: const SavedAccount(cookie: _fakeCookie, displayName: '已登录'),
-      );
-      final _FakeClient client = _FakeClient(
-        <ProbeResult>[const ProbeResult(ProbeKind.notLoggedIn)],
-      );
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: testStartupGate(
-            storage: storage,
-            client: client,
-            loadEntries: () async => <FavEntry>[],
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.byType(LoginPage), findsOneWidget);
-      expect(find.text(loginMessageExpired), findsOneWidget);
-      expect(storage.saved, isNull);
-    });
-
-    testWidgets('冷启动只有知乎有效凭证：直接进外壳，不要求重新登录', (WidgetTester tester) async {
+    testWidgets('冷启动只有知乎凭证：直接进外壳，不请求 /api/v4/me', (WidgetTester tester) async {
       final _FakeStorage storage = _FakeStorage(zhihuCookie: 'z_c0=VALID');
       final _FakeClient client = _FakeClient(<ProbeResult>[]);
       final _FakeTransport transport = _FakeTransport(
@@ -214,7 +193,7 @@ void main() {
       );
 
       await tester.pumpWidget(
-        MaterialApp(
+        FluentApp(
           home: testStartupGate(
             storage: storage,
             client: client,
@@ -229,61 +208,13 @@ void main() {
       expect(find.byType(LoginPage), findsNothing);
       expect(client.probeCalls, 0);
       expect(storage.zhihuCookie, 'z_c0=VALID');
-      expect(transport.requests.single.toString(),
-          contains('/api/v4/me'));
+      expect(transport.requests, isEmpty);
     });
 
-    testWidgets('冷启动知乎凭证过期：清知乎凭证并提示已过期', (WidgetTester tester) async {
-      final _FakeStorage storage = _FakeStorage(zhihuCookie: 'z_c0=EXPIRED');
-      final _FakeClient client = _FakeClient(<ProbeResult>[]);
-      final _FakeTransport transport = _FakeTransport(
-        const HttpTextResponse(statusCode: 401, body: ''),
+    testWidgets('冷启动只有小黑盒凭证：直接进外壳，不请求平台接口', (WidgetTester tester) async {
+      final _FakeStorage storage = _FakeStorage(
+        xiaoheiheCookie: 'heybox_id=123; user_pkey=TOKEN',
       );
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: testStartupGate(
-            storage: storage,
-            client: client,
-            transport: transport,
-            loadEntries: () async => <FavEntry>[],
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.byType(LoginPage), findsOneWidget);
-      expect(find.text(loginMessageExpired), findsOneWidget);
-      expect(storage.zhihuCookie, isNull);
-    });
-
-    testWidgets('冷启动知乎探活网络失败：保留知乎凭证并提示网络失败', (WidgetTester tester) async {
-      final _FakeStorage storage = _FakeStorage(zhihuCookie: 'z_c0=KEEP');
-      final _FakeClient client = _FakeClient(<ProbeResult>[]);
-      final _FakeTransport transport = _FakeTransport(
-        const HttpTextResponse(statusCode: 503, body: ''),
-      );
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: testStartupGate(
-            storage: storage,
-            client: client,
-            transport: transport,
-            loadEntries: () async => <FavEntry>[],
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.byType(LoginPage), findsOneWidget);
-      expect(find.text(loginMessageNetwork), findsOneWidget);
-      expect(storage.zhihuCookie, 'z_c0=KEEP');
-    });
-
-    testWidgets('冷启动只有小黑盒有效凭证：直接进外壳，不要求重新登录', (WidgetTester tester) async {
-      final _FakeStorage storage =
-          _FakeStorage(xiaoheiheCookie: 'heybox_id=123; user_pkey=TOKEN');
       final _FakeClient client = _FakeClient(<ProbeResult>[]);
       final _FakeTransport transport = _FakeTransport(
         const HttpTextResponse(
@@ -293,7 +224,7 @@ void main() {
       );
 
       await tester.pumpWidget(
-        MaterialApp(
+        FluentApp(
           home: testStartupGate(
             storage: storage,
             client: client,
@@ -308,23 +239,18 @@ void main() {
       expect(find.byType(LoginPage), findsNothing);
       expect(client.probeCalls, 0);
       expect(storage.xiaoheiheCookie, 'heybox_id=123; user_pkey=TOKEN');
-      expect(transport.requests.single.host, 'api.xiaoheihe.cn');
-      expect(transport.requests.single.path, '/bbs/web/profile/favours');
+      expect(transport.requests, isEmpty);
     });
 
-    testWidgets('冷启动小黑盒凭证过期：清小黑盒凭证并提示已过期', (WidgetTester tester) async {
-      final _FakeStorage storage =
-          _FakeStorage(xiaoheiheCookie: 'heybox_id=123; user_pkey=EXPIRED');
+    testWidgets('冷启动凭证已过期：仍先用本机凭证进外壳，不在启动阶段清凭证', (WidgetTester tester) async {
+      final _FakeStorage storage = _FakeStorage(zhihuCookie: 'z_c0=EXPIRED');
       final _FakeClient client = _FakeClient(<ProbeResult>[]);
       final _FakeTransport transport = _FakeTransport(
-        const HttpTextResponse(
-          statusCode: 200,
-          body: '{"status":"login","msg":"请先登录"}',
-        ),
+        const HttpTextResponse(statusCode: 401, body: ''),
       );
 
       await tester.pumpWidget(
-        MaterialApp(
+        FluentApp(
           home: testStartupGate(
             storage: storage,
             client: client,
@@ -335,54 +261,26 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(LoginPage), findsOneWidget);
-      expect(find.text(loginMessageExpired), findsOneWidget);
-      expect(storage.xiaoheiheCookie, isNull);
-    });
-
-    testWidgets('冷启动小黑盒探活网络失败：保留凭证并提示网络失败', (WidgetTester tester) async {
-      final _FakeStorage storage =
-          _FakeStorage(xiaoheiheCookie: 'heybox_id=123; user_pkey=KEEP');
-      final _FakeClient client = _FakeClient(<ProbeResult>[]);
-      final _FakeTransport transport = _FakeTransport(
-        const HttpTextResponse(
-          statusCode: 200,
-          body: '{"status":"failed","msg":"验证参数错误"}',
-        ),
-      );
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: testStartupGate(
-            storage: storage,
-            client: client,
-            transport: transport,
-            loadEntries: () async => <FavEntry>[],
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.byType(LoginPage), findsOneWidget);
-      expect(find.text(loginMessageNetwork), findsOneWidget);
-      expect(storage.xiaoheiheCookie, 'heybox_id=123; user_pkey=KEEP');
+      expect(find.byType(HomePage), findsOneWidget);
+      expect(find.byType(LoginPage), findsNothing);
+      expect(storage.zhihuCookie, 'z_c0=EXPIRED');
+      expect(transport.requests, isEmpty);
     });
   });
-
   group('应用内登录页校验', () {
     testWidgets('登录页不再提供 Cookie 输入框和粘贴入口', (WidgetTester tester) async {
       await _pumpLogin(tester, _FakeClient(<ProbeResult>[]));
 
-      expect(find.byType(TextField), findsNothing);
+      expect(find.byType(TextBox), findsNothing);
       expect(find.text(btnPasteCookieFirst), findsNothing);
       expect(find.text(loginOpenWebView), findsOneWidget);
     });
 
     testWidgets('应用内登录成功：校验通过后保存凭证并回到外壳', (WidgetTester tester) async {
       final _FakeStorage storage = _FakeStorage();
-      final _FakeClient client = _FakeClient(
-        <ProbeResult>[const ProbeResult(ProbeKind.valid)],
-      );
+      final _FakeClient client = _FakeClient(<ProbeResult>[
+        const ProbeResult(ProbeKind.valid),
+      ]);
       bool loggedIn = false;
 
       await _pumpLogin(
@@ -418,9 +316,9 @@ void main() {
     testWidgets('校验中显示 loading、按钮禁用，连点只发一次请求', (WidgetTester tester) async {
       final _FakeStorage storage = _FakeStorage();
       final Completer<void> hold = Completer<void>();
-      final _FakeClient client = _FakeClient(
-        <ProbeResult>[const ProbeResult(ProbeKind.valid)],
-      )..hold = hold;
+      final _FakeClient client = _FakeClient(<ProbeResult>[
+        const ProbeResult(ProbeKind.valid),
+      ])..hold = hold;
 
       await _pumpLogin(tester, client, storage: storage);
       await tester.tap(find.byKey(const ValueKey<String>('login-web-button')));
@@ -431,7 +329,8 @@ void main() {
       expect(
         tester
             .widget<FilledButton>(
-                find.byKey(const ValueKey<String>('login-web-button')))
+              find.byKey(const ValueKey<String>('login-web-button')),
+            )
             .onPressed,
         isNull,
       );
@@ -450,9 +349,9 @@ void main() {
     });
 
     testWidgets('打开登录页异常：显示加载失败提示，可再次点击重试', (WidgetTester tester) async {
-      final _FakeClient client = _FakeClient(
-        <ProbeResult>[const ProbeResult(ProbeKind.valid)],
-      );
+      final _FakeClient client = _FakeClient(<ProbeResult>[
+        const ProbeResult(ProbeKind.valid),
+      ]);
       bool first = true;
       await _pumpLogin(
         tester,
@@ -480,8 +379,9 @@ void main() {
         String expected, {
         bool hadSavedCredential = false,
       }) async {
-        final _FakeClient client =
-            _FakeClient(<ProbeResult>[ProbeResult(kind)]);
+        final _FakeClient client = _FakeClient(<ProbeResult>[
+          ProbeResult(kind),
+        ]);
         await _pumpLogin(
           tester,
           client,
@@ -492,8 +392,11 @@ void main() {
       }
 
       await expectFailure(ProbeKind.notLoggedIn, loginMessageNotLoggedIn);
-      await expectFailure(ProbeKind.notLoggedIn, loginMessageExpired,
-          hadSavedCredential: true);
+      await expectFailure(
+        ProbeKind.notLoggedIn,
+        loginMessageExpired,
+        hadSavedCredential: true,
+      );
       await expectFailure(ProbeKind.riskControl, loginMessageRiskControl);
       await expectFailure(ProbeKind.networkError, loginMessageNetwork);
     });

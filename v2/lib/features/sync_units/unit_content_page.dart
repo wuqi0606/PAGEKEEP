@@ -1,7 +1,8 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
+import 'package:fluent_ui/fluent_ui.dart';
 import 'package:bookmarkhub_android/ui/theme/tokens.dart';
-import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_common.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_icons.dart';
 
 // ── 文案（逐字照 #155《条目详情三tab与内容浏览业务口径》）────────
 
@@ -72,8 +73,8 @@ const String unitPagerPageTotal = '第 {page}/{total} 页';
 String pageIndicator(int page, int? total) => total == null
     ? unitPagerPage.replaceAll('{page}', '$page')
     : unitPagerPageTotal
-        .replaceAll('{page}', '$page')
-        .replaceAll('{total}', '$total');
+          .replaceAll('{page}', '$page')
+          .replaceAll('{total}', '$total');
 
 /// 列表失败四类（判定顺序：登录失效 → 无网络 → 平台限流 → 平台改版）。
 enum FoldersFailure { login, network, limited, changed }
@@ -163,7 +164,8 @@ class _UnitContentPageState extends State<UnitContentPage> {
   void initState() {
     super.initState();
     _scroll.addListener(() {
-      final bool show = _scroll.hasClients &&
+      final bool show =
+          _scroll.hasClients &&
           _scroll.offset > 2 * _scroll.position.viewportDimension;
       if (show != _showBackToTop) setState(() => _showBackToTop = show);
     });
@@ -198,15 +200,19 @@ class _UnitContentPageState extends State<UnitContentPage> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _failure =
-            error is FoldersException ? error.kind : FoldersFailure.changed;
+        _failure = error is FoldersException
+            ? error.kind
+            : FoldersFailure.changed;
       });
     }
   }
 
   void _backToTop() {
-    _scroll.animateTo(0,
-        duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+    _scroll.animateTo(
+      0,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOut,
+    );
   }
 
   @override
@@ -216,14 +222,36 @@ class _UnitContentPageState extends State<UnitContentPage> {
       Expanded(child: _buildBody(context)),
       if (!_loading && _items.isNotEmpty) _buildPager(context),
     ];
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
-      body: Column(children: children),
+    return V2Scaffold(
+      backgroundColor: V2Palette.of(context).bg,
+      appBar: V2AppBar(
+        backgroundColor: V2Palette.of(context).bg,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        title: Text(widget.title),
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 900),
+          child: Column(children: children),
+        ),
+      ),
       floatingActionButton: _showBackToTop
-          ? FloatingActionButton.extended(
+          ? FilledButton(
+              style: v2ButtonStyle(
+                background: V2Palette.of(context).primary,
+                foreground: Colors.white,
+                radius: BorderRadius.circular(24),
+              ),
               onPressed: _backToTop,
-              icon: const Icon(Icons.arrow_upward),
-              label: const Text(btnBackToTop),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(V2Icons.up, size: 16),
+                  SizedBox(width: 6),
+                  Text(btnBackToTop),
+                ],
+              ),
             )
           : null,
     );
@@ -233,30 +261,32 @@ class _UnitContentPageState extends State<UnitContentPage> {
     if (_loading) {
       return ListView.builder(
         itemCount: 6,
-        itemBuilder: (BuildContext context, int index) => const ListTile(
-          title: LinearProgressIndicator(),
-        ),
+        itemBuilder: (BuildContext context, int index) =>
+            const ListTile(title: ProgressBar()),
       );
     }
     if (_items.isEmpty) {
-      return const CmpEmptyState(
-        icon: Icons.inbox_outlined,
+      return const V2EmptyState(
+        icon: V2Icons.inbox,
         title: emptyUnitTitle,
         description: emptyUnitDesc,
       );
     }
+    final V2Palette p = V2Palette.of(context);
     return ListView.separated(
       controller: _scroll,
-      padding: const EdgeInsets.fromLTRB(
-          AppSpacing.s4, AppSpacing.s2, AppSpacing.s4, AppSpacing.s6),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, AppSpacing.s6),
       itemCount: _items.length,
       separatorBuilder: (BuildContext context, int index) =>
-          const SizedBox(height: AppSpacing.s2),
-      itemBuilder: (BuildContext context, int index) => CmpSurface(
+          const SizedBox(height: 10),
+      itemBuilder: (BuildContext context, int index) => V2Card(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         child: ListTile(
-          leading: Icon(Icons.bookmark_border_rounded,
-              size: 18, color: cmpPaletteOf(context).muted),
-          title: Text(_items[index]),
+          leading: Icon(V2Icons.bookmarks, size: 18, color: p.primary),
+          title: Text(
+            _items[index],
+            style: TextStyle(fontSize: 13, color: p.text),
+          ),
         ),
       ),
     );
@@ -264,16 +294,18 @@ class _UnitContentPageState extends State<UnitContentPage> {
 
   Widget _buildPager(BuildContext context) {
     final bool atEnd = !_hasNext;
-    final CmpPalette palette = cmpPaletteOf(context);
+    final V2Palette palette = V2Palette.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.s4, vertical: AppSpacing.s2),
+        horizontal: AppSpacing.s4,
+        vertical: AppSpacing.s2,
+      ),
       decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: palette.line)),
+        border: Border(top: BorderSide(color: palette.border)),
       ),
       child: Row(
         children: <Widget>[
-          TextButton(
+          Button(
             onPressed: _page > 1 ? () => _load(_page - 1) : null,
             child: const Text(btnPrevPage),
           ),
@@ -285,19 +317,23 @@ class _UnitContentPageState extends State<UnitContentPage> {
                   Text(
                     pageIndicator(_page, _totalPages),
                     style: TextStyle(
-                        fontSize: AppTextSize.bodySm, color: palette.muted),
+                      fontSize: AppTextSize.bodySm,
+                      color: palette.muted,
+                    ),
                   ),
                   if (atEnd)
                     Text(
                       noMoreItems,
                       style: TextStyle(
-                          fontSize: AppTextSize.xs, color: palette.muted),
+                        fontSize: AppTextSize.xs,
+                        color: palette.muted,
+                      ),
                     ),
                 ],
               ),
             ),
           ),
-          TextButton(
+          Button(
             onPressed: atEnd ? null : () => _load(_page + 1),
             child: const Text(btnNextPage),
           ),
@@ -307,23 +343,23 @@ class _UnitContentPageState extends State<UnitContentPage> {
   }
 
   Widget _buildFailureBanner(BuildContext context, FoldersFailure failure) {
-    final String? action = failure == FoldersFailure.network ||
-            failure == FoldersFailure.changed
+    final String? action =
+        failure == FoldersFailure.network || failure == FoldersFailure.changed
         ? btnRetry
         : failure == FoldersFailure.login
-            ? btnRelogin
-            : null;
+        ? btnRelogin
+        : null;
     final List<Widget> rows = <Widget>[
-      CmpBanner(
+      V2Banner(
         message: failure.message(widget.platform),
-        tone: CmpTone.danger,
+        tone: V2Tone.danger,
         actionLabel: action,
         onAction: action == null ? null : () => _load(_requestedPage),
       ),
       if (failure == FoldersFailure.changed)
         Align(
           alignment: Alignment.centerLeft,
-          child: TextButton(
+          child: Button(
             onPressed: widget.onReportIssue,
             child: const Text(btnReportIssue),
           ),
@@ -331,7 +367,11 @@ class _UnitContentPageState extends State<UnitContentPage> {
     ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-          AppSpacing.s4, AppSpacing.s2, AppSpacing.s4, AppSpacing.s1),
+        AppSpacing.s4,
+        AppSpacing.s2,
+        AppSpacing.s4,
+        AppSpacing.s1,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: rows,
@@ -389,8 +429,9 @@ class _MyFoldersPageState extends State<MyFoldersPage> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _failure =
-            error is FoldersException ? error.kind : FoldersFailure.changed;
+        _failure = error is FoldersException
+            ? error.kind
+            : FoldersFailure.changed;
       });
     }
   }
@@ -405,24 +446,24 @@ class _MyFoldersPageState extends State<MyFoldersPage> {
       final List<String> items = await widget.loader();
       if (!mounted) return;
       final Set<String> before = _items.toSet();
-      final int added =
-          items.where((String item) => !before.contains(item)).length;
+      final int added = items
+          .where((String item) => !before.contains(item))
+          .length;
       setState(() {
         _items = items;
         _refreshing = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content:
-              Text(added == 0 ? toastRefreshOk : toastRefreshUpdated(added)),
-        ),
+      showV2Toast(
+        context,
+        added == 0 ? toastRefreshOk : toastRefreshUpdated(added),
       );
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _refreshing = false;
-        _refreshFailure =
-            error is FoldersException ? error.kind : FoldersFailure.changed;
+        _refreshFailure = error is FoldersException
+            ? error.kind
+            : FoldersFailure.changed;
       });
     }
   }
@@ -430,73 +471,88 @@ class _MyFoldersPageState extends State<MyFoldersPage> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const V2Scaffold(body: Center(child: ProgressRing()));
     }
     if (_failure != null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text(unitMyFolders)),
+      return V2Scaffold(
+        appBar: const V2AppBar(title: Text(unitMyFolders)),
         body: _buildFailureView(context, _failure!),
       );
     }
-    return Scaffold(
-      appBar: AppBar(title: const Text(unitMyFolders)),
-      body: RefreshIndicator(
+    return V2Scaffold(
+      backgroundColor: V2Palette.of(context).bg,
+      appBar: V2AppBar(
+        backgroundColor: V2Palette.of(context).bg,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        title: const Text(unitMyFolders),
+      ),
+      body: V2RefreshListener(
         onRefresh: _refresh,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          children: <Widget>[
-            if (_refreshing)
-              const Padding(
-                padding: EdgeInsets.fromLTRB(
-                    AppSpacing.s4, AppSpacing.s2, AppSpacing.s4, AppSpacing.s2),
-                child: Column(
-                  children: <Widget>[
-                    LinearProgressIndicator(),
-                    SizedBox(height: AppSpacing.s1),
-                    Text(refreshRunning),
-                  ],
-                ),
-              ),
-            if (_refreshFailure != null)
-              _buildRefreshFailureBanner(context, _refreshFailure!),
-            for (final String item in _items)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(AppSpacing.s4,
-                    AppSpacing.s0, AppSpacing.s4, AppSpacing.s2),
-                child: CmpSurface(
-                  child: ListTile(
-                    leading: const Icon(Icons.folder_outlined, size: 20),
-                    title: Text(item),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 900),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+              children: <Widget>[
+                if (_refreshing)
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      AppSpacing.s4,
+                      AppSpacing.s2,
+                      AppSpacing.s4,
+                      AppSpacing.s2,
+                    ),
+                    child: Column(
+                      children: <Widget>[
+                        ProgressBar(),
+                        SizedBox(height: AppSpacing.s1),
+                        Text(refreshRunning),
+                      ],
+                    ),
                   ),
-                ),
-              ),
-          ],
+                if (_refreshFailure != null)
+                  _buildRefreshFailureBanner(context, _refreshFailure!),
+                for (final String item in _items)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: V2Card(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      child: ListTile(
+                        leading: Icon(
+                          V2Icons.folder,
+                          size: 20,
+                          color: V2Palette.of(context).primary,
+                        ),
+                        title: Text(item, style: const TextStyle(fontSize: 13)),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
   Widget _buildFailureView(BuildContext context, FoldersFailure failure) {
-    final Widget? primary = failure == FoldersFailure.network ||
-            failure == FoldersFailure.changed
-        ? FilledButton(
-            onPressed: _load,
-            child: const Text(btnRetry),
-          )
+    final Widget? primary =
+        failure == FoldersFailure.network || failure == FoldersFailure.changed
+        ? FilledButton(onPressed: _load, child: const Text(btnRetry))
         : failure == FoldersFailure.login
-            ? FilledButton(
-                onPressed: _load,
-                child: const Text(btnRelogin),
-              )
-            : null;
-    return CmpEmptyState(
-      icon: Icons.cloud_off_outlined,
+        ? FilledButton(onPressed: _load, child: const Text(btnRelogin))
+        : null;
+    return V2EmptyState(
+      icon: V2Icons.cloud,
       title: failure.message(widget.platform),
       primary: primary,
       secondary: failure == FoldersFailure.changed
-          ? TextButton(
+          ? Button(
               onPressed: widget.onReportIssue,
               child: const Text(btnReportIssue),
             )
@@ -505,13 +561,19 @@ class _MyFoldersPageState extends State<MyFoldersPage> {
   }
 
   Widget _buildRefreshFailureBanner(
-      BuildContext context, FoldersFailure failure) {
+    BuildContext context,
+    FoldersFailure failure,
+  ) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-          AppSpacing.s4, AppSpacing.s1, AppSpacing.s4, AppSpacing.s2),
-      child: CmpBanner(
+        AppSpacing.s4,
+        AppSpacing.s1,
+        AppSpacing.s4,
+        AppSpacing.s2,
+      ),
+      child: V2Banner(
         message: failRefresh(failure.shortReason),
-        tone: CmpTone.danger,
+        tone: V2Tone.danger,
         actionLabel: btnRetry,
         onAction: _refresh,
       ),

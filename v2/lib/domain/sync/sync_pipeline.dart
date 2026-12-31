@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
 import 'package:bookmarkhub_android/domain/platform/platform.dart';
 
-
 /// 批次终态（#179 §3.2）。
 ///
 /// `aborted` = 凭证失效或用户中断；`failed` = 平台/网络错误。
@@ -60,23 +59,23 @@ class SyncBatch {
   bool get countsBalanced => added + updated + skipped + failed == fetched;
 
   Map<String, Object?> toRow() => <String, Object?>{
-        'id': id,
-        'kind': kind,
-        'account_id': accountId,
-        'started_at': startedAt.toIso8601String(),
-        'finished_at': finishedAt.toIso8601String(),
-        'status': status.name,
-        'fetched': fetched,
-        'added': added,
-        'updated': updated,
-        'skipped': skipped,
-        'failed': failed,
-        'truncated': truncated ? 1 : 0,
-        'error_code': errorCode,
-        'error_message': errorMessage,
-        'skipped_incomplete': skippedIncomplete,
-        'skipped_duplicate': skippedDuplicate,
-      };
+    'id': id,
+    'kind': kind,
+    'account_id': accountId,
+    'started_at': startedAt.toIso8601String(),
+    'finished_at': finishedAt.toIso8601String(),
+    'status': status.name,
+    'fetched': fetched,
+    'added': added,
+    'updated': updated,
+    'skipped': skipped,
+    'failed': failed,
+    'truncated': truncated ? 1 : 0,
+    'error_code': errorCode,
+    'error_message': errorMessage,
+    'skipped_incomplete': skippedIncomplete,
+    'skipped_duplicate': skippedDuplicate,
+  };
 }
 
 /// 平台提供的字段：写入快照表，逐字段比对新旧。
@@ -167,12 +166,10 @@ abstract class SyncItemStore {
 /// 一次同步里的一个来源：某平台的某个收藏夹。
 class SyncSource {
   const SyncSource({required this.adapter, required this.folder})
-      : allFolders = false;
+    : allFolders = false;
 
   /// 平台全部收藏夹（先列夹再逐夹拉）。
-  const SyncSource.allFolders(this.adapter)
-      : folder = null,
-        allFolders = true;
+  const SyncSource.allFolders(this.adapter) : folder = null, allFolders = true;
 
   final PlatformAdapter adapter;
   final RemoteFolder? folder;
@@ -184,11 +181,7 @@ enum DecisionOutcome { insert, update, skip, fail }
 
 /// 处置结果 + 原因（原因进批次失败明细，不进批次表）。
 class ItemDecision {
-  const ItemDecision({
-    required this.outcome,
-    this.write,
-    this.reason = '',
-  });
+  const ItemDecision({required this.outcome, this.write, this.reason = ''});
 
   final DecisionOutcome outcome;
   final SyncWrite? write;
@@ -264,8 +257,10 @@ class SyncPipeline {
 
       for (final RemoteFolder folder in folders) {
         // 首次同步拉全部；之后走增量（#159 §2.1 / §2.2）。
-        final bool incremental =
-            await store.hasSyncedFolder(adapter.platform, folder.id);
+        final bool incremental = await store.hasSyncedFolder(
+          adapter.platform,
+          folder.id,
+        );
         int quietPages = 0;
         int page = 1;
         while (page <= adapter.maxPagesPerSync) {
@@ -315,7 +310,8 @@ class SyncPipeline {
     }
 
     final DateTime finishedAt = _now();
-    final BatchStatus status = fatalStatus ??
+    final BatchStatus status =
+        fatalStatus ??
         (failed > 0 ? BatchStatus.partial : BatchStatus.succeeded);
 
     final SyncBatch batch = SyncBatch(
@@ -352,17 +348,11 @@ class SyncPipeline {
     final bool urlMissing = item.url.trim().isEmpty;
     // #179 §6.1：title 与 url 都为空 → 空壳，不写库，计入 skipped。
     if (titleMissing && urlMissing) {
-      return const ItemDecision(
-        outcome: DecisionOutcome.skip,
-        reason: '数据不完整',
-      );
+      return const ItemDecision(outcome: DecisionOutcome.skip, reason: '数据不完整');
     }
     // #179 §6.1：url 为空但 title 非空 → 不写库（点不开），计入 skipped。
     if (urlMissing) {
-      return const ItemDecision(
-        outcome: DecisionOutcome.skip,
-        reason: '缺少链接',
-      );
+      return const ItemDecision(outcome: DecisionOutcome.skip, reason: '缺少链接');
     }
 
     final Map<String, Object?> platformValues = platformValuesOf(

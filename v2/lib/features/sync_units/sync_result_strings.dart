@@ -92,7 +92,6 @@ const String failSyncRetryLater = '{platform} 这次没成功，稍后再试';
 String failReasonRetryLater(String platform) =>
     failSyncRetryLater.replaceAll('{platform}', platform);
 
-
 extension SyncFailureKindMessage on SyncFailureKind {
   String message(String platform) {
     switch (this) {

@@ -1,12 +1,13 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart';
 
 import 'package:bookmarkhub_android/domain/notifications/notification_models.dart';
 import 'package:bookmarkhub_android/features/notifications/notification_strings.dart';
-import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
 import 'package:bookmarkhub_android/ui/theme/tokens.dart';
-import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_common.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_icons.dart';
 
 // ── 通知设置页 ─────────────────────────────────────────────────────
 
@@ -54,8 +55,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
       await widget.settings.saveEnabled(false);
       if (!mounted) return;
       setState(() => _enabled = false);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text(toastNotifOff)));
+      showV2Toast(context, toastNotifOff);
       return;
     }
     setState(() => _busy = true);
@@ -72,70 +72,91 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
       await widget.settings.saveEnabled(true);
       if (!mounted) return;
       setState(() => _enabled = true);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text(toastNotifOn)));
+      showV2Toast(context, toastNotifOn);
     } else {
       setState(() => _enabled = false);
     }
   }
 
-@override
+  @override
   Widget build(BuildContext context) {
     final bool denied = _permission == NotificationPermission.denied;
-    final CmpPalette p = cmpPaletteOf(context);
-    return Scaffold(
-      appBar: AppBar(title: const Text(navNotifications)),
-      body: CmpPageBody(
-        maxWidth: 720,
-        child: ListView(
-          children: <Widget>[
-            CmpSurface(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  SwitchListTile(
-                    secondary: Icon(Icons.notifications_active_outlined,
-                        size: 20, color: p.muted),
-                    title: const Text(notifToggle),
-                    subtitle:
-                        _busy ? const LinearProgressIndicator(minHeight: 2) : null,
-                    value: denied ? false : _enabled,
-                    onChanged: denied || _busy ? null : _toggle,
-                  ),
-                  if (!denied)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                      child: Text(
-                        notifDesc,
-                        style: TextStyle(
-                            fontSize: AppTextSize.bodySm, color: p.muted),
+    final V2Palette p = V2Palette.of(context);
+    return ensureFluentTheme(
+      context,
+      V2Scaffold(
+        backgroundColor: p.bg,
+        appBar: V2AppBar(
+          backgroundColor: p.bg,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          title: const Text(navNotifications),
+        ),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+              children: <Widget>[
+                V2Card(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      ListTile(
+                        leading: Icon(
+                          V2Icons.ringer,
+                          size: 20,
+                          color: p.primary,
+                        ),
+                        title: const Text(notifToggle),
+                        subtitle: _busy
+                            ? const ProgressBar(strokeWidth: 2)
+                            : null,
+                        trailing: ToggleSwitch(
+                          checked: denied ? false : _enabled,
+                          onChanged: denied || _busy ? null : _toggle,
+                        ),
                       ),
-                    ),
-                  if (denied)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
-                      child: Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: Text(
-                              notifPermissionOff,
-                              style: TextStyle(
-                                  fontSize: AppTextSize.bodySm, color: p.warn),
+                      if (!denied)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                          child: Text(
+                            notifDesc,
+                            style: TextStyle(
+                              fontSize: AppTextSize.bodySm,
+                              color: p.muted,
                             ),
                           ),
-                          TextButton(
-                            onPressed: widget.onOpenSystemSettings,
-                            child: const Text(btnOpenSystemSettings),
+                        ),
+                      if (denied)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
+                          child: Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: Text(
+                                  notifPermissionOff,
+                                  style: TextStyle(
+                                    fontSize: AppTextSize.bodySm,
+                                    color: p.warning,
+                                  ),
+                                ),
+                              ),
+                              Button(
+                                onPressed: widget.onOpenSystemSettings,
+                                child: const Text(btnOpenSystemSettings),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.s3),
+                const V2Banner(message: notifFreqNote, tone: V2Tone.info),
+              ],
             ),
-            const SizedBox(height: AppSpacing.s3),
-            const CmpBanner(message: notifFreqNote, tone: CmpTone.info),
-          ],
+          ),
         ),
       ),
     );

@@ -3,8 +3,9 @@ part of 'zhihu_reader_page.dart';
 extension _ZhihuReaderContent on _ZhihuReaderPageState {
   Widget _buildReaderHeader(_ReaderColors rc) {
     final ContentDocument? doc = _doc;
-    final ContentAuthor? author =
-        doc != null && !doc.author.isEmpty ? doc.author : null;
+    final ContentAuthor? author = doc != null && !doc.author.isEmpty
+        ? doc.author
+        : null;
     final String authorName = author?.name ?? entry.authorName;
     final String authorHeadline = author?.headline ?? '';
     final String avatarUrl = author?.avatarUrl ?? '';
@@ -18,7 +19,7 @@ extension _ZhihuReaderContent on _ZhihuReaderPageState {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(Icons.article_outlined, size: 14, color: rc.platformAccent),
+          Icon(V2Icons.document, size: 14, color: rc.platformAccent),
           const SizedBox(width: 5),
           Text(
             _typeLabel,
@@ -129,16 +130,14 @@ extension _ZhihuReaderContent on _ZhihuReaderPageState {
   }
 
   Widget _buildAvatar(_ReaderColors rc, String name, String avatarUrl) {
-    final String initial =
-        name.trim().isEmpty ? (_isXiaoheihe ? '黑' : '知') : name.trim().substring(0, 1);
+    final String initial = name.trim().isEmpty
+        ? (_isXiaoheihe ? '黑' : '知')
+        : name.trim().substring(0, 1);
     final Widget fallback = Container(
       width: 40,
       height: 40,
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: rc.platformSoft,
-        shape: BoxShape.circle,
-      ),
+      decoration: BoxDecoration(color: rc.platformSoft, shape: BoxShape.circle),
       child: Text(
         initial,
         style: TextStyle(
@@ -165,21 +164,25 @@ extension _ZhihuReaderContent on _ZhihuReaderPageState {
     final ContentDocument? doc = _doc;
     final List<Widget> banners = <Widget>[];
     if (_errorText != null && doc == null) {
-      banners.add(_buildInlineBanner(
-        rc,
-        _errorText!,
-        title: zhihuReaderFailedTitle,
-        actionLabel: widget.contentSource == null ? null : zhihuReaderRetry,
-        onAction: widget.contentSource == null ? null : () => _fetch(),
-      ));
+      banners.add(
+        _buildInlineBanner(
+          rc,
+          _errorText!,
+          title: zhihuReaderFailedTitle,
+          actionLabel: widget.contentSource == null ? null : zhihuReaderRetry,
+          onAction: widget.contentSource == null ? null : () => _fetch(),
+        ),
+      );
     }
     if (_cacheRefreshFailed) {
-      banners.add(_buildInlineBanner(
-        rc,
-        zhihuReaderCacheFailed,
-        actionLabel: zhihuReaderRetry,
-        onAction: () => _fetch(),
-      ));
+      banners.add(
+        _buildInlineBanner(
+          rc,
+          zhihuReaderCacheFailed,
+          actionLabel: zhihuReaderRetry,
+          onAction: () => _fetch(),
+        ),
+      );
     }
     if (banners.isEmpty) return const SizedBox.shrink();
     return Padding(
@@ -215,7 +218,7 @@ extension _ZhihuReaderContent on _ZhihuReaderPageState {
         children: <Widget>[
           Padding(
             padding: const EdgeInsets.only(top: 1),
-            child: Icon(Icons.info_outline_rounded, size: 16, color: rc.accent),
+            child: Icon(V2Icons.info, size: 16, color: rc.accent),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -245,9 +248,9 @@ extension _ZhihuReaderContent on _ZhihuReaderPageState {
             ),
           ),
           if (actionLabel != null && onAction != null)
-            TextButton(
+            Button(
               onPressed: onAction,
-              style: TextButton.styleFrom(foregroundColor: rc.accent),
+              style: v2ButtonStyle(foreground: rc.accent),
               child: Text(actionLabel),
             ),
         ],
@@ -264,9 +267,9 @@ extension _ZhihuReaderContent on _ZhihuReaderPageState {
             SizedBox(
               width: 22,
               height: 22,
-              child: CircularProgressIndicator(
+              child: ProgressRing(
                 strokeWidth: 2.2,
-                color: rc.platformAccent,
+                activeColor: rc.platformAccent,
               ),
             ),
             const SizedBox(height: 12),
@@ -305,14 +308,7 @@ extension _ZhihuReaderContent on _ZhihuReaderPageState {
           ),
         ),
         const SizedBox(height: 8),
-        Text(
-          text,
-          style: TextStyle(
-            fontSize: 17,
-            height: 1.9,
-            color: rc.text,
-          ),
-        ),
+        Text(text, style: TextStyle(fontSize: 17, height: 1.9, color: rc.text)),
       ],
     );
   }
@@ -387,7 +383,10 @@ extension _ZhihuReaderContent on _ZhihuReaderPageState {
             ),
           ),
         );
-      case ListBlock(items: final List<String> items, ordered: final bool ordered):
+      case ListBlock(
+        items: final List<String> items,
+        ordered: final bool ordered,
+      ):
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -404,28 +403,19 @@ extension _ZhihuReaderContent on _ZhihuReaderPageState {
                         style: _bodyStyle(rc),
                       ),
                     ),
-                    Expanded(
-                      child: Text(
-                        items[i],
-                        style: _bodyStyle(rc),
-                      ),
-                    ),
+                    Expanded(child: Text(items[i], style: _bodyStyle(rc))),
                   ],
                 ),
               ),
           ],
         );
       case DividerBlock():
-        return Divider(color: rc.line, height: 28);
+        return V2Divider(color: rc.line, height: 28);
     }
   }
 
-  TextStyle _bodyStyle(_ReaderColors rc) => TextStyle(
-        fontSize: 17,
-        height: 1.9,
-        letterSpacing: 0.15,
-        color: rc.text,
-      );
+  TextStyle _bodyStyle(_ReaderColors rc) =>
+      TextStyle(fontSize: 17, height: 1.9, letterSpacing: 0.15, color: rc.text);
 
   Widget _richText(
     _ReaderColors rc,
@@ -462,22 +452,22 @@ extension _ZhihuReaderContent on _ZhihuReaderPageState {
       fit: BoxFit.contain,
       errorBuilder: (BuildContext context, Object error, StackTrace? stack) =>
           Container(
-        width: double.infinity,
-        height: 120,
-        alignment: Alignment.center,
-        color: rc.codeBg,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Icon(Icons.broken_image_outlined, color: rc.muted),
-            const SizedBox(height: 6),
-            Text(
-              zhihuReaderImageFailed,
-              style: TextStyle(fontSize: AppTextSize.sm, color: rc.muted),
+            width: double.infinity,
+            height: 120,
+            alignment: Alignment.center,
+            color: rc.codeBg,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Icon(V2Icons.photoError, color: rc.muted),
+                const SizedBox(height: 6),
+                Text(
+                  zhihuReaderImageFailed,
+                  style: TextStyle(fontSize: AppTextSize.sm, color: rc.muted),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -516,8 +506,7 @@ extension _ZhihuReaderContent on _ZhihuReaderPageState {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Icon(Icons.thumb_up_alt_rounded,
-                    size: 16, color: rc.platformAccent),
+                Icon(V2Icons.like, size: 16, color: rc.platformAccent),
                 const SizedBox(width: 6),
                 Text(
                   zhihuReaderVotesText(metrics.voteCount!),
@@ -533,8 +522,7 @@ extension _ZhihuReaderContent on _ZhihuReaderPageState {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Icon(Icons.chat_bubble_outline_rounded,
-                    size: 16, color: rc.platformAccent),
+                Icon(V2Icons.comment, size: 16, color: rc.platformAccent),
                 const SizedBox(width: 6),
                 Text(
                   zhihuReaderCommentsText(metrics.commentCount!),

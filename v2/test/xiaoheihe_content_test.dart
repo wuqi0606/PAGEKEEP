@@ -6,7 +6,8 @@ import 'package:bookmarkhub_android/data/content/xiaoheihe_content.dart';
 import 'package:bookmarkhub_android/features/reader/zhihu_reader_page.dart';
 import 'package:bookmarkhub_android/core/http_transport.dart';
 import 'package:bookmarkhub_android/domain/entries/entry.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'support/in_memory_content_cache.dart';
 
@@ -42,12 +43,12 @@ class _FakeContentSource implements ContentSource {
 void main() {
   const String cookie = 'heybox_id=555; user_pkey=TOKEN';
   const String nonce = '0123456789ABCDEF0123456789ABCDEF';
-  final DateTime fixedTime =
-      DateTime.fromMillisecondsSinceEpoch(1790000000 * 1000, isUtc: true);
+  final DateTime fixedTime = DateTime.fromMillisecondsSinceEpoch(
+    1790000000 * 1000,
+    isUtc: true,
+  );
 
-  Map<String, Object?> treeResponse({
-    required String text,
-  }) =>
+  Map<String, Object?> treeResponse({required String text}) =>
       <String, Object?>{
         'status': 'ok',
         'result': <String, Object?>{
@@ -74,7 +75,8 @@ void main() {
       final List<Map<String, Object?>> blocks = <Map<String, Object?>>[
         <String, Object?>{
           'type': 'html',
-          'text': '<p>第一段正文</p>'
+          'text':
+              '<p>第一段正文</p>'
               '<p><img data-original="https://imgheybox.max-c.com/a/thumb.png" '
               'data-width="1280" data-height="720"/></p>'
               '<h2>小标题</h2>',
@@ -122,9 +124,9 @@ void main() {
       expect(doc.contentStatus, 'full');
       expect(
         doc.blocks.whereType<ParagraphBlock>().any(
-              (ParagraphBlock p) =>
-                  p.spans.map((ContentSpan s) => s.text).join().contains('第一段正文'),
-            ),
+          (ParagraphBlock p) =>
+              p.spans.map((ContentSpan s) => s.text).join().contains('第一段正文'),
+        ),
         isTrue,
       );
       expect(doc.blocks.whereType<HeadingBlock>().single.text, '小标题');
@@ -136,17 +138,19 @@ void main() {
       final _QueueTransport transport = _QueueTransport(<HttpTextResponse>[
         HttpTextResponse(
           statusCode: 200,
-          body: jsonEncode(treeResponse(
-            text: jsonEncode(<Map<String, Object?>>[
-              <String, Object?>{'type': 'html', 'text': '<p>只有文字</p>'},
-              <String, Object?>{
-                'type': 'img',
-                'url': 'https://imgheybox1.max-c.com/a/thumb.png?x=1',
-                'width': '1280',
-                'height': '720',
-              },
-            ]),
-          )),
+          body: jsonEncode(
+            treeResponse(
+              text: jsonEncode(<Map<String, Object?>>[
+                <String, Object?>{'type': 'html', 'text': '<p>只有文字</p>'},
+                <String, Object?>{
+                  'type': 'img',
+                  'url': 'https://imgheybox1.max-c.com/a/thumb.png?x=1',
+                  'width': '1280',
+                  'height': '720',
+                },
+              ]),
+            ),
+          ),
         ),
       ]);
       final XiaoheiheContentClient client = XiaoheiheContentClient(
@@ -162,7 +166,9 @@ void main() {
     });
 
     test('无 Cookie 直接按登录失效处理，不发请求', () async {
-      final _QueueTransport transport = _QueueTransport(const <HttpTextResponse>[]);
+      final _QueueTransport transport = _QueueTransport(
+        const <HttpTextResponse>[],
+      );
       final XiaoheiheContentClient client = XiaoheiheContentClient(
         transport: transport,
         cookie: '',
@@ -185,11 +191,13 @@ void main() {
       final _QueueTransport transport = _QueueTransport(<HttpTextResponse>[
         HttpTextResponse(
           statusCode: 200,
-          body: jsonEncode(treeResponse(
-            text: jsonEncode(<Map<String, Object?>>[
-              <String, Object?>{'type': 'html', 'text': '<p>缓存正文</p>'},
-            ]),
-          )),
+          body: jsonEncode(
+            treeResponse(
+              text: jsonEncode(<Map<String, Object?>>[
+                <String, Object?>{'type': 'html', 'text': '<p>缓存正文</p>'},
+              ]),
+            ),
+          ),
         ),
       ]);
       final XiaoheiheContentService service = XiaoheiheContentService(
@@ -218,26 +226,30 @@ void main() {
       sourceUrl: 'https://www.xiaoheihe.cn/app/bbs/link/201652475',
       publishedAt: '2026-12-30T09:10:19.000Z',
     );
-    await tester.pumpWidget(MaterialApp(
-      theme: ThemeData.light(),
-      home: ZhihuReaderPage(
-        entry: const FavEntry(
-          rowId: 'row-1',
-          id: '201652475',
-          title: '简历写得像岗位说明书',
-          platform: '小黑盒',
-          platformKey: 'xiaoheihe',
-          url: 'https://www.xiaoheihe.cn/app/bbs/link/201652475',
-          collectedAt: null,
+    await tester.pumpWidget(
+      FluentApp(
+        theme: buildFluentLightTheme(),
+        home: ZhihuReaderPage(
+          entry: const FavEntry(
+            rowId: 'row-1',
+            id: '201652475',
+            title: '简历写得像岗位说明书',
+            platform: '小黑盒',
+            platformKey: 'xiaoheihe',
+            url: 'https://www.xiaoheihe.cn/app/bbs/link/201652475',
+            collectedAt: null,
+          ),
+          platform: ReaderPlatform.xiaoheihe,
+          contentSource: _FakeContentSource(doc),
         ),
-        platform: ReaderPlatform.xiaoheihe,
-        contentSource: _FakeContentSource(doc),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
     expect(find.text('小黑盒帖子'), findsOneWidget);
     expect(find.textContaining('第一段正文'), findsOneWidget);
-    expect(find.byKey(const ValueKey<String>('detail-rename-title')),
-        findsNothing);
+    expect(
+      find.byKey(const ValueKey<String>('detail-rename-title')),
+      findsNothing,
+    );
   });
 }

@@ -1,66 +1,82 @@
-# Bookmark Hub V2.0.10（Android）
+# 藏页 PAGEKEEP（BookmarkHub V2）
 
-V1.0.0（桌面 Windows，已交付）之后的第二产品阶段：**自有 Android 应用**（`com.bookmarkhub.android` APK）。
-本目录是为了让 Android 端跑起来而重建的骨架（原 `worktrees/v2` 被外部删除，内容按会话记录复原）：
+本地优先的多平台收藏聚合应用，Flutter 实现，Windows 与 Android 共用一套代码；当前版本 `2.0.10+1`。界面品牌与安装包显示名为「藏页 / PAGEKEEP」，仓库与包名仍沿用 `bookmark_hub`。
 
-- 功能：B 站自带账号登录（cookie 落盘，flutter_secure_storage）、收藏夹浏览（WBI 签名 + Cookie 请求）、
-  同步单元管理（元数据落盘、分页扫描）、视频详情（playurl + 视频/音频直链）、设置页、本地通知。
-- 安全：只读 API（无写操作），cookie 只在本机存储；不接第三方登录。
+- 聚合平台：B站、知乎、小黑盒（平台适配器可扩展）。
+- 界面：`fluent_ui 4.18.2` 原生控件，统一 Fluent 2 视觉；Windows 与 Android 同等支持，跟随系统亮/暗主题。品牌图标由 `tool/gen_brand_assets.py` 生成，导航栏/任务栏/Android 启动器共用一套；平台图标取官方应用图标放在 `assets/platforms/`。
+- 账号：顶部右侧账号胶囊展开已登录平台列表（头像带官方平台角标 + 昵称），仅右侧跳转按钮可点，调用系统默认浏览器打开对应个人中心；全部平台已登录时隐藏「登录其他平台」入口。
+- 数据：本地 SQLite（drift，schema v9），无自建服务端。
 
-## 目录结构（标准 Flutter 工程布局）
+## 目录
 
 ```text
 v2/
-├─ pubspec.yaml          # Flutter 工程根
-├─ flutter.properties    # flutter.sdk 指向本机 Flutter SDK（Gradle 通过它定位 SDK）
-├─ lib/                  # main.dart / api / models / storage / ui
-└─ android/              # Android 构建工程（AGP 9.3.1 + Gradle 9.5.0 + Kotlin 2.4.20）
+├─ lib/
+│  ├─ main.dart            入口：FluentApp + StartupGate
+│  ├─ app/                 组合根、AppScope、启动分流、首页外壳
+│  ├─ core/                无业务基础能力（HTTP 传输）
+│  ├─ domain/              纯 Dart 模型与契约（不依赖 Flutter/数据库）
+│  ├─ data/                SQLite、平台适配器、正文抓取、备份、安全存储
+│  ├─ features/            按业务垂直切分的页面（auth/inbox/reader/sync_units/...）
+│  └─ ui/                  Fluent 主题令牌、公共组件、全局文案
+├─ android/                Android 构建工程
+├─ windows/                Windows 构建工程
+├─ docs/arch/              架构说明、拆分边界、交接清单
+├─ tool/                   边界校验等脚本
+├─ test/                   业务与组件测试
+└─ pubspec.yaml
 ```
 
-> 骨架重建时 `pubspec.yaml` 误放在 `v2/app/`、`lib/` 留在 `v2/` 根，导致 `flutter` 找不到 Android 工程；
-> #106 已把 pubspec 挪到 `v2/` 根、`android/` 保持原位，并在 `android/` 下补齐 gradle wrapper 与启动图标。
+架构约定与依赖方向见 `docs/arch/V2-架构说明.md`；接续开发先读 `docs/arch/V2-本轮架构重构交接.md`。
 
 ## 构建
 
+先在仓库根 `release/rust/bookmark_hub/app/v2` 执行 `flutter pub get`。本机 Flutter SDK 位于 `C:\Users\Lolit\devtools\flutter-gitee\bin`。
+
+### Windows
+
 ```powershell
-$env:JAVA_HOME    = 'C:\Users\Lolit\devtools\jdk-21.0.13.1+2'
-$env:ANDROID_HOME = 'C:\Users\Lolit\devtools\android-sdk'
+$env:PATH = "C:\Users\Lolit\devtools\flutter-gitee\bin;C:\Users\Lolit\devtools;$env:PATH"
+cd release\rust\bookmark_hub\app\v2
+flutter build windows --release --no-pub
+# 产物：build\windows\x64\runner\Release\bookmark_hub.exe
+```
+
+若 CMake 首次配置卡住，先执行一次（PowerShell 中 `-D...` 整段加引号）：
+
+```powershell
+cmake -S windows -B build\windows\x64 -G "Visual Studio 17 2022" -A x64 `
+  '-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY' '-DFLUTTER_TARGET=lib/main.dart' '-DBUILD_TYPE=release'
+```
+
+### Android
+
+```powershell
+$env:JAVA_HOME        = 'C:\Users\Lolit\devtools\jdk-21.0.13.1+2'
+$env:ANDROID_HOME     = 'C:\Users\Lolit\devtools\android-sdk'
 $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
-
-cd v2\android
-flutter build apk --debug
-# 产物：v2/build/app/outputs/flutter-apk/app-debug.apk
+cd release\rust\bookmark_hub\app\v2
+flutter build apk --release --no-pub
+# 产物：build\app\outputs\flutter-apk\app-release.apk
 ```
 
-- **版本下限**：Flutter 3.50.1 的 Gradle 插件对 AGP/Gradle/Kotlin 有硬性下限（AGP ≥ 9.1.1、Gradle ≥ 9.3.1、
-  Kotlin ≥ 2.4.10）；骨架原定的 AGP 8.7 / Gradle 8.9 / Kotlin 2.0.21 会直接报错，已升级为与 V1 一致的
-  9.3.1 / 9.5.0 / 2.4.20。
-- **镜像**：本机访问 dl.google.com 会超时，`settings.gradle.kts` 与 `build.gradle.kts` 已把阿里云镜像放在
-  `google()`/`mavenCentral()` 之前（坐标一致，CI 上同样可用）。
-- **Flutter SDK 路径**：`flutter.properties` 当前指向 `C:/Users/Lolit/devtools/flutter-gitee/flutter`，
-  换机器时改这一行即可。
+- Android 工程使用 AGP 9.3.1 / Gradle 9.5.0 / Kotlin 2.4.20；镜像配置在 `android/settings.gradle.kts` 与 `android/build.gradle.kts`。
+- `flutter.properties` 记录本机 Flutter SDK 路径，换机器时调整。
 
-## 数据层（drift）
+## 数据与内容
 
-- 表结构与 schema 版本在 `lib/data/db/tables.dart`、`lib/data/db/database.dart`（`AppDatabase`，schema v8 不变）。
-- 生成代码 `lib/data/db/database.g.dart` 由 drift 生成，修改表定义或迁移后需重新生成：
+- 表结构与 schema 版本在 `lib/data/db/tables.dart`、`lib/data/db/database.dart`（schema v9，`tags` 表含颜色列）；修改表定义或迁移后执行 `dart run build_runner build` 重新生成 `database.g.dart`。
+- 连接由 `drift_sqflite` 承载：Android 走 sqflite，Windows/测试走 `sqflite_common_ffi`；升级前自动备份、失败回退由 `openLibraryWithBackup` 负责。
+- 正文内容模型在 `lib/domain/content/`（sealed `ContentBlock` + 七种块类型），由知乎/小黑盒内容源抓取并缓存到 SQLite。
+- 凭证由 `flutter_secure_storage` 按平台保存，不写入 SQLite，也不进入备份。
+
+## 验证
 
 ```powershell
-cd v2
-dart run build_runner build
+cd release\rust\bookmark_hub\app\v2
+flutter analyze --no-pub
+flutter test --no-pub
+dart tool/verify_boundaries.dart
 ```
 
-- 连接沿用 `drift_sqflite`：Android/iOS 走 sqflite 平台实现，Windows/测试走 `sqflite_common_ffi`；
-  升级前的文件备份与失败回退仍由 `openLibraryWithBackup` 负责。
-- 检索（`json_each`、动态平台显示名 `CASE`）属于 drift 类型化查询无法直接表达的部分，
-  走 `AppDatabase.customSelect` 参数绑定；其余读写走 drift 类型化表/Companion。
-
-## 内容模型（sealed + json_serializable）
-
-- `lib/content/document.dart` 中 `ContentBlock` 为 `sealed class`，七种块变体均为 `final class`；
-  阅读页渲染与 `ContentDocument.readMinutes` 使用穷举 `switch`，新增块类型时由编译器提醒补分支。
-- `ContentSpan`、`ContentAuthor`、`ContentMetrics`、`ContentDocument` 的 JSON 映射由
-  `json_serializable` 生成到 `lib/content/document.g.dart`，修改模型字段后需重新执行上面的
-  `dart run build_runner build`。
-- 多态入口仍由手写 `ContentBlock.fromJson` 负责分派，未知 `type` 回退为 `ParagraphBlock`；
-  序列化继续省略默认样式与空可选字段，兼容历史 `item_content.payload_json` 缓存。
+- `verify_boundaries.dart` 检查分层越界、根目录遗留文件、`AppDatabase` 泄漏、生产 `InMemory*` 实现，以及 `lib/` 中是否残留 Material 依赖。

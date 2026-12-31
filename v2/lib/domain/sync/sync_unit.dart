@@ -53,7 +53,6 @@ extension SyncPlatformInfo on SyncPlatform {
 
   /// 只有「可用」档能勾选（#195 §4.1）。
   bool get selectable => tier == PlatformTier.available;
-
 }
 
 class PlatformFolder {
@@ -70,7 +69,7 @@ enum FolderLoadFailure {
   loginExpired,
   rateLimited,
   noFolders,
-  unavailable
+  unavailable,
 }
 
 class FolderLoadResult {
@@ -104,14 +103,14 @@ class SyncUnit {
   final SyncUnitStatus status;
 
   SyncUnit copyWith({int? itemCount, SyncUnitStatus? status}) => SyncUnit(
-        id: id,
-        platform: platform,
-        folderId: folderId,
-        folderName: folderName,
-        name: name,
-        itemCount: itemCount ?? this.itemCount,
-        status: status ?? this.status,
-      );
+    id: id,
+    platform: platform,
+    folderId: folderId,
+    folderName: folderName,
+    name: name,
+    itemCount: itemCount ?? this.itemCount,
+    status: status ?? this.status,
+  );
 }
 
 class UnitDraft {
@@ -137,26 +136,26 @@ class UniqueConflict {
 
 class SaveUnitsResult {
   const SaveUnitsResult.saved(this.units)
-      : conflicts = const <UniqueConflict>[],
-        lockChanged = false,
-        unavailablePlatform = null;
+    : conflicts = const <UniqueConflict>[],
+      lockChanged = false,
+      unavailablePlatform = null;
 
   const SaveUnitsResult.conflicts(this.conflicts)
-      : units = const <SyncUnit>[],
-        lockChanged = false,
-        unavailablePlatform = null;
+    : units = const <SyncUnit>[],
+      lockChanged = false,
+      unavailablePlatform = null;
 
   const SaveUnitsResult.lockChanged()
-      : units = const <SyncUnit>[],
-        conflicts = const <UniqueConflict>[],
-        lockChanged = true,
-        unavailablePlatform = null;
+    : units = const <SyncUnit>[],
+      conflicts = const <UniqueConflict>[],
+      lockChanged = true,
+      unavailablePlatform = null;
 
   /// 保存前拦截：该平台档位不可用，**不创建单元**（#195 §4.2）。
   const SaveUnitsResult.unavailable(this.unavailablePlatform)
-      : units = const <SyncUnit>[],
-        conflicts = const <UniqueConflict>[],
-        lockChanged = false;
+    : units = const <SyncUnit>[],
+      conflicts = const <UniqueConflict>[],
+      lockChanged = false;
 
   final List<SyncUnit> units;
   final List<UniqueConflict> conflicts;
@@ -167,7 +166,5 @@ class SaveUnitsResult {
 }
 
 /// 按平台与 Cookie 提供适配器（测试可注入假适配器，不打真人账号）。
-typedef PlatformAdapterProvider = PlatformAdapter? Function(
-  SyncPlatform platform,
-  String cookie,
-);
+typedef PlatformAdapterProvider =
+    PlatformAdapter? Function(SyncPlatform platform, String cookie);

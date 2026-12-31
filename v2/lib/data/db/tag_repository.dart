@@ -13,12 +13,12 @@ class SqliteTagRepository implements TagRepository {
 
   @override
   Future<List<Tag>> loadTags() async {
-    final List<TagRow> rows = await (db.select(db.tags)
-          ..orderBy([
-            (Tags t) => OrderingTerm(expression: t.name.lower()),
-            (Tags t) => OrderingTerm(expression: t.name),
-          ]))
-        .get();
+    final List<TagRow> rows =
+        await (db.select(db.tags)..orderBy([
+              (Tags t) => OrderingTerm(expression: t.name.lower()),
+              (Tags t) => OrderingTerm(expression: t.name),
+            ]))
+            .get();
     final List<ItemRow> items = await db.select(db.items).get();
     final Map<String, int> counts = <String, int>{};
     for (final ItemRow item in items) {
@@ -27,12 +27,14 @@ class SqliteTagRepository implements TagRepository {
       }
     }
     return rows
-        .map((TagRow row) => Tag(
-              id: '${row.id}',
-              name: row.name,
-              colorValue: row.color,
-              itemCount: counts[row.name] ?? 0,
-            ))
+        .map(
+          (TagRow row) => Tag(
+            id: '${row.id}',
+            name: row.name,
+            colorValue: row.color,
+            itemCount: counts[row.name] ?? 0,
+          ),
+        )
         .toList();
   }
 
@@ -42,17 +44,15 @@ class SqliteTagRepository implements TagRepository {
     return db.transaction(() async {
       final TagRow? duplicate = await _findByName(trimmed);
       if (duplicate != null) throw TagDuplicateException(duplicate.name);
-      final int id = await db.into(db.tags).insert(
+      final int id = await db
+          .into(db.tags)
+          .insert(
             TagsCompanion(
               name: Value<String>(trimmed),
               color: Value<int>(colorValue),
             ),
           );
-      return Tag(
-        id: '$id',
-        name: trimmed,
-        colorValue: colorValue,
-      );
+      return Tag(id: '$id', name: trimmed, colorValue: colorValue);
     });
   }
 
@@ -63,10 +63,12 @@ class SqliteTagRepository implements TagRepository {
       final TagRow row = await _requireTag(tagId);
       final TagRow? duplicate = await _findByName(trimmed, exceptId: row.id);
       if (duplicate != null) throw TagDuplicateException(duplicate.name);
-      await (db.update(db.tags)..where((Tags t) => t.id.equals(row.id)))
-          .write(TagsCompanion(name: Value<String>(trimmed)));
+      await (db.update(db.tags)..where((Tags t) => t.id.equals(row.id))).write(
+        TagsCompanion(name: Value<String>(trimmed)),
+      );
       final int count = await _rewriteItems(
-        (List<String> names) => names.map((String n) => n == row.name ? trimmed : n).toList(),
+        (List<String> names) =>
+            names.map((String n) => n == row.name ? trimmed : n).toList(),
       );
       return Tag(
         id: '${row.id}',
@@ -127,10 +129,11 @@ class SqliteTagRepository implements TagRepository {
   Future<TagRow> _requireTag(String tagId) async {
     final int? id = int.tryParse(tagId);
     if (id == null) throw StateError('Tag not found: $tagId');
-    final TagRow? row = await (db.select(db.tags)
-          ..where((Tags t) => t.id.equals(id))
-          ..limit(1))
-        .getSingleOrNull();
+    final TagRow? row =
+        await (db.select(db.tags)
+              ..where((Tags t) => t.id.equals(id))
+              ..limit(1))
+            .getSingleOrNull();
     if (row == null) throw StateError('Tag not found: $tagId');
     return row;
   }
@@ -145,7 +148,9 @@ class SqliteTagRepository implements TagRepository {
   }
 
   /// 重写所有条目 tags 列，返回受影响条目数。
-  Future<int> _rewriteItems(List<String> Function(List<String>) transform) async {
+  Future<int> _rewriteItems(
+    List<String> Function(List<String>) transform,
+  ) async {
     final List<ItemRow> items = await db.select(db.items).get();
     int changed = 0;
     for (final ItemRow item in items) {
@@ -159,8 +164,9 @@ class SqliteTagRepository implements TagRepository {
   }
 
   Future<void> _updateItemTags(String itemId, List<String> names) async {
-    await (db.update(db.items)..where((Items t) => t.id.equals(itemId)))
-        .write(ItemsCompanion(tags: Value<String>(jsonEncode(names))));
+    await (db.update(db.items)..where((Items t) => t.id.equals(itemId))).write(
+      ItemsCompanion(tags: Value<String>(jsonEncode(names))),
+    );
   }
 
   Future<int> _countItemsForTag(String name) async {

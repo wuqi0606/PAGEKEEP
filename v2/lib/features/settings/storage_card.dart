@@ -1,7 +1,8 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
+import 'package:fluent_ui/fluent_ui.dart';
 import 'package:bookmarkhub_android/ui/theme/tokens.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
 import 'package:bookmarkhub_android/domain/settings/storage_settings.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_icons.dart';
 
 // ── 文案（逐字照 #149《回收站与设置存储业务口径及文案》）──────────
 
@@ -30,8 +31,7 @@ String failRedetect(String reason) =>
     failCheckReason.replaceAll('{reason}', reason);
 
 /// `unit.logout_clear_note`：退出登录对话框正文。
-const String unitLogoutClearNote =
-    '只清本机登录凭证，本地收藏、标签与设置保留；重新登录后可继续同步。';
+const String unitLogoutClearNote = '只清本机登录凭证，本地收藏、标签与设置保留；重新登录后可继续同步。';
 
 String dialogLogoutBody(String _) => unitLogoutClearNote;
 
@@ -73,30 +73,62 @@ class _StorageCardState extends State<StorageCard> {
 
   @override
   Widget build(BuildContext context) {
-final DateTime? last = widget.repository.lastCheckedAt;
-    final CmpPalette p = cmpPaletteOf(context);
+    final DateTime? last = widget.repository.lastCheckedAt;
+    final V2Palette p = V2Palette.of(context);
     final String status = _detecting
         ? setRedetectRunning
         : _failure != null
-            ? failRedetect(_failure!)
-            : _checked && last != null
-                ? setRedetectOk(_formatTime(last))
-                : setRedetectNever;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        ListTile(
-          leading: const Icon(Icons.storage_rounded, size: 20),
-          title: const Text(setSavedLocation),
-          subtitle: SelectableText(
-            widget.repository.currentPath,
-            style: const TextStyle(fontFamily: 'monospace', fontSize: AppTextSize.sm),
+        ? failRedetect(_failure!)
+        : _checked && last != null
+        ? setRedetectOk(_formatTime(last))
+        : setRedetectNever;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: p.primary.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                alignment: Alignment.center,
+                child: Icon(V2Icons.storage, size: 18, color: p.primary),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      setSavedLocation,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: p.text,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    SelectableText(
+                      widget.repository.currentPath,
+                      style: TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: AppTextSize.sm,
+                        color: p.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-              AppSpacing.s4, AppSpacing.s0, AppSpacing.s4, AppSpacing.s2),
-          child: Wrap(
+          const SizedBox(height: 10),
+          Wrap(
             spacing: 8,
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -112,22 +144,20 @@ final DateTime? last = widget.repository.lastCheckedAt;
                 ),
             ],
           ),
-        ),
-        if (widget.repository.readonly)
-          const Padding(
-            padding: EdgeInsets.fromLTRB(
-                AppSpacing.s4, AppSpacing.s0, AppSpacing.s4, AppSpacing.s2),
-            child: Text(setLocationReadonly),
+          if (widget.repository.readonly)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(setLocationReadonly),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              status,
+              style: TextStyle(fontSize: AppTextSize.sm, color: p.muted),
+            ),
           ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-              AppSpacing.s4, AppSpacing.s0, AppSpacing.s4, AppSpacing.s3),
-          child: Text(
-            status,
-            style: TextStyle(fontSize: AppTextSize.sm, color: p.muted),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

@@ -21,15 +21,15 @@ class SqliteSyncItemStore implements SyncItemStore {
 
   @override
   Future<ExistingItem?> find(String id) async {
-    final ItemRow? row = await (db.select(db.items)
-          ..where((Items t) => t.id.equals(id))
-          ..limit(1))
-        .getSingleOrNull();
+    final ItemRow? row =
+        await (db.select(db.items)
+              ..where((Items t) => t.id.equals(id))
+              ..limit(1))
+            .getSingleOrNull();
     if (row == null) return null;
-    final List<PlatformValueSnapshotRow> snapshotRows =
-        await (db.select(db.platformValueSnapshots)
-              ..where((PlatformValueSnapshots t) => t.itemId.equals(id)))
-            .get();
+    final List<PlatformValueSnapshotRow> snapshotRows = await (db.select(
+      db.platformValueSnapshots,
+    )..where((PlatformValueSnapshots t) => t.itemId.equals(id))).get();
     final Map<String, Object?> snapshot = <String, Object?>{};
     for (final PlatformValueSnapshotRow row in snapshotRows) {
       snapshot[row.field] = row.value;
@@ -41,7 +41,9 @@ class SqliteSyncItemStore implements SyncItemStore {
   Future<void> upsert(SyncWrite write) async {
     await db.transaction(() async {
       if (write.isNew) {
-        await db.into(db.items).insert(
+        await db
+            .into(db.items)
+            .insert(
               itemCompanion(<String, Object?>{
                 'id': write.id,
                 'contentKey': write.contentKey,
@@ -124,9 +126,9 @@ class SqliteSyncItemStore implements SyncItemStore {
           }
         }
         // 平台侧什么都没变时，importBatchId 保持原样（它记的是「写入这条内容的那一批」）。
-        await (db.update(db.items)
-              ..where((Items t) => t.id.equals(write.id)))
-            .write(
+        await (db.update(
+          db.items,
+        )..where((Items t) => t.id.equals(write.id))).write(
           ItemsCompanion(
             title: title,
             summary: summary,
@@ -152,12 +154,15 @@ class SqliteSyncItemStore implements SyncItemStore {
       }
       // 快照：记「上次从平台写进来的值」，供下一次判定用户改没改过。
       for (final MapEntry<String, Object?> entry in write.snapshot.entries) {
-        await db.into(db.platformValueSnapshots).insert(
+        await db
+            .into(db.platformValueSnapshots)
+            .insert(
               PlatformValueSnapshotsCompanion(
                 itemId: Value<String>(write.id),
                 field: Value<String>(entry.key),
                 value: Value<String?>(
-                    entry.value == null ? null : '${entry.value}'),
+                  entry.value == null ? null : '${entry.value}',
+                ),
                 updatedAt: Value<String>(write.lastSeenAt),
               ),
               mode: InsertMode.replace,
@@ -168,19 +173,22 @@ class SqliteSyncItemStore implements SyncItemStore {
 
   @override
   Future<void> saveBatch(SyncBatch batch) async {
-    await db.into(db.importBatches).insert(
-          importBatchCompanion(batch),
-          mode: InsertMode.replace,
-        );
+    await db
+        .into(db.importBatches)
+        .insert(importBatchCompanion(batch), mode: InsertMode.replace);
   }
 
   @override
   Future<bool> hasSyncedFolder(String platform, String folderId) async {
-    final ItemRow? row = await (db.select(db.items)
-          ..where((Items t) =>
-              t.platform.equals(platform) & t.sourceFolderId.equals(folderId))
-          ..limit(1))
-        .getSingleOrNull();
+    final ItemRow? row =
+        await (db.select(db.items)
+              ..where(
+                (Items t) =>
+                    t.platform.equals(platform) &
+                    t.sourceFolderId.equals(folderId),
+              )
+              ..limit(1))
+            .getSingleOrNull();
     return row != null;
   }
 }

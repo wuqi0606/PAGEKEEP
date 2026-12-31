@@ -7,7 +7,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -67,7 +68,6 @@ Map<String, Object?> _row({
   };
 }
 
-
 /// 用固定条目列表起一个收藏箱页面。
 Future<void> _pumpHome(
   WidgetTester tester,
@@ -78,33 +78,29 @@ Future<void> _pumpHome(
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    MaterialApp(
-      theme: ThemeData(useMaterial3: true),
-      home: CollectHomePage(
-        loadEntries: () async => entries,
-      ),
+    FluentApp(
+      theme: buildFluentLightTheme(),
+      home: CollectHomePage(loadEntries: () async => entries),
     ),
   );
   await tester.pumpAndSettle();
 }
 
+/// 新收藏流为单一简洁列表，不再有卡片/表格切换；保留空实现兼容旧用例的
+/// 「再检查一次列表」步骤。
 Future<void> _switchToTable(WidgetTester tester) async {
-  await tester.tap(find.text('表格'));
   await tester.pumpAndSettle();
 }
 
 /// 直接起一个详情页（不经过收藏箱——收藏箱里点卡片只是选中，不进详情页；
 /// 详情页的真实入口是「添加链接」对话框的「去看看」）。
-Future<void> _pumpDetail(
-  WidgetTester tester,
-  EntryDetail entry,
-) async {
+Future<void> _pumpDetail(WidgetTester tester, EntryDetail entry) async {
   tester.view.physicalSize = const Size(900, 900);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    MaterialApp(
-      theme: ThemeData(useMaterial3: true),
+    FluentApp(
+      theme: buildFluentLightTheme(),
       home: EntryDetailPage(entry: entry),
     ),
   );
@@ -230,8 +226,9 @@ void main() {
       final List<Map<String, Object?>> before = await db.query('items');
       expect(favEntryFromRow(before.single).titleMissing, isTrue);
 
-      final int affected =
-          await SqliteItemRepository(db).updateItemTitle('row-1', '用户改过的标题');
+      final int affected = await SqliteItemRepository(
+        db,
+      ).updateItemTitle('row-1', '用户改过的标题');
       // 命中 1 行才算成功。
       expect(affected, 1);
 
@@ -251,8 +248,9 @@ void main() {
     test('真库：命中 0 行时返回 0（不存在的行改不动，原行不动）', () async {
       final AppDatabase db = await _openDb();
       await db.insert('items', _row(id: 'row-1', title: itemPlaceholderTitle));
-      final int affected =
-          await SqliteItemRepository(db).updateItemTitle('不存在的主键', '新标题');
+      final int affected = await SqliteItemRepository(
+        db,
+      ).updateItemTitle('不存在的主键', '新标题');
       expect(affected, 0);
       // 原行没被动过。
       final List<Map<String, Object?>> rows = await db.query('items');
@@ -263,8 +261,10 @@ void main() {
 
     test('真库：extra 里的其余字段原样保留，只去掉 titleMissing', () async {
       final AppDatabase db = await _openDb();
-      final Map<String, Object?> row =
-          _row(id: 'row-2', title: itemPlaceholderTitle);
+      final Map<String, Object?> row = _row(
+        id: 'row-2',
+        title: itemPlaceholderTitle,
+      );
       // 手动添加的条目 extra 里还带 manual: true。
       row['extra'] = jsonEncode(<String, Object?>{
         'titleMissing': true,
@@ -291,8 +291,10 @@ void main() {
           rowId: 'row-1',
         ),
       );
-      expect(find.byKey(const ValueKey<String>('detail-rename-title')),
-          findsNothing);
+      expect(
+        find.byKey(const ValueKey<String>('detail-rename-title')),
+        findsNothing,
+      );
       expect(find.text('改标题'), findsNothing);
       expect(find.textContaining(linkAddPendingTitle), findsNothing);
     });

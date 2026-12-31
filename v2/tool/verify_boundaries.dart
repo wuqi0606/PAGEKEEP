@@ -8,6 +8,7 @@ import 'dart:io';
 const List<String> _domainForbidden = <String>[
   'package:flutter/',
   'package:material_ui/',
+  'package:fluent_ui/',
   'dart:ui',
   'package:http/',
   'package:sqflite/',
@@ -22,6 +23,7 @@ const List<String> _dataForbidden = <String>[
   'package:bookmarkhub_android/features/',
   'package:bookmarkhub_android/app/',
   'package:material_ui/',
+  'package:fluent_ui/',
   'package:flutter/',
 ];
 
@@ -36,6 +38,7 @@ const List<String> _coreForbidden = <String>[
   'package:bookmarkhub_android/app/',
   'package:flutter/',
   'package:material_ui/',
+  'package:fluent_ui/',
 ];
 
 Future<void> main() async {
@@ -59,10 +62,10 @@ Future<void> main() async {
       problems.add('根目录遗留文件: $rel');
     }
 
-    final List<String> imports = RegExp(r"^import\s+'([^']+)';", multiLine: true)
-        .allMatches(content)
-        .map((RegExpMatch m) => m.group(1)!)
-        .toList();
+    final List<String> imports = RegExp(
+      r"^import\s+'([^']+)';",
+      multiLine: true,
+    ).allMatches(content).map((RegExpMatch m) => m.group(1)!).toList();
     void check(String layer, List<String> forbidden) {
       for (final String imp in imports) {
         for (final String bad in forbidden) {
@@ -73,6 +76,9 @@ Future<void> main() async {
       }
     }
 
+    if (imports.any((String imp) => imp.startsWith('package:material_ui/'))) {
+      problems.add('$rel 仍依赖 Material（应改用 Fluent UI）');
+    }
     if (rel.startsWith('lib/domain/')) check('domain', _domainForbidden);
     if (rel.startsWith('lib/data/')) check('data', _dataForbidden);
     if (rel.startsWith('lib/features/')) check('features', _featuresForbidden);
@@ -91,7 +97,9 @@ Future<void> main() async {
     stdout.writeln('WARN: $warning');
   }
   if (problems.isEmpty) {
-    stdout.writeln('verify-boundaries: OK (${warnings.length} known warning(s))');
+    stdout.writeln(
+      'verify-boundaries: OK (${warnings.length} known warning(s))',
+    );
     exit(0);
   }
   for (final String problem in problems) {

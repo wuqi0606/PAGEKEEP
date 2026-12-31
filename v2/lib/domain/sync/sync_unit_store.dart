@@ -10,8 +10,10 @@ abstract class SyncUnitStore {
 
   Future<List<SyncUnit>> loadUnits();
 
-  Future<SaveUnitsResult> saveUnits(List<UnitDraft> drafts,
-      {required int expectedVersion});
+  Future<SaveUnitsResult> saveUnits(
+    List<UnitDraft> drafts, {
+    required int expectedVersion,
+  });
 
   Future<void> deleteUnit(String unitId);
 
@@ -19,8 +21,11 @@ abstract class SyncUnitStore {
 
   Future<SyncUnit?> findUnit(String id);
 
-  Future<void> markSyncStatus(String unitId, SyncUnitStatus status,
-      {int? itemCount});
+  Future<void> markSyncStatus(
+    String unitId,
+    SyncUnitStatus status, {
+    int? itemCount,
+  });
 
   Future<int> countFolderItems(String platform, String folderId);
 }

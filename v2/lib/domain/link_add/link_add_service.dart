@@ -36,8 +36,9 @@ class LinkAddService {
 
   /// 确认添加：先查重，再写库。
   Future<LinkAddOutcome> add(LinkAddDraft draft) async {
-    final FavEntry? sameKey =
-        await repository.findByContentKey(draft.contentKey);
+    final FavEntry? sameKey = await repository.findByContentKey(
+      draft.contentKey,
+    );
     if (sameKey != null) return LinkAddOutcome.duplicateEntry(sameKey);
     final FavEntry? sameUrl = await repository.findByUrl(draft.url);
     if (sameUrl != null) return LinkAddOutcome.duplicateEntry(sameUrl);

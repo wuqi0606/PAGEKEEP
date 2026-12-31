@@ -23,19 +23,19 @@ import 'package:bookmarkhub_android/domain/tags/tag.dart';
 /// 书库门面：对外只暴露仓储与用例，不泄漏 [AppDatabase]。
 class Library {
   Library._(this._db, this.path)
-      : items = SqliteItemRepository(_db),
-        trash = SqliteTrashRepository(_db),
-        syncUnitStore = SqliteSyncUnitStore(_db),
-        syncStore = SqliteSyncItemStore(_db),
-        linkAdd = SqliteLinkAddRepository(_db),
-        contentCache = SqliteContentCache(_db),
-        settings = SqliteKeyValueStore(_db),
-        tagRepository = SqliteTagRepository(_db),
-        dataPrivacy = SqliteDataPrivacyController(
-          db: _db,
-          backupDirectory: Directory(p.join(p.dirname(path), 'backups')),
-          dbPath: path,
-        );
+    : items = SqliteItemRepository(_db),
+      trash = SqliteTrashRepository(_db),
+      syncUnitStore = SqliteSyncUnitStore(_db),
+      syncStore = SqliteSyncItemStore(_db),
+      linkAdd = SqliteLinkAddRepository(_db),
+      contentCache = SqliteContentCache(_db),
+      settings = SqliteKeyValueStore(_db),
+      tagRepository = SqliteTagRepository(_db),
+      dataPrivacy = SqliteDataPrivacyController(
+        db: _db,
+        backupDirectory: Directory(p.join(p.dirname(path), 'backups')),
+        dbPath: path,
+      );
 
   final AppDatabase _db;
 

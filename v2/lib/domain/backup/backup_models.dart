@@ -50,24 +50,24 @@ class BackupSnapshot {
   final int trashCount;
 
   Map<String, Object?> toJson(DateTime exportedAt) => <String, Object?>{
-        'schemaVersion': backupSchemaVersion,
-        'appVersion': backupAppVersion,
-        'exportedAt': exportedAt.toIso8601String(),
-        'generator': backupGenerator,
-        'counts': <String, Object?>{
-          'items': items.length,
-          'tags': tags.length,
-          'collections': collections.length,
-          'collectionItems': collectionItems.length,
-          'syncUnits': syncUnits.length,
-        },
-        'items': items,
-        'tags': tags,
-        'collections': collections,
-        'collectionItems': collectionItems,
-        'syncUnits': syncUnits,
-        'settings': settings,
-      };
+    'schemaVersion': backupSchemaVersion,
+    'appVersion': backupAppVersion,
+    'exportedAt': exportedAt.toIso8601String(),
+    'generator': backupGenerator,
+    'counts': <String, Object?>{
+      'items': items.length,
+      'tags': tags.length,
+      'collections': collections.length,
+      'collectionItems': collectionItems.length,
+      'syncUnits': syncUnits.length,
+    },
+    'items': items,
+    'tags': tags,
+    'collections': collections,
+    'collectionItems': collectionItems,
+    'syncUnits': syncUnits,
+    'settings': settings,
+  };
 }
 
 class ExportResult {

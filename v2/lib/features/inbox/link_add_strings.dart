@@ -33,7 +33,6 @@ const String linkAddDone = '已添加：{title}';
 /// `link.add.pending_title`：标题待补。
 const String linkAddPendingTitle = '标题待补';
 
-
 /// `btn.cancel`：通用次按钮「取消」。
 ///
 /// 按 #206 登记的 key 引用，不写局部字面量——界面上的字都要能在文案库里找到。

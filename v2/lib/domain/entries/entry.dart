@@ -200,19 +200,19 @@ class FavEntry {
       platform,
     ].map((String value) => value.toLowerCase()).toList();
     return words.every(
-      (String word) => fields.any(
-        (String field) => field.contains(word.toLowerCase()),
-      ),
+      (String word) =>
+          fields.any((String field) => field.contains(word.toLowerCase())),
     );
   }
 }
 
 /// 播放直链结果（视频/音频分离）。
 class PlayUrl {
-  PlayUrl(
-      {required this.videoUrl,
-      required this.audioUrl,
-      required this.backupUrls});
+  PlayUrl({
+    required this.videoUrl,
+    required this.audioUrl,
+    required this.backupUrls,
+  });
 
   final String? videoUrl;
   final String? audioUrl;

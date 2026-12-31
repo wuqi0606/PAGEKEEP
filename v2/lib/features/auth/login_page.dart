@@ -1,12 +1,13 @@
 import 'dart:async';
-import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart';
 import 'package:bookmarkhub_android/domain/auth/account_session.dart';
 import 'package:bookmarkhub_android/domain/platform/platform.dart';
 import 'package:bookmarkhub_android/features/auth/login_webview.dart';
-import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
 import 'package:bookmarkhub_android/ui/theme/tokens.dart';
-import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_common.dart';
 import 'package:bookmarkhub_android/ui/strings.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_icons.dart';
 
 /// 登录页可选的平台：每个平台自己的必需 Cookie 字段（#138 §4.3 / §4.4）。
 class LoginPlatform {
@@ -48,10 +49,8 @@ const List<LoginPlatform> loginPlatforms = <LoginPlatform>[
 ];
 
 /// 通过应用内页面完成登录并返回 Cookie 头的函数；测试可注入假实现。
-typedef LoginWebLoginOpener = Future<String?> Function(
-  BuildContext context,
-  LoginPlatform platform,
-);
+typedef LoginWebLoginOpener =
+    Future<String?> Function(BuildContext context, LoginPlatform platform);
 
 /// 启动页：冷启动读凭证、探活期间显示，避免长时间空白。
 class SplashPage extends StatelessWidget {
@@ -59,12 +58,12 @@ class SplashPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
+    return const V2Scaffold(
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            CircularProgressIndicator(),
+            ProgressRing(),
             SizedBox(height: AppSpacing.s4),
             Text(navInbox),
           ],
@@ -152,8 +151,10 @@ class _LoginPageState extends State<LoginPage> {
       _checking = true;
       _error = null;
     });
-    final LoginStatus status =
-        await widget.session.submitLogin(_platform.platform, raw);
+    final LoginStatus status = await widget.session.submitLogin(
+      _platform.platform,
+      raw,
+    );
     if (!mounted) return;
     if (status == LoginStatus.valid) {
       _hadSuccess = true;
@@ -190,10 +191,9 @@ class _LoginPageState extends State<LoginPage> {
       spacing: AppSpacing.s2,
       runSpacing: AppSpacing.s2,
       children: loginPlatforms.map((LoginPlatform option) {
-        return ChoiceChip(
-          label: Text(option.label),
-          selected: option.platform == _platform.platform,
-          onSelected: (_checking || _opening)
+        return ToggleButton(
+          checked: option.platform == _platform.platform,
+          onChanged: (_checking || _opening)
               ? null
               : (bool selected) {
                   if (!selected) return;
@@ -202,6 +202,25 @@ class _LoginPageState extends State<LoginPage> {
                     _error = null;
                   });
                 },
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              if (v2PlatformAsset(option.platform, option.label)
+                  case final String asset) ...<Widget>[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: Image.asset(
+                    asset,
+                    width: 16,
+                    height: 16,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+              Text(option.label),
+            ],
+          ),
         );
       }).toList(),
     );
@@ -209,124 +228,144 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    final CmpPalette p = cmpPaletteOf(context);
+    final V2Palette p = V2Palette.of(context);
     final bool busy = _checking || _opening;
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.s5),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: CmpLogoMark(size: 44),
-                  ),
-                  const SizedBox(height: AppSpacing.s3),
-                  Text(
-                    appName,
-                    style: TextStyle(
-                      fontSize: AppTextSize.title,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.2,
-                      color: p.text,
+    return ensureFluentTheme(
+      context,
+      V2Scaffold(
+        backgroundColor: p.bg,
+        appBar: Navigator.of(context).canPop()
+            ? V2AppBar(
+                backgroundColor: p.bg,
+                title: const Text(settingsAddPlatformLogin),
+              )
+            : null,
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    const Align(
+                      alignment: Alignment.center,
+                      child: V2Logo(size: 52),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    loginLoginPlatform
-                        .replaceAll('{label}', _platform.label),
-                    style: TextStyle(
-                      fontSize: AppTextSize.bodySm,
-                      color: p.muted,
+                    const SizedBox(height: AppSpacing.s4),
+                    Text(
+                      appName,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.2,
+                        color: p.text,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: AppSpacing.s5),
-                  CmpSurface(
-                    padding: const EdgeInsets.all(AppSpacing.s4),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        _buildPlatformPicker(),
-                        const SizedBox(height: AppSpacing.s3),
-                        Container(
-                          padding: const EdgeInsets.all(AppSpacing.s3),
-                          decoration: BoxDecoration(
-                            color: p.surface2,
-                            borderRadius: BorderRadius.circular(AppRadius.xl),
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Icon(Icons.lightbulb_outline_rounded,
-                                  size: 16, color: p.muted),
-                              const SizedBox(width: AppSpacing.s2),
-                              Expanded(
-                                child: Text(
-                                  _platform.hint,
-                                  style: TextStyle(
-                                    fontSize: AppTextSize.sm,
-                                    height: 1.5,
-                                    color: p.muted,
+                    const SizedBox(height: 4),
+                    Text(
+                      loginLoginPlatform.replaceAll('{label}', _platform.label),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: AppTextSize.bodySm,
+                        color: p.muted,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    V2Card(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          _buildPlatformPicker(),
+                          const SizedBox(height: AppSpacing.s3),
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: p.surfaceAlt,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: p.border),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Icon(
+                                  V2Icons.lightbulb,
+                                  size: 16,
+                                  color: p.muted,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    _platform.hint,
+                                    style: TextStyle(
+                                      fontSize: AppTextSize.sm,
+                                      height: 1.5,
+                                      color: p.textSecondary,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                        if (_error != null) ...<Widget>[
-                          const SizedBox(height: AppSpacing.s3),
-                          CmpBanner(
-                            message: _error!,
-                            tone: CmpTone.danger,
-                            icon: Icons.error_outline,
+                          if (_error != null) ...<Widget>[
+                            const SizedBox(height: AppSpacing.s3),
+                            V2Banner(
+                              message: _error!,
+                              tone: V2Tone.danger,
+                              icon: V2Icons.errorBadge,
+                            ),
+                          ],
+                          const SizedBox(height: AppSpacing.s4),
+                          SizedBox(
+                            height: 46,
+                            child: FilledButton(
+                              key: const ValueKey<String>('login-web-button'),
+                              style: v2ButtonStyle(
+                                background: p.primary,
+                                foreground: const Color(0xFFFFFFFF),
+                                radius: BorderRadius.circular(10),
+                              ),
+                              onPressed: busy ? null : _startWebLogin,
+                              child: busy
+                                  ? Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: <Widget>[
+                                        const SizedBox(
+                                          width: 16,
+                                          height: 16,
+                                          child: ProgressRing(
+                                            strokeWidth: 2,
+                                            activeColor: Colors.white,
+                                          ),
+                                        ),
+                                        const SizedBox(width: AppSpacing.s2),
+                                        Text(
+                                          _checking
+                                              ? statusValidating
+                                              : loginWebOpeningText,
+                                        ),
+                                      ],
+                                    )
+                                  : const Text(loginOpenWebView),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            loginPrivacyNote,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: AppTextSize.xs,
+                              color: p.muted,
+                            ),
                           ),
                         ],
-                        const SizedBox(height: AppSpacing.s4),
-                        SizedBox(
-                          height: 48,
-                          child: FilledButton(
-                            key: const ValueKey<String>('login-web-button'),
-                            onPressed: busy ? null : _startWebLogin,
-                            child: busy
-                                ? Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: <Widget>[
-                                      const SizedBox(
-                                        width: 16,
-                                        height: 16,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                      const SizedBox(width: AppSpacing.s2),
-                                      Text(
-                                        _checking
-                                            ? statusValidating
-                                            : loginWebOpeningText,
-                                      ),
-                                    ],
-                                  )
-                                : const Text(loginOpenWebView),
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.s3),
-                        Text(
-                          loginPrivacyNote,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: AppTextSize.xs,
-                            color: p.muted,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

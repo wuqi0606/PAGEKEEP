@@ -2,7 +2,7 @@ import 'package:bookmarkhub_android/domain/trash/trash_models.dart';
 
 class InMemoryTrashRepository implements TrashRepository {
   InMemoryTrashRepository({List<TrashItem>? items, this.fixedNow})
-      : _items = List<TrashItem>.of(items ?? <TrashItem>[]);
+    : _items = List<TrashItem>.of(items ?? <TrashItem>[]);
 
   final List<TrashItem> _items;
   final DateTime? fixedNow;

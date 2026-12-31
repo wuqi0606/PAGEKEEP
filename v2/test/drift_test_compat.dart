@@ -7,9 +7,8 @@ import 'package:sqflite/sqflite.dart' show ConflictAlgorithm;
 /// 在迁移到 drift 后不改口径继续跑。
 extension AppDatabaseRawTestCompat on AppDatabase {
   List<Variable<Object>> _variables(List<Object?>? args) => <Variable<Object>>[
-        for (final Object? arg in args ?? const <Object?>[])
-          Variable<Object>(arg),
-      ];
+    for (final Object? arg in args ?? const <Object?>[]) Variable<Object>(arg),
+  ];
 
   Future<List<Map<String, Object?>>> query(
     String table, {
@@ -19,8 +18,9 @@ extension AppDatabaseRawTestCompat on AppDatabase {
     int? limit,
     List<String>? columns,
   }) async {
-    final String cols =
-        columns == null ? '*' : columns.map((String c) => '"$c"').join(', ');
+    final String cols = columns == null
+        ? '*'
+        : columns.map((String c) => '"$c"').join(', ');
     final StringBuffer sql = StringBuffer('SELECT $cols FROM "$table"');
     if (where != null) sql.write(' WHERE $where');
     if (orderBy != null) sql.write(' ORDER BY $orderBy');
@@ -32,8 +32,10 @@ extension AppDatabaseRawTestCompat on AppDatabase {
     String sql, [
     List<Object?>? args,
   ]) async {
-    final List<QueryRow> rows =
-        await customSelect(sql, variables: _variables(args)).get();
+    final List<QueryRow> rows = await customSelect(
+      sql,
+      variables: _variables(args),
+    ).get();
     return rows
         .map((QueryRow row) => Map<String, Object?>.from(row.data))
         .toList();
@@ -63,8 +65,7 @@ extension AppDatabaseRawTestCompat on AppDatabase {
     String? where,
     List<Object?>? whereArgs,
   }) {
-    final String sets =
-        values.keys.map((String c) => '"$c" = ?').join(', ');
+    final String sets = values.keys.map((String c) => '"$c" = ?').join(', ');
     final String sql =
         'UPDATE "$table" SET $sets${where == null ? '' : ' WHERE $where'}';
     return customUpdate(

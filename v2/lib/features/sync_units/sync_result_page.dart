@@ -1,11 +1,11 @@
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart';
 
 import 'package:bookmarkhub_android/domain/sync/sync_result_models.dart';
 import 'package:bookmarkhub_android/features/sync_units/sync_result_strings.dart';
-import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
 import 'package:bookmarkhub_android/ui/theme/tokens.dart';
-import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_common.dart';
 
 // ── 同步结果页 ─────────────────────────────────────────────────────
 
@@ -40,11 +40,13 @@ class _SyncResultPageState extends State<SyncResultPage> {
 
   Future<void> _copyFailures() async {
     final String text = _result.failures
-        .map((SyncFailure failure) => resultFailureRow(
-              failure.platform,
-              failure.itemId,
-              failure.kind.message(failure.platform),
-            ))
+        .map(
+          (SyncFailure failure) => resultFailureRow(
+            failure.platform,
+            failure.itemId,
+            failure.kind.message(failure.platform),
+          ),
+        )
         .join('\n');
     if (widget.onCopyFailures != null) {
       await widget.onCopyFailures!(text);
@@ -52,9 +54,7 @@ class _SyncResultPageState extends State<SyncResultPage> {
       await Clipboard.setData(ClipboardData(text: text));
     }
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(toastFailuresCopied(_result.failures.length))),
-    );
+    showV2Toast(context, toastFailuresCopied(_result.failures.length));
   }
 
   @override
@@ -70,47 +70,62 @@ class _SyncResultPageState extends State<SyncResultPage> {
       const SizedBox(height: AppSpacing.s4),
       _buildActions(context, tier),
     ];
-    return Scaffold(
-      appBar: AppBar(title: const Text(syncResultTitle)),
-      body: CmpPageBody(
-        maxWidth: 760,
-        child: ListView(children: children),
+    final V2Palette p = V2Palette.of(context);
+    return ensureFluentTheme(
+      context,
+      V2Scaffold(
+        backgroundColor: p.bg,
+        appBar: V2AppBar(
+          backgroundColor: p.bg,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          title: const Text(syncResultTitle),
+        ),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 800),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+              children: children,
+            ),
+          ),
+        ),
       ),
     );
   }
 
   Widget _buildBanner(BuildContext context, SyncOutcomeTier tier) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final V2Palette p = V2Palette.of(context);
     final (String title, Color background, Color foreground) = switch (tier) {
       SyncOutcomeTier.failed => (
-          _result.wholeRunFailed
-              ? _result.runFailure.message('B站')
-              : failReasonRetryLater('B站'),
-          scheme.errorContainer,
-          scheme.onErrorContainer,
-        ),
+        _result.wholeRunFailed
+            ? _result.runFailure.message('B站')
+            : failReasonRetryLater('B站'),
+        p.dangerSoft,
+        p.danger,
+      ),
       SyncOutcomeTier.truncated => (
-          failTruncated(_result.totalCount, _result.syncedCount),
-          scheme.tertiaryContainer,
-          scheme.onTertiaryContainer,
-        ),
+        failTruncated(_result.totalCount, _result.syncedCount),
+        p.warningSoft,
+        p.warning,
+      ),
       SyncOutcomeTier.partial => (
-          failPartial(_result.failed),
-          scheme.tertiaryContainer,
-          scheme.onTertiaryContainer,
-        ),
+        failPartial(_result.failed),
+        p.warningSoft,
+        p.warning,
+      ),
       SyncOutcomeTier.success => (
-          _result.isEmpty ? resultSyncEmpty : resultSyncTitle,
-          scheme.secondaryContainer,
-          scheme.onSecondaryContainer,
-        ),
+        _result.isEmpty ? resultSyncEmpty : resultSyncTitle,
+        p.successSoft,
+        p.success,
+      ),
     };
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.s4),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(AppRadius.xxl),
-        border: Border.all(color: foreground.withValues(alpha: 0.16)),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: foreground.withValues(alpha: 0.18)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -134,10 +149,7 @@ class _SyncResultPageState extends State<SyncResultPage> {
           if (tier == SyncOutcomeTier.success && _result.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                resultEmptyHint,
-                style: TextStyle(color: foreground),
-              ),
+              child: Text(resultEmptyHint, style: TextStyle(color: foreground)),
             ),
           if (tier == SyncOutcomeTier.truncated) ...<Widget>[
             const SizedBox(height: AppSpacing.s2),
@@ -147,7 +159,7 @@ class _SyncResultPageState extends State<SyncResultPage> {
             ),
             Align(
               alignment: Alignment.centerLeft,
-              child: TextButton(
+              child: Button(
                 onPressed: widget.onContinueSync,
                 child: const Text(btnContinueSync),
               ),
@@ -158,29 +170,30 @@ class _SyncResultPageState extends State<SyncResultPage> {
     );
   }
 
-Widget _buildNumbers(BuildContext context) {
-    final CmpPalette p = cmpPaletteOf(context);
-    Widget cell(String label, int value, {CmpTone? tone}) => Expanded(
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.s2),
-            decoration: BoxDecoration(
-              color: tone == null
-                  ? Colors.transparent
-                  : cmpToneColors(p, tone).bg,
-              borderRadius: BorderRadius.circular(AppRadius.xl),
-            ),
-            child: CmpStatBlock(label: label, value: '$value', tone: tone),
-          ),
-        );
-    return CmpSurface(
-      padding: const EdgeInsets.all(AppSpacing.s3),
+  Widget _buildNumbers(BuildContext context) {
+    final V2Palette p = V2Palette.of(context);
+    Widget cell(String label, int value, {V2Tone? tone}) => Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.s2),
+        decoration: BoxDecoration(
+          color: tone == null ? Colors.transparent : v2ToneColors(p, tone).bg,
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+        ),
+        child: V2StatBlock(label: label, value: '$value', tone: tone),
+      ),
+    );
+    return V2Card(
+      padding: const EdgeInsets.all(12),
       child: Row(
         children: <Widget>[
           cell('新增', _result.added),
           cell('更新', _result.updated),
           cell('跳过重复', _result.skipped),
-          cell('失败', _result.failed,
-              tone: _result.failed > 0 ? CmpTone.danger : null),
+          cell(
+            '失败',
+            _result.failed,
+            tone: _result.failed > 0 ? V2Tone.danger : null,
+          ),
         ],
       ),
     );
@@ -191,9 +204,9 @@ Widget _buildNumbers(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        const Divider(height: 24),
+        const V2Divider(height: 24),
         if (!_expanded)
-          TextButton(
+          Button(
             onPressed: () => setState(() => _expanded = true),
             child: Text(resultDetailsSummary(failures.length)),
           )
@@ -201,7 +214,7 @@ Widget _buildNumbers(BuildContext context) {
           Row(
             children: <Widget>[
               Expanded(child: Text(resultDetailsSummary(failures.length))),
-              TextButton(
+              Button(
                 onPressed: _copyFailures,
                 child: const Text(btnCopyFailures),
               ),
@@ -210,13 +223,15 @@ Widget _buildNumbers(BuildContext context) {
           for (final SyncFailure failure in failures.take(200))
             ListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text(resultFailureRow(
-                failure.platform,
-                failure.itemId,
-                failure.kind.message(failure.platform),
-              )),
+              title: Text(
+                resultFailureRow(
+                  failure.platform,
+                  failure.itemId,
+                  failure.kind.message(failure.platform),
+                ),
+              ),
               trailing: failure.kind.retryable
-                  ? TextButton(
+                  ? Button(
                       onPressed: () => widget.onRetryOne?.call(failure),
                       child: const Text(btnRetry),
                     )
@@ -236,31 +251,40 @@ Widget _buildNumbers(BuildContext context) {
           ? _result.runFailure
           : SyncFailureKind.retryLater;
       if (kind == SyncFailureKind.login) {
-        actions.add(FilledButton(
-          onPressed: widget.onRetryFailed,
-          child: const Text(btnRelogin),
-        ));
+        actions.add(
+          FilledButton(
+            onPressed: widget.onRetryFailed,
+            child: const Text(btnRelogin),
+          ),
+        );
       } else if (kind != SyncFailureKind.rateLimit) {
-        actions.add(FilledButton(
-          onPressed: widget.onRetryFailed,
-          child: const Text(btnRetryFailed),
-        ));
+        actions.add(
+          FilledButton(
+            onPressed: widget.onRetryFailed,
+            child: const Text(btnRetryFailed),
+          ),
+        );
       }
     }
     if (tier == SyncOutcomeTier.partial) {
-      actions.add(FilledButton(
-        onPressed: widget.onRetryFailed,
-        child: const Text(btnRetryFailed),
-      ));
+      actions.add(
+        FilledButton(
+          onPressed: widget.onRetryFailed,
+          child: const Text(btnRetryFailed),
+        ),
+      );
     }
-    actions.add(OutlinedButton(
-      onPressed: widget.onGoInbox,
-      child: const Text(btnGoInbox),
-    ));
-    actions.add(TextButton(
-      onPressed: widget.onClose,
-      child: const Text(btnClose),
-    ));
-    return Wrap(spacing: AppSpacing.s2, runSpacing: AppSpacing.s2, children: actions);
+    actions.add(
+      OutlinedButton(
+        onPressed: widget.onGoInbox,
+        child: const Text(btnGoInbox),
+      ),
+    );
+    actions.add(Button(onPressed: widget.onClose, child: const Text(btnClose)));
+    return Wrap(
+      spacing: AppSpacing.s2,
+      runSpacing: AppSpacing.s2,
+      children: actions,
+    );
   }
 }

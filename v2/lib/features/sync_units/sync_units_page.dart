@@ -1,13 +1,15 @@
 import 'dart:async';
-import 'package:material_ui/material_ui.dart';
-import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
+import 'package:fluent_ui/fluent_ui.dart' as f;
+import 'package:fluent_ui/fluent_ui.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_common.dart';
 import 'package:bookmarkhub_android/ui/theme/tokens.dart';
-import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
 import 'package:bookmarkhub_android/features/sync_units/sync_unit_strings.dart';
 import 'package:bookmarkhub_android/domain/sync/sync_unit.dart';
 import 'package:bookmarkhub_android/domain/sync/sync_unit_repository.dart';
 import 'package:bookmarkhub_android/features/sync_units/new_sync_unit_dialog.dart';
 import 'package:bookmarkhub_android/features/sync_units/sync_unit_ui.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_icons.dart';
 
 // ── 同步单元页 ─────────────────────────────────────────────────────
 
@@ -110,7 +112,9 @@ class _SyncUnitsPageState extends State<SyncUnitsPage> {
       setState(() => _replaceUnit(updated));
     } catch (_) {
       if (!mounted) return;
-      setState(() => _replaceUnit(unit.copyWith(status: SyncUnitStatus.failed)));
+      setState(
+        () => _replaceUnit(unit.copyWith(status: SyncUnitStatus.failed)),
+      );
     } finally {
       if (mounted) {
         setState(() => _syncingIds.remove(unit.id));
@@ -124,19 +128,22 @@ class _SyncUnitsPageState extends State<SyncUnitsPage> {
   }
 
   Future<void> _rename(SyncUnit unit) async {
-    final TextEditingController controller =
-        TextEditingController(text: unit.name);
+    final TextEditingController controller = TextEditingController(
+      text: unit.name,
+    );
     final String? name = await showDialog<String>(
       context: context,
-      builder: (BuildContext context) => AlertDialog(
+      builder: (BuildContext context) => ContentDialog(
+        constraints: const BoxConstraints(maxWidth: 440),
+        style: v2DialogStyle(V2Palette.of(context)),
         title: const Text(unitRenameTitle),
-        content: TextField(
+        content: TextBox(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(labelText: '单元名称'),
+          placeholder: '单元名称',
         ),
         actions: <Widget>[
-          TextButton(
+          Button(
             onPressed: () => Navigator.of(context).pop(),
             child: const Text(unitDelCancel),
           ),
@@ -155,22 +162,27 @@ class _SyncUnitsPageState extends State<SyncUnitsPage> {
   Future<void> _delete(SyncUnit unit) async {
     final bool? confirmed = await showDialog<bool>(
       context: context,
-      builder: (BuildContext context) => AlertDialog(
+      builder: (BuildContext context) => ContentDialog(
+        constraints: const BoxConstraints(maxWidth: 440),
+        style: v2DialogStyle(V2Palette.of(context)),
         title: const Text(unitDelTitle),
-        content: Text(unitDelBody(
-          unit.name,
-          unit.platform.label,
-          unit.folderName,
-          unit.itemCount,
-        )),
+        content: Text(
+          unitDelBody(
+            unit.name,
+            unit.platform.label,
+            unit.folderName,
+            unit.itemCount,
+          ),
+        ),
         actions: <Widget>[
-          TextButton(
+          Button(
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text(unitDelCancel),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
+            style: v2ButtonStyle(
+              background: V2Palette.of(context).danger,
+              foreground: Colors.white,
             ),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text(unitDelConfirm),
@@ -181,23 +193,22 @@ class _SyncUnitsPageState extends State<SyncUnitsPage> {
     if (confirmed != true || !mounted) return;
     await _repository.deleteUnit(unit.id);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(unitDelDone(unit.itemCount))),
-    );
+    showV2Toast(context, unitDelDone(unit.itemCount));
     await _reload();
   }
 
-@override
+  @override
   Widget build(BuildContext context) {
-    final CmpPalette p = cmpPaletteOf(context);
+    final V2Palette p = V2Palette.of(context);
     final Widget body;
     if (_loading) {
-      body = const Center(child: CircularProgressIndicator());
+      body = const Center(child: ProgressRing());
     } else if (_units.isEmpty) {
-      body = CmpEmptyState(
-        icon: Icons.repeat_rounded,
+      body = V2EmptyState(
+        icon: V2Icons.repeatAll,
         title: unitEmptyTitle,
-        primary: FilledButton(
+        action: FilledButton(
+          style: v2ButtonStyle(background: p.primary, foreground: Colors.white),
           onPressed: _openNewUnitDialog,
           child: const Text(unitEmptyCta),
         ),
@@ -207,35 +218,24 @@ class _SyncUnitsPageState extends State<SyncUnitsPage> {
         padding: const EdgeInsets.only(bottom: AppSpacing.s6),
         itemCount: _units.length,
         separatorBuilder: (BuildContext context, int index) =>
-            const SizedBox(height: AppSpacing.s2),
+            const SizedBox(height: 12),
         itemBuilder: (BuildContext context, int index) {
           final SyncUnit unit = _units[index];
           final bool syncing = _syncingIds.contains(unit.id);
-          final bool failed =
-              !syncing && unit.status == SyncUnitStatus.failed;
-          return CmpSurface(
-            padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+          final bool failed = !syncing && unit.status == SyncUnitStatus.failed;
+          final String platformKey = unit.platform.name;
+          final String platformLabel = unit.platform.label;
+          return V2Card(
+            key: ValueKey<String>('sync-unit-card-${unit.id}'),
+            padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
             child: Row(
               children: <Widget>[
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: CmpPlatformBadge.colorOf(
-                            unit.platform.label,
-                            Theme.of(context).brightness == Brightness.dark)
-                        .withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(AppRadius.xl),
-                  ),
-                  child: Icon(
-                    Icons.folder_rounded,
-                    size: 20,
-                    color: CmpPlatformBadge.colorOf(
-                        unit.platform.label,
-                        Theme.of(context).brightness == Brightness.dark),
-                  ),
+                V2PlatformBadge(
+                  platformKey: platformKey,
+                  platform: platformLabel,
+                  size: 38,
                 ),
-                const SizedBox(width: AppSpacing.s3),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -249,72 +249,78 @@ class _SyncUnitsPageState extends State<SyncUnitsPage> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: AppTextSize.body,
-                                fontWeight: FontWeight.w600,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
                                 color: p.text,
                               ),
                             ),
                           ),
                           if (syncing) ...<Widget>[
                             const SizedBox(width: 8),
-                            const CmpStatusChip(
+                            V2Pill(
                               label: statusSyncingNow,
-                              tone: CmpTone.info,
+                              color: p.info,
+                              background: p.infoSoft,
+                              icon: V2Icons.sync,
                             ),
                           ] else if (failed) ...<Widget>[
                             const SizedBox(width: 8),
-                            const CmpStatusChip(
+                            V2Pill(
                               label: unitStatusFailed,
-                              tone: CmpTone.danger,
+                              color: p.danger,
+                              background: p.dangerSoft,
                             ),
                           ],
                         ],
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 4),
                       Text(
                         unit.rowSubtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: AppTextSize.sm, color: p.muted),
+                        style: TextStyle(fontSize: 12, color: p.muted),
                       ),
                       if (syncing) ...<Widget>[
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 10),
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(AppRadius.pill),
-                          child: const LinearProgressIndicator(minHeight: 3),
+                          borderRadius: BorderRadius.circular(999),
+                          child: ProgressBar(
+                            strokeWidth: 4,
+                            activeColor: p.primary,
+                            backgroundColor: p.primarySoft,
+                          ),
                         ),
                       ],
                     ],
                   ),
                 ),
+                const SizedBox(width: 8),
                 if (syncing)
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 10),
                     child: SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: ProgressRing(strokeWidth: 2),
                     ),
                   )
                 else
-                  IconButton(
+                  f.IconButton(
                     key: ValueKey<String>('sync-unit-${unit.id}'),
-                    tooltip: unitSyncAction,
-                    icon: Icon(
-                      failed ? Icons.sync_problem_rounded : Icons.sync_rounded,
-                      size: 19,
-                    ),
                     onPressed: () => _syncOne(unit),
+                    icon: Icon(
+                      failed ? V2Icons.syncError : V2Icons.sync,
+                      size: 16,
+                      color: failed ? p.danger : p.primary,
+                    ),
                   ),
-                IconButton(
-                  tooltip: btnEdit,
-                  icon: const Icon(Icons.edit, size: 19),
+                f.IconButton(
                   onPressed: syncing ? null : () => _rename(unit),
+                  icon: const Icon(V2Icons.edit, size: 18),
                 ),
-                IconButton(
-                  tooltip: btnDelete,
-                  icon: const Icon(Icons.delete, size: 19),
+                f.IconButton(
                   onPressed: syncing ? null : () => _delete(unit),
+                  icon: const Icon(V2Icons.delete, size: 18),
                 ),
               ],
             ),
@@ -322,65 +328,89 @@ class _SyncUnitsPageState extends State<SyncUnitsPage> {
         },
       );
     }
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: CmpPageBody(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              CmpPageHeader(
-                title: navSyncUnits,
-                actions: <Widget>[
-                  FilledButton.icon(
-                    key: const ValueKey<String>('new-sync-unit-button'),
-                    onPressed: _openNewUnitDialog,
-                    icon: const Icon(Icons.add_rounded, size: 18),
-                    label: const Text(unitNewActionLabel),
-                  ),
-                ],
-              ),
-              if (_batchTotal > 0)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.s3),
-                  child: CmpSurface(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                    borderColor: p.info.withValues(alpha: 0.25),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        Row(
-                          children: <Widget>[
-                            Icon(Icons.sync_rounded, size: 16, color: p.info),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                unitSyncProgressText(_batchDone, _batchTotal),
-                                style: TextStyle(
-                                  fontSize: AppTextSize.sm,
-                                  fontWeight: FontWeight.w600,
-                                  color: p.info,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(AppRadius.pill),
-                          child: LinearProgressIndicator(
-                            value: _batchTotal == 0
-                                ? null
-                                : _batchDone / _batchTotal,
-                            minHeight: 4,
+    return ensureFluentTheme(
+      context,
+      V2Scaffold(
+        backgroundColor: p.bg,
+        body: SafeArea(
+          bottom: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1120),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  8,
+                  20,
+                  MediaQuery.of(context).size.width < 900 ? 88 : 16,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    V2PageHeader(
+                      title: navSyncUnits,
+                      actions: <Widget>[
+                        f.FilledButton(
+                          key: const ValueKey<String>('new-sync-unit-button'),
+                          onPressed: _openNewUnitDialog,
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Icon(V2Icons.add, size: 16),
+                              SizedBox(width: 6),
+                              Text(unitNewActionLabel),
+                            ],
                           ),
                         ),
                       ],
                     ),
-                  ),
+                    if (_batchTotal > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: V2Card(
+                          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                          borderColor: p.info.withValues(alpha: 0.25),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              Row(
+                                children: <Widget>[
+                                  Icon(V2Icons.sync, size: 16, color: p.info),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      unitSyncProgressText(
+                                        _batchDone,
+                                        _batchTotal,
+                                      ),
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: p.info,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(999),
+                                child: ProgressBar(
+                                  value: _batchTotal == 0
+                                      ? null
+                                      : (_batchDone / _batchTotal) * 100,
+                                  strokeWidth: 4,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    Expanded(child: body),
+                  ],
                 ),
-              Expanded(child: body),
-            ],
+              ),
+            ),
           ),
         ),
       ),
@@ -396,6 +426,6 @@ class TierBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CmpStatusChip(label: text, tone: CmpTone.neutral);
+    return V2StatusChip(label: text, tone: V2Tone.neutral);
   }
 }

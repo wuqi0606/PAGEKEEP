@@ -35,8 +35,9 @@ class RealHttpTransport implements HttpTransport {
     Uri url, {
     Map<String, String> headers = const <String, String>{},
   }) async {
-    final http.Response response =
-        await http.get(url, headers: headers).timeout(timeout);
+    final http.Response response = await http
+        .get(url, headers: headers)
+        .timeout(timeout);
     return HttpTextResponse(
       statusCode: response.statusCode,
       body: response.body,

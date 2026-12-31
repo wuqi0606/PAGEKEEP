@@ -1,8 +1,35 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
+import 'package:fluent_ui/fluent_ui.dart';
 import 'package:bookmarkhub_android/ui/theme/tokens.dart';
-import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_common.dart';
 import 'package:bookmarkhub_android/ui/strings.dart';
+import 'package:bookmarkhub_android/ui/v2_strings.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_icons.dart';
+
+Widget _subPage(BuildContext context, String title, Widget body) {
+  final V2Palette p = V2Palette.of(context);
+  return ensureFluentTheme(
+    context,
+    V2Scaffold(
+      backgroundColor: p.bg,
+      appBar: V2AppBar(
+        backgroundColor: p.bg,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        title: Text(title),
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 900),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+            child: body,
+          ),
+        ),
+      ),
+    ),
+  );
+}
 
 // ── 网络与诊断 ────────────────────────────────────────────────────
 class NetworkDiagnosticPage extends StatelessWidget {
@@ -10,18 +37,13 @@ class NetworkDiagnosticPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text(navNetworkDiag)),
-      body: CmpPageBody(
-        child: ListView(
-          children: const <Widget>[
-            CmpEmptyState(
-              icon: Icons.network_check_rounded,
-              title: navNetworkDiag,
-              description: diagPanelPlaceholder,
-            ),
-          ],
-        ),
+    return _subPage(
+      context,
+      navNetworkDiag,
+      const V2EmptyState(
+        icon: V2Icons.wifi,
+        title: navNetworkDiag,
+        description: diagPanelPlaceholder,
       ),
     );
   }
@@ -36,79 +58,109 @@ class _InfoPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final CmpPalette p = cmpPaletteOf(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: CmpPageBody(
-        child: ListView(
-          children: <Widget>[
-            CmpSurface(
-              padding: const EdgeInsets.all(AppSpacing.s5),
-              child: Text(
-                body,
-                style: TextStyle(
-                  fontSize: AppTextSize.body,
-                  height: 1.8,
-                  color: p.text,
-                ),
+    final V2Palette p = V2Palette.of(context);
+    return _subPage(
+      context,
+      title,
+      ListView(
+        children: <Widget>[
+          V2Card(
+            padding: const EdgeInsets.all(22),
+            child: Text(
+              body,
+              style: TextStyle(
+                fontSize: AppTextSize.body,
+                height: 1.8,
+                color: p.text,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
 class MorePage extends StatelessWidget {
-  const MorePage({super.key});
+  const MorePage({super.key, this.onOpenAccounts});
+
+  final VoidCallback? onOpenAccounts;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: CmpPageBody(
-          child: ListView(
-            children: <Widget>[
-              const CmpPageHeader(title: navMore),
-              CmpSectionCard(
-                title: navGuide,
+    final V2Palette p = V2Palette.of(context);
+    return ensureFluentTheme(
+      context,
+      V2Scaffold(
+        backgroundColor: p.bg,
+        body: SafeArea(
+          bottom: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 900),
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  8,
+                  20,
+                  MediaQuery.of(context).size.width < 900 ? 88 : 24,
+                ),
                 children: <Widget>[
-                  CmpSettingRow(
-                    icon: Icons.menu_book_outlined,
+                  const V2PageHeader(title: navMore),
+                  if (onOpenAccounts != null) ...<Widget>[
+                    V2SectionCard(
+                      title: v2AccountPanelTitle,
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                      child: V2SettingRow(
+                        icon: V2Icons.contact,
+                        title: v2AccountPanelTitle,
+                        onTap: onOpenAccounts,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  V2SectionCard(
                     title: navGuide,
-                    tone: CmpTone.primary,
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) =>
-                            const _InfoPage(title: navGuide, body: guideBody),
-                      ),
-                    ),
-                  ),
-                  CmpSettingRow(
-                    icon: Icons.help_outline_rounded,
-                    title: navFaq,
-                    tone: CmpTone.info,
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) =>
-                            const _InfoPage(title: navFaq, body: faqBody),
-                      ),
-                    ),
-                  ),
-                  CmpSettingRow(
-                    icon: Icons.system_update_alt_rounded,
-                    title: btnCheckUpdate,
-                    tone: CmpTone.success,
-                    showChevron: false,
-                    onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text(updateLatestToast)),
+                    padding: const EdgeInsets.fromLTRB(12, 14, 12, 8),
+                    child: Column(
+                      children: <Widget>[
+                        V2SettingRow(
+                          icon: V2Icons.readingMode,
+                          title: navGuide,
+                          onTap: () => Navigator.of(context).push(
+                            FluentPageRoute<void>(
+                              builder: (_) => const _InfoPage(
+                                title: navGuide,
+                                body: guideBody,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const V2Divider(height: 1),
+                        V2SettingRow(
+                          icon: V2Icons.help,
+                          title: navFaq,
+                          color: p.info,
+                          onTap: () => Navigator.of(context).push(
+                            FluentPageRoute<void>(
+                              builder: (_) =>
+                                  const _InfoPage(title: navFaq, body: faqBody),
+                            ),
+                          ),
+                        ),
+                        const V2Divider(height: 1),
+                        V2SettingRow(
+                          icon: V2Icons.download,
+                          title: btnCheckUpdate,
+                          color: p.success,
+                          onTap: () => showV2Toast(context, updateLatestToast),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -121,29 +173,30 @@ class AboutPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final CmpPalette p = cmpPaletteOf(context);
-    return Scaffold(
-      appBar: AppBar(title: const Text(navAbout)),
-      body: CmpPageBody(
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              const CmpLogoMark(size: 56),
-              const SizedBox(height: AppSpacing.s3),
-              Text(
-                appName,
-                style: TextStyle(
-                  fontSize: AppTextSize.title,
-                  fontWeight: FontWeight.w700,
-                  color: p.text,
-                ),
+    final V2Palette p = V2Palette.of(context);
+    return _subPage(
+      context,
+      navAbout,
+      Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const V2Logo(size: 60),
+            const SizedBox(height: AppSpacing.s3),
+            Text(
+              appName,
+              style: TextStyle(
+                fontSize: AppTextSize.title,
+                fontWeight: FontWeight.w700,
+                color: p.text,
               ),
-              const SizedBox(height: 4),
-              const Text(aboutVersionLine,
-                  style: TextStyle(fontSize: AppTextSize.bodySm)),
-            ],
-          ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              aboutVersionLine,
+              style: TextStyle(fontSize: AppTextSize.bodySm),
+            ),
+          ],
         ),
       ),
     );

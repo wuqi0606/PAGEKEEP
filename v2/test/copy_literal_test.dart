@@ -259,18 +259,23 @@ void main() {
     for (final File f in _libFiles()) {
       final String raw = f.readAsStringSync();
       for (final RegExpMatch m in _decl.allMatches(raw)) {
-        decls.add(_Decl(
-          f.path,
-          _lineOf(raw, m.start),
-          m.group(1)!,
-          m.group(3)!,
-          m.group(4)!,
-        ));
+        decls.add(
+          _Decl(
+            f.path,
+            _lineOf(raw, m.start),
+            m.group(1)!,
+            m.group(3)!,
+            m.group(4)!,
+          ),
+        );
       }
     }
     // 扫到 0 条时下面的比较会恒真，所以先要求「确实扫到了」。
-    expect(decls.length, greaterThanOrEqualTo(30),
-        reason: '带键注释的常量太少（${decls.length} 条），多半是解析没生效');
+    expect(
+      decls.length,
+      greaterThanOrEqualTo(30),
+      reason: '带键注释的常量太少（${decls.length} 条），多半是解析没生效',
+    );
 
     final List<String> notRegistered = <String>[];
     final List<String> valueMismatch = <String>[];
@@ -283,10 +288,16 @@ void main() {
         valueMismatch.add('$d 文案库=[${copy[d.key]}]');
       }
     }
-    expect(notRegistered, isEmpty,
-        reason: '这些键没在文案库登记：\n${notRegistered.join('\n')}');
-    expect(valueMismatch, isEmpty,
-        reason: '常量值与登记值不等：\n${valueMismatch.join('\n')}');
+    expect(
+      notRegistered,
+      isEmpty,
+      reason: '这些键没在文案库登记：\n${notRegistered.join('\n')}',
+    );
+    expect(
+      valueMismatch,
+      isEmpty,
+      reason: '常量值与登记值不等：\n${valueMismatch.join('\n')}',
+    );
   });
 
   // CL-04：同一个键在同一个文件里只能有一条声明值；跨文件出现多份时值必须逐字相同。
@@ -311,11 +322,17 @@ void main() {
         }
       }
     }
-    expect(dupInFile, isEmpty,
-        reason: '同一文件里同一个键声明了多次：\n${dupInFile.join('\n')}');
+    expect(
+      dupInFile,
+      isEmpty,
+      reason: '同一文件里同一个键声明了多次：\n${dupInFile.join('\n')}',
+    );
     // 扫到 0 个键时上面的检查恒真，所以先要求确实扫到了键。
-    expect(copy.length, greaterThanOrEqualTo(500),
-        reason: '文案库键数太少（${copy.length}），多半读错了文件');
+    expect(
+      copy.length,
+      greaterThanOrEqualTo(500),
+      reason: '文案库键数太少（${copy.length}），多半读错了文件',
+    );
   });
 
   // CL-05（#252 改写）：widget 参数位上「含插值的中文字面量」现在是 0 处。
@@ -337,9 +354,11 @@ void main() {
         offenders.add('${f.path}\t$body');
       }
     }
-    expect(offenders, isEmpty,
-        reason:
-            '这些位置仍是含插值的内联中文，应改成「常量 + replaceAll」：\n${offenders.join('\n')}');
+    expect(
+      offenders,
+      isEmpty,
+      reason: '这些位置仍是含插值的内联中文，应改成「常量 + replaceAll」：\n${offenders.join('\n')}',
+    );
   });
 
   // CL-06（#252 新增）：带占位符的常量，其占位符集合与调用点填充集合一致。
@@ -369,18 +388,18 @@ void main() {
     declFile.forEach((String name, String file) {
       // 该常量的值（从 _decl 里取）
       String? value;
-      for (final RegExpMatch m
-          in _decl.allMatches(File(file).readAsStringSync())) {
+      for (final RegExpMatch m in _decl.allMatches(
+        File(file).readAsStringSync(),
+      )) {
         if (m.group(3) == name) {
           value = m.group(4);
           break;
         }
       }
       if (value == null || !value.contains('{')) return;
-      final Set<String> want = RegExp(r'\{([^}]+)\}')
-          .allMatches(value)
-          .map((RegExpMatch m) => m.group(1)!)
-          .toSet();
+      final Set<String> want = RegExp(
+        r'\{([^}]+)\}',
+      ).allMatches(value).map((RegExpMatch m) => m.group(1)!).toSet();
       // 找调用点：name 后（可跨空白）跟 .replaceAll(
       final Set<String> got = <String>{};
       int from = 0;
@@ -398,8 +417,9 @@ void main() {
         // 按括号配对精确读完整条 replaceAll 链（不用固定窗口——
         // 固定窗口会跨到下一个调用点，把别的常量的占位符算进来）。
         final String chain = _readReplaceChain(src, p);
-        for (final RegExpMatch m
-            in RegExp(r"\.replaceAll\(\s*'\{([^}]+)\}'").allMatches(chain)) {
+        for (final RegExpMatch m in RegExp(
+          r"\.replaceAll\(\s*'\{([^}]+)\}'",
+        ).allMatches(chain)) {
           got.add(m.group(1)!);
         }
       }
@@ -407,11 +427,15 @@ void main() {
       checked++;
       if (want.difference(got).isNotEmpty || got.difference(want).isNotEmpty) {
         problems.add(
-            '$name（${declFile[name]}）登记=${want.join(",")} 调用=${got.join(",")}');
+          '$name（${declFile[name]}）登记=${want.join(",")} 调用=${got.join(",")}',
+        );
       }
     });
-    expect(checked, greaterThanOrEqualTo(80),
-        reason: '只核到 $checked 个占位符常量，多半解析没生效');
+    expect(
+      checked,
+      greaterThanOrEqualTo(80),
+      reason: '只核到 $checked 个占位符常量，多半解析没生效',
+    );
     expect(problems, isEmpty, reason: '占位符与填充不匹配：\n${problems.join('\n')}');
   });
 
@@ -443,8 +467,11 @@ void main() {
       if (c.length < 3) continue;
       inScope.add(c[2].trim());
     }
-    expect(inScope.length, greaterThanOrEqualTo(80),
-        reason: '对照表只解析出 ${inScope.length} 个键，多半读错了文件');
+    expect(
+      inScope.length,
+      greaterThanOrEqualTo(80),
+      reason: '对照表只解析出 ${inScope.length} 个键，多半读错了文件',
+    );
 
     final List<File> files = _libFiles();
     final StringBuffer all = StringBuffer();
@@ -496,10 +523,16 @@ void main() {
         }
       }
     });
-    expect(checked, greaterThanOrEqualTo(80),
-        reason: '只核到 $checked 个 replaceAll，多半解析没生效');
-    expect(problems, isEmpty,
-        reason: '这些占位符填的不是同名变量（界面会显示错值）：\n${problems.join('\n')}');
+    expect(
+      checked,
+      greaterThanOrEqualTo(80),
+      reason: '只核到 $checked 个 replaceAll，多半解析没生效',
+    );
+    expect(
+      problems,
+      isEmpty,
+      reason: '这些占位符填的不是同名变量（界面会显示错值）：\n${problems.join('\n')}',
+    );
   });
 
   // CL-07（#252 新增）：反向断言——界面上的中文 widget 字面量总数不增加。

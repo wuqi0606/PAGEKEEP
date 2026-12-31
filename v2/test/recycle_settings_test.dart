@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
 
 import 'package:bookmarkhub_android/data/platform/adapters.dart';
 import 'support/legacy_api.dart';
@@ -77,7 +79,7 @@ class _FakeClient extends ApiClient {
 
 class _FakeTrash implements TrashRepository {
   _FakeTrash({required List<TrashItem> items, required this.fixedNow})
-      : items = List<TrashItem>.of(items);
+    : items = List<TrashItem>.of(items);
 
   final List<TrashItem> items;
   final DateTime fixedNow;
@@ -127,9 +129,9 @@ Future<void> _pumpRecycle(WidgetTester tester, _FakeTrash trash) async {
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    MaterialApp(
+    FluentApp(
       key: UniqueKey(),
-      theme: ThemeData(useMaterial3: true),
+      theme: buildFluentLightTheme(),
       home: RecycleBinPage(repository: trash),
     ),
   );
@@ -147,9 +149,9 @@ Future<void> _pumpSettings(
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    MaterialApp(
+    FluentApp(
       key: UniqueKey(),
-      theme: ThemeData(useMaterial3: true),
+      theme: buildFluentLightTheme(),
       home: testSettingsPage(
         storage: storage,
         trashRepository: trash,
@@ -163,10 +165,8 @@ Future<void> _pumpSettings(
   await tester.pumpAndSettle();
 }
 
-Finder _dialogText(String text) => find.descendant(
-      of: find.byType(AlertDialog),
-      matching: find.text(text),
-    );
+Finder _dialogText(String text) =>
+    find.descendant(of: find.byType(ContentDialog), matching: find.text(text));
 
 TrashItem _item(
   String id,
@@ -193,16 +193,29 @@ TrashItem _item(
 void main() {
   final DateTime now = DateTime(2026, 12, 11, 10);
 
-  testWidgets('回收站：最后一天显示「剩余 1 天（今天到期）」，到期项进页面被清除',
-      (WidgetTester tester) async {
-    final _FakeTrash trash = _FakeTrash(fixedNow: now, items: <TrashItem>[
-      _item('last-day', '最后一天条目',
-          deletedAt: now.subtract(const Duration(days: 29))),
-      _item('normal', '还有五天',
-          deletedAt: now.subtract(const Duration(days: 25))),
-      _item('expired', '已到期条目',
-          deletedAt: now.subtract(const Duration(days: 31))),
-    ]);
+  testWidgets('回收站：最后一天显示「剩余 1 天（今天到期）」，到期项进页面被清除', (
+    WidgetTester tester,
+  ) async {
+    final _FakeTrash trash = _FakeTrash(
+      fixedNow: now,
+      items: <TrashItem>[
+        _item(
+          'last-day',
+          '最后一天条目',
+          deletedAt: now.subtract(const Duration(days: 29)),
+        ),
+        _item(
+          'normal',
+          '还有五天',
+          deletedAt: now.subtract(const Duration(days: 25)),
+        ),
+        _item(
+          'expired',
+          '已到期条目',
+          deletedAt: now.subtract(const Duration(days: 31)),
+        ),
+      ],
+    );
     await _pumpRecycle(tester, trash);
 
     expect(trash.cleanupCalls, 1);
@@ -213,12 +226,18 @@ void main() {
   });
 
   testWidgets('恢复：标签与备注保留、原集合可用时回原集合', (WidgetTester tester) async {
-    final _FakeTrash trash = _FakeTrash(fixedNow: now, items: <TrashItem>[
-      _item('t1', '带标签条目',
+    final _FakeTrash trash = _FakeTrash(
+      fixedNow: now,
+      items: <TrashItem>[
+        _item(
+          't1',
+          '带标签条目',
           deletedAt: now.subtract(const Duration(days: 2)),
           tags: <String>['标签A', '标签B'],
-          note: '我的备注'),
-    ]);
+          note: '我的备注',
+        ),
+      ],
+    );
     await _pumpRecycle(tester, trash);
 
     await tester.tap(find.text(btnRestore));
@@ -233,11 +252,17 @@ void main() {
   });
 
   testWidgets('恢复：原集合不可用时追加「已放回收藏箱」提示', (WidgetTester tester) async {
-    final _FakeTrash trash = _FakeTrash(fixedNow: now, items: <TrashItem>[
-      _item('t1', '无集合条目',
+    final _FakeTrash trash = _FakeTrash(
+      fixedNow: now,
+      items: <TrashItem>[
+        _item(
+          't1',
+          '无集合条目',
           deletedAt: now.subtract(const Duration(days: 2)),
-          collectionAvailable: false),
-    ]);
+          collectionAvailable: false,
+        ),
+      ],
+    );
     await _pumpRecycle(tester, trash);
     await tester.tap(find.text(btnRestore));
     await tester.pumpAndSettle();
@@ -245,16 +270,19 @@ void main() {
   });
 
   testWidgets('彻底删除：轻确认（无输入框），确认后从列表移除', (WidgetTester tester) async {
-    final _FakeTrash trash = _FakeTrash(fixedNow: now, items: <TrashItem>[
-      _item('t1', '要删的条目', deletedAt: now.subtract(const Duration(days: 2))),
-    ]);
+    final _FakeTrash trash = _FakeTrash(
+      fixedNow: now,
+      items: <TrashItem>[
+        _item('t1', '要删的条目', deletedAt: now.subtract(const Duration(days: 2))),
+      ],
+    );
     await _pumpRecycle(tester, trash);
 
     await tester.tap(find.text(btnPurge));
     await tester.pumpAndSettle();
     expect(_dialogText(dialogPurgeTitle), findsOneWidget);
     expect(find.text(dialogPurgeBody), findsOneWidget);
-    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(TextBox), findsNothing);
 
     await tester.tap(_dialogText(btnPurge));
     await tester.pumpAndSettle();
@@ -263,22 +291,27 @@ void main() {
   });
 
   testWidgets('清空回收站：轻确认，正文含条数与「删除后无法恢复」', (WidgetTester tester) async {
-    final _FakeTrash trash = _FakeTrash(fixedNow: now, items: <TrashItem>[
-      _item('t1', '条目一', deletedAt: now.subtract(const Duration(days: 1))),
-      _item('t2', '条目二', deletedAt: now.subtract(const Duration(days: 2))),
-    ]);
+    final _FakeTrash trash = _FakeTrash(
+      fixedNow: now,
+      items: <TrashItem>[
+        _item('t1', '条目一', deletedAt: now.subtract(const Duration(days: 1))),
+        _item('t2', '条目二', deletedAt: now.subtract(const Duration(days: 2))),
+      ],
+    );
     await _pumpRecycle(tester, trash);
 
     await tester.tap(find.text(btnEmptyRecycle));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(ContentDialog), findsOneWidget);
     expect(find.text('将永久删除 2 条内容，删除后无法恢复。'), findsOneWidget);
-    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(TextBox), findsNothing);
 
-    await tester.tap(find.descendant(
-      of: find.byType(AlertDialog),
-      matching: find.widgetWithText(FilledButton, btnEmptyRecycle),
-    ));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ContentDialog),
+        matching: find.widgetWithText(FilledButton, btnEmptyRecycle),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text(recycleEmptyTitle), findsOneWidget);
     expect(trash.items, isEmpty);
@@ -289,9 +322,9 @@ void main() {
     final _FakeTrash trash = _FakeTrash(fixedNow: now, items: <TrashItem>[]);
     final InMemoryStorageSettingsRepository settings =
         InMemoryStorageSettingsRepository(
-      currentPath: path,
-      detection: const StorageDetection.failed('目录不可写'),
-    );
+          currentPath: path,
+          detection: const StorageDetection.failed('目录不可写'),
+        );
     await _pumpSettings(
       tester,
       storage: _FakeStorage(),
@@ -315,11 +348,15 @@ void main() {
 
   testWidgets('退出登录：正文写明只清凭证；确认后凭证清空、数据保留', (WidgetTester tester) async {
     final _FakeStorage storage = _FakeStorage(
-        saved: const SavedAccount(cookie: 'SESSDATA=x', displayName: '已登录'));
+      saved: const SavedAccount(cookie: 'SESSDATA=x', displayName: '已登录'),
+    );
     storage.zhihuCookie = 'z_c0=KEEP';
-    final _FakeTrash trash = _FakeTrash(fixedNow: now, items: <TrashItem>[
-      _item('t1', '条目一', deletedAt: now.subtract(const Duration(days: 1))),
-    ]);
+    final _FakeTrash trash = _FakeTrash(
+      fixedNow: now,
+      items: <TrashItem>[
+        _item('t1', '条目一', deletedAt: now.subtract(const Duration(days: 1))),
+      ],
+    );
     final InMemoryStorageSettingsRepository settings =
         InMemoryStorageSettingsRepository();
     bool loggedOut = false;
@@ -337,10 +374,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(_dialogText(dialogLogoutTitle), findsOneWidget);
-    expect(
-      find.text(dialogLogoutBody('B站')),
-      findsOneWidget,
-    );
+    expect(find.text(dialogLogoutBody('B站')), findsOneWidget);
     expect(find.textContaining('只清本机登录凭证，本地收藏、标签与设置保留'), findsOneWidget);
 
     await tester.tap(_dialogText(btnLogoutConfirm));
@@ -373,16 +407,52 @@ void main() {
     expect(find.text(platformXiaoheiheLabel), findsOneWidget);
   });
 
+  testWidgets('设置页不再重复放置同步单元入口', (WidgetTester tester) async {
+    await _pumpSettings(
+      tester,
+      storage: _FakeStorage(),
+      trash: _FakeTrash(fixedNow: now, items: <TrashItem>[]),
+      settings: InMemoryStorageSettingsRepository(),
+    );
+
+    expect(find.text(navSyncUnitsManage), findsNothing);
+  });
+
+  testWidgets('设置子页有返回按钮，按 Esc 可返回设置页', (WidgetTester tester) async {
+    await _pumpSettings(
+      tester,
+      storage: _FakeStorage(),
+      trash: _FakeTrash(fixedNow: now, items: <TrashItem>[]),
+      settings: InMemoryStorageSettingsRepository(),
+    );
+
+    await tester.tap(find.text(settingsAddPlatformLogin));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginPage), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('app-bar-back')), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginPage), findsNothing);
+    expect(find.text(settingsAddPlatformLogin), findsOneWidget);
+  });
   testWidgets('应用启动时清理回收站到期项一次', (WidgetTester tester) async {
-    final _FakeTrash trash = _FakeTrash(fixedNow: now, items: <TrashItem>[
-      _item('expired', '已到期',
-          deletedAt: now.subtract(const Duration(days: 31))),
-    ]);
+    final _FakeTrash trash = _FakeTrash(
+      fixedNow: now,
+      items: <TrashItem>[
+        _item(
+          'expired',
+          '已到期',
+          deletedAt: now.subtract(const Duration(days: 31)),
+        ),
+      ],
+    );
     final _FakeStorage storage = _FakeStorage(
-        saved: const SavedAccount(cookie: 'SESSDATA=x', displayName: '已登录'));
+      saved: const SavedAccount(cookie: 'SESSDATA=x', displayName: '已登录'),
+    );
 
     await tester.pumpWidget(
-      MaterialApp(
+      FluentApp(
         home: testStartupGate(
           storage: storage,
           client: _FakeClient(ProbeKind.valid),

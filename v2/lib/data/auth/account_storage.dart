@@ -18,9 +18,9 @@ class SavedAccount {
 /// 这是应用**自己的凭证存储**：登录页粘贴的 Cookie 落在本机保险箱里，
 /// 同步管线只从这里读。人工验收时临时放在工作区外的凭证目录不是生产路径，
 /// 这里的代码不碰它（`lib` 目录里不出现任何这类路径）。
-class AccountStorage implements AccountSessionStore {
+class AccountStorage implements AccountSessionStore, AccountProfileStore {
   AccountStorage({FlutterSecureStorage? storage})
-      : _store = storage ?? const FlutterSecureStorage();
+    : _store = storage ?? const FlutterSecureStorage();
 
   final FlutterSecureStorage _store;
 
@@ -37,6 +37,10 @@ class AccountStorage implements AccountSessionStore {
 
   static String _nameKey(String platform) =>
       platform == platformBilibili ? _kName : '$_kNamePrefix$platform';
+
+  static String _avatarKey(String platform) => 'bh_avatar_$platform';
+
+  static String _profileUrlKey(String platform) => 'bh_profile_url_$platform';
 
   Future<SavedAccount?> load() async {
     final String? cookie = await _store.read(key: _kCookie);
@@ -74,17 +78,21 @@ class AccountStorage implements AccountSessionStore {
   Future<void> clearCookie(String platform) async {
     await _store.delete(key: _cookieKey(platform));
     await _store.delete(key: _nameKey(platform));
+    await _store.delete(key: _avatarKey(platform));
+    await _store.delete(key: _profileUrlKey(platform));
   }
 
   /// 退出登录时清除本机保存的全部平台凭证（收藏数据不动）。
   @override
   Future<void> clearAll() async {
     await clear();
+    await clearCookie(platformBilibili);
     await clearCookie(platformZhihu);
     await clearCookie(platformXiaoheihe);
   }
 
   /// 读某平台的显示名。
+  @override
   Future<String?> loadDisplayName(String platform) async {
     final String? name = await _store.read(key: _nameKey(platform));
     if (name == null || name.isEmpty) return null;
@@ -92,6 +100,31 @@ class AccountStorage implements AccountSessionStore {
   }
 
   /// 保存某平台的显示名。
+  @override
   Future<void> saveDisplayName(String platform, String name) =>
       _store.write(key: _nameKey(platform), value: name);
+
+  /// 读某平台缓存的头像地址。
+  @override
+  Future<String?> loadAvatarUrl(String platform) async {
+    final String? url = await _store.read(key: _avatarKey(platform));
+    if (url == null || url.isEmpty) return null;
+    return url;
+  }
+
+  /// 读某平台缓存的个人中心地址。
+  @override
+  Future<String?> loadProfileUrl(String platform) async {
+    final String? url = await _store.read(key: _profileUrlKey(platform));
+    if (url == null || url.isEmpty) return null;
+    return url;
+  }
+
+  @override
+  Future<void> saveAvatarUrl(String platform, String url) =>
+      _store.write(key: _avatarKey(platform), value: url);
+
+  @override
+  Future<void> saveProfileUrl(String platform, String url) =>
+      _store.write(key: _profileUrlKey(platform), value: url);
 }

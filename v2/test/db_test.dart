@@ -38,24 +38,27 @@ class _XiaoheiheFakeAdapter extends PlatformAdapter {
   Future<LoginStatus> checkLogin() async => LoginStatus.valid;
 
   @override
-  Future<List<RemoteFolder>> listFolders() async =>
-      const <RemoteFolder>[RemoteFolder(id: 'all', name: '全部收藏')];
+  Future<List<RemoteFolder>> listFolders() async => const <RemoteFolder>[
+    RemoteFolder(id: 'all', name: '全部收藏'),
+  ];
 
   @override
   Future<FetchPage> fetchPage(RemoteFolder folder, int page) async {
     if (page > 1) return const FetchPage(items: <PlatformItem>[]);
-    return const FetchPage(items: <PlatformItem>[
-      PlatformItem(
-        platform: 'xiaoheihe',
-        nativeId: 'h1',
-        sourceType: 'favorite',
-        title: '小黑盒同步条目',
-        url: 'https://api.xiaoheihe.cn/v3/bbs/app/api/web/share?link_id=h1',
-        jumpUrl: 'heybox://link/h1',
-        sourceFolderId: 'all',
-        sourceFolderName: '全部收藏',
-      ),
-    ]);
+    return const FetchPage(
+      items: <PlatformItem>[
+        PlatformItem(
+          platform: 'xiaoheihe',
+          nativeId: 'h1',
+          sourceType: 'favorite',
+          title: '小黑盒同步条目',
+          url: 'https://api.xiaoheihe.cn/v3/bbs/app/api/web/share?link_id=h1',
+          jumpUrl: 'heybox://link/h1',
+          sourceFolderId: 'all',
+          sourceFolderName: '全部收藏',
+        ),
+      ],
+    );
   }
 }
 
@@ -158,14 +161,14 @@ Future<void> _createLegacyV1(String path) async {
 }
 
 FavEntry _entry(String id, String title) => FavEntry(
-      id: id,
-      title: title,
-      platform: 'B站',
-      authorName: '作者',
-      sourceFolderName: '学习夹',
-      collectedAt: DateTime(2026, 12, 1, 9, 30),
-      coverUrl: null,
-    );
+  id: id,
+  title: title,
+  platform: 'B站',
+  authorName: '作者',
+  sourceFolderName: '学习夹',
+  collectedAt: DateTime(2026, 12, 1, 9, 30),
+  coverUrl: null,
+);
 
 void main() {
   test('建库后有条目/同步单元/回收站/标签四张表，条目字段与 schema 对齐', () async {
@@ -176,17 +179,20 @@ void main() {
       where: 'type = ?',
       whereArgs: <Object?>['table'],
     );
-    final Set<String> names =
-        tables.map((Map<String, Object?> row) => row['name'] as String).toSet();
+    final Set<String> names = tables
+        .map((Map<String, Object?> row) => row['name'] as String)
+        .toSet();
     expect(
-        names.containsAll(
-            <String>['items', 'sync_units', 'trash_items', 'tags']),
-        isTrue);
+      names.containsAll(<String>['items', 'sync_units', 'trash_items', 'tags']),
+      isTrue,
+    );
 
-    final List<Map<String, Object?>> info =
-        await db.rawQuery('PRAGMA table_info(items)');
-    final Set<String> columns =
-        info.map((Map<String, Object?> row) => row['name'] as String).toSet();
+    final List<Map<String, Object?>> info = await db.rawQuery(
+      'PRAGMA table_info(items)',
+    );
+    final Set<String> columns = info
+        .map((Map<String, Object?> row) => row['name'] as String)
+        .toSet();
     // 与 schema 的字段名「完全一致」，不只是包含：少一个 extra 也会被拦下。
     final Set<String> schemaFields = await _schemaItemFields();
     expect(schemaFields, hasLength(25));
@@ -216,18 +222,22 @@ void main() {
     final DateTime now = DateTime(2026, 12, 11, 10);
     final DateTime deletedAt = now.subtract(const Duration(days: 29));
     AppDatabase db = await _open(path);
-    await SqliteTrashRepository(db, clock: () => now).add(TrashItem(
-      id: 't1',
-      title: '最后一天',
-      platform: 'B站',
-      deletedAt: deletedAt,
-      expiresAt: deletedAt.add(const Duration(days: 30)),
-    ));
+    await SqliteTrashRepository(db, clock: () => now).add(
+      TrashItem(
+        id: 't1',
+        title: '最后一天',
+        platform: 'B站',
+        deletedAt: deletedAt,
+        expiresAt: deletedAt.add(const Duration(days: 30)),
+      ),
+    );
     await db.close();
 
     db = await _open(path);
-    final SqliteTrashRepository repo =
-        SqliteTrashRepository(db, clock: () => now);
+    final SqliteTrashRepository repo = SqliteTrashRepository(
+      db,
+      clock: () => now,
+    );
     final List<TrashItem> items = await repo.loadItems();
     expect(items, hasLength(1));
     expect(items.single.deletedAt, deletedAt);
@@ -299,20 +309,23 @@ void main() {
     await _createLegacyV1(path);
 
     final AppDatabase db = await _open(path);
-    final List<Map<String, Object?>> version =
-        await db.rawQuery('PRAGMA user_version');
+    final List<Map<String, Object?>> version = await db.rawQuery(
+      'PRAGMA user_version',
+    );
     expect(version.single['user_version'], librarySchemaVersion);
     final List<Map<String, Object?>> tables = await db.query(
       'sqlite_master',
       where: 'type = ?',
       whereArgs: <Object?>['table'],
     );
-    final Set<String> names =
-        tables.map((Map<String, Object?> row) => row['name'] as String).toSet();
+    final Set<String> names = tables
+        .map((Map<String, Object?> row) => row['name'] as String)
+        .toSet();
     expect(names.containsAll(<String>['trash_items', 'tags']), isTrue);
     // v1 → v3 迁移要给旧 items 表补上 extra 列。
-    final List<Map<String, Object?>> itemInfo =
-        await db.rawQuery('PRAGMA table_info(items)');
+    final List<Map<String, Object?>> itemInfo = await db.rawQuery(
+      'PRAGMA table_info(items)',
+    );
     expect(
       itemInfo.map((Map<String, Object?> row) => row['name']).toSet(),
       contains('extra'),
@@ -345,8 +358,9 @@ void main() {
 
     // 回退后旧库版本仍是 1，旧数据仍可读。
     final Database db = await databaseFactoryFfi.openDatabase(path);
-    final List<Map<String, Object?>> version =
-        await db.rawQuery('PRAGMA user_version');
+    final List<Map<String, Object?>> version = await db.rawQuery(
+      'PRAGMA user_version',
+    );
     expect(version.single['user_version'], 1);
     final List<Map<String, Object?>> rows = await db.query('items');
     expect(rows, hasLength(1));
@@ -430,8 +444,11 @@ void main() {
     final SyncUnit updated = await repo.syncUnit(unit);
     expect(updated.status, SyncUnitStatus.normal);
     expect(updated.itemCount, 1);
-    final List<Map<String, Object?>> rows =
-        await db.query('items', where: 'platform = ?', whereArgs: <Object?>['xiaoheihe']);
+    final List<Map<String, Object?>> rows = await db.query(
+      'items',
+      where: 'platform = ?',
+      whereArgs: <Object?>['xiaoheihe'],
+    );
     expect(rows, hasLength(1));
     expect(rows.single['title'], '小黑盒同步条目');
     await db.close();

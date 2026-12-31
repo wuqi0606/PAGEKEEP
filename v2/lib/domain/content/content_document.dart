@@ -66,9 +66,7 @@ sealed class ContentBlock {
           text: (json['text'] as String?) ?? '',
         );
       case 'quote':
-        return QuoteBlock(
-          spans: _decodeSpans(json['spans']),
-        );
+        return QuoteBlock(spans: _decodeSpans(json['spans']));
       case 'image':
         return ImageBlock(
           url: (json['url'] as String?) ?? '',
@@ -100,8 +98,10 @@ sealed class ContentBlock {
     if (raw is! List<Object?>) return const <ContentSpan>[];
     return raw
         .whereType<Map<dynamic, dynamic>>()
-        .map((Map<dynamic, dynamic> item) =>
-            ContentSpan.fromJson(Map<String, dynamic>.from(item)))
+        .map(
+          (Map<dynamic, dynamic> item) =>
+              ContentSpan.fromJson(Map<String, dynamic>.from(item)),
+        )
         .toList();
   }
 }
@@ -116,9 +116,9 @@ final class ParagraphBlock extends ContentBlock {
 
   @override
   Map<String, Object?> toJson() => <String, Object?>{
-        'type': type,
-        'spans': spans.map((ContentSpan span) => span.toJson()).toList(),
-      };
+    'type': type,
+    'spans': spans.map((ContentSpan span) => span.toJson()).toList(),
+  };
 }
 
 final class HeadingBlock extends ContentBlock {
@@ -132,10 +132,10 @@ final class HeadingBlock extends ContentBlock {
 
   @override
   Map<String, Object?> toJson() => <String, Object?>{
-        'type': type,
-        'level': level,
-        'text': text,
-      };
+    'type': type,
+    'level': level,
+    'text': text,
+  };
 }
 
 final class QuoteBlock extends ContentBlock {
@@ -148,18 +148,13 @@ final class QuoteBlock extends ContentBlock {
 
   @override
   Map<String, Object?> toJson() => <String, Object?>{
-        'type': type,
-        'spans': spans.map((ContentSpan span) => span.toJson()).toList(),
-      };
+    'type': type,
+    'spans': spans.map((ContentSpan span) => span.toJson()).toList(),
+  };
 }
 
 final class ImageBlock extends ContentBlock {
-  const ImageBlock({
-    required this.url,
-    this.width,
-    this.height,
-    this.caption,
-  });
+  const ImageBlock({required this.url, this.width, this.height, this.caption});
 
   final String url;
   final double? width;
@@ -171,12 +166,12 @@ final class ImageBlock extends ContentBlock {
 
   @override
   Map<String, Object?> toJson() => <String, Object?>{
-        'type': type,
-        'url': url,
-        if (width != null) 'width': width,
-        if (height != null) 'height': height,
-        if (caption != null && caption!.isNotEmpty) 'caption': caption,
-      };
+    'type': type,
+    'url': url,
+    if (width != null) 'width': width,
+    if (height != null) 'height': height,
+    if (caption != null && caption!.isNotEmpty) 'caption': caption,
+  };
 }
 
 final class CodeBlock extends ContentBlock {
@@ -190,10 +185,10 @@ final class CodeBlock extends ContentBlock {
 
   @override
   Map<String, Object?> toJson() => <String, Object?>{
-        'type': type,
-        'text': text,
-        if (language != null && language!.isNotEmpty) 'language': language,
-      };
+    'type': type,
+    'text': text,
+    if (language != null && language!.isNotEmpty) 'language': language,
+  };
 }
 
 final class ListBlock extends ContentBlock {
@@ -207,10 +202,10 @@ final class ListBlock extends ContentBlock {
 
   @override
   Map<String, Object?> toJson() => <String, Object?>{
-        'type': type,
-        'ordered': ordered,
-        'items': items,
-      };
+    'type': type,
+    'ordered': ordered,
+    'items': items,
+  };
 }
 
 final class DividerBlock extends ContentBlock {
@@ -343,11 +338,15 @@ class ContentDocument {
         ParagraphBlock(spans: final List<ContentSpan> spans) =>
           sum +
               spans.fold<int>(
-                  0, (int s, ContentSpan span) => s + span.text.length),
+                0,
+                (int s, ContentSpan span) => s + span.text.length,
+              ),
         QuoteBlock(spans: final List<ContentSpan> spans) =>
           sum +
               spans.fold<int>(
-                  0, (int s, ContentSpan span) => s + span.text.length),
+                0,
+                (int s, ContentSpan span) => s + span.text.length,
+              ),
         HeadingBlock(text: final String text) => sum + text.length,
         ImageBlock() => sum,
         CodeBlock(text: final String text) => sum + text.length,
@@ -359,10 +358,7 @@ class ContentDocument {
     return chars <= 0 ? 1 : (chars / 400).ceil();
   }
 
-  ContentDocument copyWith({
-    String? fetchedAt,
-    String? contentStatus,
-  }) =>
+  ContentDocument copyWith({String? fetchedAt, String? contentStatus}) =>
       ContentDocument(
         platform: platform,
         contentType: contentType,
@@ -388,13 +384,11 @@ class ContentDocument {
 
 bool _decodeBool(Object? raw) => raw == true;
 
-ContentAuthor _decodeAuthor(Object? raw) => ContentAuthor.fromJson(
-      raw is Map ? Map<String, dynamic>.from(raw) : null,
-    );
+ContentAuthor _decodeAuthor(Object? raw) =>
+    ContentAuthor.fromJson(raw is Map ? Map<String, dynamic>.from(raw) : null);
 
-ContentMetrics _decodeMetrics(Object? raw) => ContentMetrics.fromJson(
-      raw is Map ? Map<String, dynamic>.from(raw) : null,
-    );
+ContentMetrics _decodeMetrics(Object? raw) =>
+    ContentMetrics.fromJson(raw is Map ? Map<String, dynamic>.from(raw) : null);
 
 List<ContentBlock> _decodeBlocks(Object? raw) {
   if (raw is! List<Object?>) return const <ContentBlock>[];

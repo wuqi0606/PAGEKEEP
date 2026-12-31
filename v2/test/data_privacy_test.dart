@@ -2,7 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
 
 import 'package:bookmarkhub_android/features/privacy/privacy_strings.dart';
 import 'package:bookmarkhub_android/domain/backup/backup_models.dart';
@@ -47,9 +48,9 @@ Future<void> _pumpPage(
   VoidCallback? onRelogin,
 }) async {
   await tester.pumpWidget(
-    MaterialApp(
+    FluentApp(
       key: UniqueKey(),
-      theme: ThemeData(useMaterial3: true),
+      theme: buildFluentLightTheme(),
       home: DataPrivacyPage(controller: controller, onRelogin: onRelogin),
     ),
   );
@@ -65,8 +66,9 @@ void main() {
   });
 
   test('导出：按 #169 生成文件，文件里没有任何凭证字段', () async {
-    final Directory dir =
-        await Directory.systemTemp.createTemp('bh_backup_test');
+    final Directory dir = await Directory.systemTemp.createTemp(
+      'bh_backup_test',
+    );
     final BackupService service = BackupService(
       snapshot: () async => const BackupSnapshot(
         items: <Map<String, Object?>>[
@@ -113,8 +115,13 @@ void main() {
     );
     await expectLater(
       service.exportTo(Directory(badPath)),
-      throwsA(isA<ExportFailure>().having(
-          (ExportFailure e) => e.reason, 'reason', exportFailNotWritable)),
+      throwsA(
+        isA<ExportFailure>().having(
+          (ExportFailure e) => e.reason,
+          'reason',
+          exportFailNotWritable,
+        ),
+      ),
     );
   });
 
@@ -124,30 +131,30 @@ void main() {
     // 它会被正确拒绝。这里补齐必填字段，测试的意图（合法备份 → 合并 →
     // 再导一次全部跳过）保持不变。
     Map<String, Object?> legalItem(String id) => <String, Object?>{
-          'id': id,
-          'contentKey': 'platform:$id',
-          'sourceType': 'favorite',
-          'platform': 'bilibili',
-          'nativeId': id,
-          'title': '标题 $id',
-          'summary': null,
-          'url': 'https://www.bilibili.com/video/$id',
-          'jumpUrl': 'https://www.bilibili.com/video/$id',
-          'coverUrl': null,
-          'authorName': null,
-          'authorUrl': null,
-          'collectedAt': null,
-          'timeConfidence': 'unknown',
-          'sourceFolderId': null,
-          'sourceFolderName': null,
-          'tags': <String>[],
-          'note': null,
-          'status': 'available',
-          'favoriteState': 'on',
-          'likeState': 'unknown',
-          'importedAt': '2026-12-11T15:40:00+08:00',
-          'lastSeenAt': '2026-12-11T15:40:00+08:00',
-        };
+      'id': id,
+      'contentKey': 'platform:$id',
+      'sourceType': 'favorite',
+      'platform': 'bilibili',
+      'nativeId': id,
+      'title': '标题 $id',
+      'summary': null,
+      'url': 'https://www.bilibili.com/video/$id',
+      'jumpUrl': 'https://www.bilibili.com/video/$id',
+      'coverUrl': null,
+      'authorName': null,
+      'authorUrl': null,
+      'collectedAt': null,
+      'timeConfidence': 'unknown',
+      'sourceFolderId': null,
+      'sourceFolderName': null,
+      'tags': <String>[],
+      'note': null,
+      'status': 'available',
+      'favoriteState': 'on',
+      'likeState': 'unknown',
+      'importedAt': '2026-12-11T15:40:00+08:00',
+      'lastSeenAt': '2026-12-11T15:40:00+08:00',
+    };
 
     final Map<String, Object?> doc = <String, Object?>{
       'schemaVersion': 1,
@@ -161,10 +168,7 @@ void main() {
         'collectionItems': 0,
         'syncUnits': 0,
       },
-      'items': <Map<String, Object?>>[
-        legalItem('a'),
-        legalItem('b'),
-      ],
+      'items': <Map<String, Object?>>[legalItem('a'), legalItem('b')],
       'tags': <dynamic>[],
       'collections': <dynamic>[],
       'collectionItems': <dynamic>[],
@@ -177,13 +181,17 @@ void main() {
     );
     final _MemorySink sink = _MemorySink();
 
-    final ImportSummary first =
-        await service.importFrom(_StringReader(json), sink);
+    final ImportSummary first = await service.importFrom(
+      _StringReader(json),
+      sink,
+    );
     expect(first.added, 2);
     expect(first.skipped, 0);
 
-    final ImportSummary second =
-        await service.importFrom(_StringReader(json), sink);
+    final ImportSummary second = await service.importFrom(
+      _StringReader(json),
+      sink,
+    );
     expect(second.added, 0);
     expect(second.skipped, 2);
   });
@@ -285,8 +293,12 @@ void main() {
     await _pumpPage(
       tester,
       InMemoryDataPrivacyController(
-        stats:
-            const LibraryStats(items: 1234, tags: 12, collections: 3, trash: 5),
+        stats: const LibraryStats(
+          items: 1234,
+          tags: 12,
+          collections: 3,
+          trash: 5,
+        ),
       ),
     );
     expect(find.text('1,234'), findsOneWidget);
@@ -307,7 +319,8 @@ void main() {
     expect(
       tester
           .widget<FilledButton>(
-              find.widgetWithText(FilledButton, btnExportData))
+            find.widgetWithText(FilledButton, btnExportData),
+          )
           .onPressed,
       isNull,
     );
@@ -320,7 +333,11 @@ void main() {
       InMemoryDataPrivacyController(
         stats: const LibraryStats(items: 2, tags: 1, collections: 0, trash: 3),
         exportResult: const ExportResult(
-            path: 'D:/backup.json', bytes: 100, itemCount: 2, trashCount: 3),
+          path: 'D:/backup.json',
+          bytes: 100,
+          itemCount: 2,
+          trashCount: 3,
+        ),
       ),
     );
     await tester.tap(find.text(btnExportData));
@@ -362,9 +379,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-        find.text(importResultSummary(added: 2, skipped: 1)), findsOneWidget);
+      find.text(importResultSummary(added: 2, skipped: 1)),
+      findsOneWidget,
+    );
     expect(find.text(importReloginNote), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, btnRelogin));
+    await tester.tap(find.widgetWithText(Button, btnRelogin));
+    await tester.pump(const Duration(milliseconds: 200));
     expect(relogin, isTrue);
   });
 

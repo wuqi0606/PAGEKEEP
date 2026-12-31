@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
 
 import 'package:bookmarkhub_android/features/sync_units/unit_content_page.dart';
 
@@ -15,9 +16,9 @@ Future<void> _pumpUnit(
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    MaterialApp(
+    FluentApp(
       key: UniqueKey(),
-      theme: ThemeData(useMaterial3: true),
+      theme: buildFluentLightTheme(),
       home: UnitContentPage(
         title: '单元内容',
         loader: loader,
@@ -37,9 +38,9 @@ Future<void> _pumpFolders(
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    MaterialApp(
+    FluentApp(
       key: UniqueKey(),
-      theme: ThemeData(useMaterial3: true),
+      theme: buildFluentLightTheme(),
       home: MyFoldersPage(loader: loader, onReportIssue: report),
     ),
   );
@@ -67,9 +68,7 @@ void main() {
     expect(pages, <int>[1]);
     expect(find.text(pageIndicator(1, 2)), findsOneWidget);
     expect(
-      tester
-          .widget<TextButton>(find.widgetWithText(TextButton, btnPrevPage))
-          .onPressed,
+      tester.widget<Button>(find.widgetWithText(Button, btnPrevPage)).onPressed,
       isNull,
     );
 
@@ -80,9 +79,7 @@ void main() {
     expect(find.text(pageIndicator(2, 2)), findsOneWidget);
     expect(find.text(noMoreItems), findsOneWidget);
     expect(
-      tester
-          .widget<TextButton>(find.widgetWithText(TextButton, btnNextPage))
-          .onPressed,
+      tester.widget<Button>(find.widgetWithText(Button, btnNextPage)).onPressed,
       isNull,
     );
   });
@@ -90,15 +87,16 @@ void main() {
   testWidgets('加载中显示骨架，加载完成显示列表', (WidgetTester tester) async {
     final Completer<UnitPageData> completer = Completer<UnitPageData>();
     await tester.pumpWidget(
-      MaterialApp(
-          home:
-              UnitContentPage(title: '单元内容', loader: (_) => completer.future)),
+      FluentApp(
+        home: UnitContentPage(title: '单元内容', loader: (_) => completer.future),
+      ),
     );
     await tester.pump();
-    expect(find.byType(LinearProgressIndicator), findsWidgets);
+    expect(find.byType(ProgressBar), findsWidgets);
 
-    completer
-        .complete(const UnitPageData(titles: <String>['条目A'], totalPages: 1));
+    completer.complete(
+      const UnitPageData(titles: <String>['条目A'], totalPages: 1),
+    );
     await tester.pumpAndSettle();
     expect(find.text('条目A'), findsOneWidget);
   });

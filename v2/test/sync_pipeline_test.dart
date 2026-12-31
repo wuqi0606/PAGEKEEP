@@ -2,7 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -39,12 +40,7 @@ FakeTransport _biliFake({
 }) {
   final List<Map<String, Object?>> all = <Map<String, Object?>>[];
   for (int i = 0; i < totalItems; i++) {
-    all.add(biliMedia(
-      bvid: 'BV$i',
-      title: title,
-      cover: cover,
-      attr: attr,
-    ));
+    all.add(biliMedia(bvid: 'BV$i', title: title, cover: cover, attr: attr));
   }
   final List<(String, FakeResponse)> routes = <(String, FakeResponse)>[
     ('/x/web-interface/nav', biliNav()),
@@ -62,8 +58,9 @@ FakeTransport _biliFake({
   final int pageCount = (totalItems / pageSize).ceil();
   for (int page = 1; page <= pageCount; page++) {
     final int start = (page - 1) * pageSize;
-    final int end =
-        (start + pageSize) > totalItems ? totalItems : start + pageSize;
+    final int end = (start + pageSize) > totalItems
+        ? totalItems
+        : start + pageSize;
     routes.add((
       'pn=$page&',
       biliPage(all.sublist(start, end), hasMore: end < totalItems),
@@ -75,10 +72,7 @@ FakeTransport _biliFake({
 /// 造一个知乎取数假实现。
 FakeTransport _zhihuFake(List<Map<String, Object?>> items) {
   return FakeTransport(<(String, FakeResponse)>[
-    (
-      '/api/v4/me',
-      FakeResponse.json(<String, Object?>{'url_token': 'tok-11'}),
-    ),
+    ('/api/v4/me', FakeResponse.json(<String, Object?>{'url_token': 'tok-11'})),
     (
       '/api/v4/members/',
       FakeResponse.json(<String, Object?>{
@@ -114,8 +108,9 @@ Future<Map<String, Object?>> _row(AppDatabase db, String id) async {
 }
 
 Future<int> _itemCount(AppDatabase db) async {
-  final List<Map<String, Object?>> rows =
-      await db.rawQuery('SELECT COUNT(*) AS n FROM items');
+  final List<Map<String, Object?>> rows = await db.rawQuery(
+    'SELECT COUNT(*) AS n FROM items',
+  );
   return (rows.first['n'] as int?) ?? 0;
 }
 
@@ -149,9 +144,9 @@ void main() {
         cookie: 'SESSDATA=x',
         isAndroid: false,
       );
-      final SyncBatch batch1 = await SyncPipeline(store: store).run(
-        sources: <SyncSource>[SyncSource.allFolders(first)],
-      );
+      final SyncBatch batch1 = await SyncPipeline(
+        store: store,
+      ).run(sources: <SyncSource>[SyncSource.allFolders(first)]);
       expect(batch1.fetched, 45);
       expect(batch1.added, 45);
       expect(batch1.updated, 0);
@@ -195,11 +190,13 @@ void main() {
 
       await SyncPipeline(store: store).run(
         sources: <SyncSource>[
-          SyncSource.allFolders(BilibiliAdapter(
-            transport: _biliFake(totalItems: 45),
-            cookie: 'SESSDATA=x',
-            isAndroid: false,
-          )),
+          SyncSource.allFolders(
+            BilibiliAdapter(
+              transport: _biliFake(totalItems: 45),
+              cookie: 'SESSDATA=x',
+              isAndroid: false,
+            ),
+          ),
         ],
       );
       expect(await _itemCount(db), 45);
@@ -207,11 +204,13 @@ void main() {
       final FakeTransport transport = _biliFake(totalItems: 45);
       final SyncBatch batch = await SyncPipeline(store: store).run(
         sources: <SyncSource>[
-          SyncSource.allFolders(BilibiliAdapter(
-            transport: transport,
-            cookie: 'SESSDATA=x',
-            isAndroid: false,
-          )),
+          SyncSource.allFolders(
+            BilibiliAdapter(
+              transport: transport,
+              cookie: 'SESSDATA=x',
+              isAndroid: false,
+            ),
+          ),
         ],
       );
       expect(batch.added, 0);
@@ -233,11 +232,13 @@ void main() {
 
       await SyncPipeline(store: store).run(
         sources: <SyncSource>[
-          SyncSource.allFolders(BilibiliAdapter(
-            transport: _biliFake(totalItems: 1, title: '平台原标题'),
-            cookie: 'SESSDATA=x',
-            isAndroid: false,
-          )),
+          SyncSource.allFolders(
+            BilibiliAdapter(
+              transport: _biliFake(totalItems: 1, title: '平台原标题'),
+              cookie: 'SESSDATA=x',
+              isAndroid: false,
+            ),
+          ),
         ],
       );
       Map<String, Object?> row = await _row(db, 'bilibili:BV0:favorite');
@@ -258,22 +259,22 @@ void main() {
       );
 
       // 平台侧把标题与封面都改了。
-      final SyncBatch batch = await SyncPipeline(
-        store: store,
-        incrementalStopPages: 999,
-      ).run(
-        sources: <SyncSource>[
-          SyncSource.allFolders(BilibiliAdapter(
-            transport: _biliFake(
-              totalItems: 1,
-              title: '平台新标题',
-              cover: 'https://new/cover.jpg',
-            ),
-            cookie: 'SESSDATA=x',
-            isAndroid: false,
-          )),
-        ],
-      );
+      final SyncBatch batch =
+          await SyncPipeline(store: store, incrementalStopPages: 999).run(
+            sources: <SyncSource>[
+              SyncSource.allFolders(
+                BilibiliAdapter(
+                  transport: _biliFake(
+                    totalItems: 1,
+                    title: '平台新标题',
+                    cover: 'https://new/cover.jpg',
+                  ),
+                  cookie: 'SESSDATA=x',
+                  isAndroid: false,
+                ),
+              ),
+            ],
+          );
 
       row = await _row(db, 'bilibili:BV0:favorite');
       // 用户改过的标题：保留本地值。
@@ -305,15 +306,19 @@ void main() {
       final SqliteSyncItemStore store = SqliteSyncItemStore(db);
 
       DateTime clock = DateTime.utc(2026, 12, 11, 10);
-      final SyncPipeline pipeline =
-          SyncPipeline(store: store, now: () => clock);
+      final SyncPipeline pipeline = SyncPipeline(
+        store: store,
+        now: () => clock,
+      );
       await pipeline.run(
         sources: <SyncSource>[
-          SyncSource.allFolders(BilibiliAdapter(
-            transport: _biliFake(totalItems: 1),
-            cookie: 'SESSDATA=x',
-            isAndroid: false,
-          )),
+          SyncSource.allFolders(
+            BilibiliAdapter(
+              transport: _biliFake(totalItems: 1),
+              cookie: 'SESSDATA=x',
+              isAndroid: false,
+            ),
+          ),
         ],
       );
       Map<String, Object?> row = await _row(db, 'bilibili:BV0:favorite');
@@ -327,11 +332,13 @@ void main() {
         incrementalStopPages: 999,
       ).run(
         sources: <SyncSource>[
-          SyncSource.allFolders(BilibiliAdapter(
-            transport: _biliFake(totalItems: 1),
-            cookie: 'SESSDATA=x',
-            isAndroid: false,
-          )),
+          SyncSource.allFolders(
+            BilibiliAdapter(
+              transport: _biliFake(totalItems: 1),
+              cookie: 'SESSDATA=x',
+              isAndroid: false,
+            ),
+          ),
         ],
       );
       row = await _row(db, 'bilibili:BV0:favorite');
@@ -355,13 +362,15 @@ void main() {
 
       final SyncBatch batch = await SyncPipeline(store: store).run(
         sources: <SyncSource>[
-          SyncSource.allFolders(ZhihuAdapter(
-            transport: _zhihuFake(<Map<String, Object?>>[
-              zhihuAnswer(id: 1, questionId: null),
-            ]),
-            cookie: 'z_c0=x',
-            isAndroid: false,
-          )),
+          SyncSource.allFolders(
+            ZhihuAdapter(
+              transport: _zhihuFake(<Map<String, Object?>>[
+                zhihuAnswer(id: 1, questionId: null),
+              ]),
+              cookie: 'z_c0=x',
+              isAndroid: false,
+            ),
+          ),
         ],
       );
       expect(batch.fetched, 1);
@@ -381,13 +390,15 @@ void main() {
 
       final SyncBatch batch = await SyncPipeline(store: store).run(
         sources: <SyncSource>[
-          SyncSource.allFolders(ZhihuAdapter(
-            transport: _zhihuFake(<Map<String, Object?>>[
-              zhihuAnswer(id: 2, title: '有标题没链接', questionId: null),
-            ]),
-            cookie: 'z_c0=x',
-            isAndroid: false,
-          )),
+          SyncSource.allFolders(
+            ZhihuAdapter(
+              transport: _zhihuFake(<Map<String, Object?>>[
+                zhihuAnswer(id: 2, title: '有标题没链接', questionId: null),
+              ]),
+              cookie: 'z_c0=x',
+              isAndroid: false,
+            ),
+          ),
         ],
       );
       expect(batch.added, 0);
@@ -403,9 +414,7 @@ void main() {
       final SqliteSyncItemStore store = SqliteSyncItemStore(db);
 
       final SyncBatch batch = await SyncPipeline(store: store).run(
-        sources: <SyncSource>[
-          SyncSource.allFolders(_TitleAdapter(title: '')),
-        ],
+        sources: <SyncSource>[SyncSource.allFolders(_TitleAdapter(title: ''))],
       );
       expect(batch.added, 1);
       expect(batch.skipped, 0);
@@ -453,11 +462,13 @@ void main() {
 
       final SyncBatch batch = await SyncPipeline(store: store).run(
         sources: <SyncSource>[
-          SyncSource.allFolders(BilibiliAdapter(
-            transport: _biliFake(totalItems: 3),
-            cookie: 'SESSDATA=x',
-            isAndroid: false,
-          )),
+          SyncSource.allFolders(
+            BilibiliAdapter(
+              transport: _biliFake(totalItems: 3),
+              cookie: 'SESSDATA=x',
+              isAndroid: false,
+            ),
+          ),
         ],
       );
       final List<Map<String, Object?>> rows = await db.query('import_batches');
@@ -491,11 +502,13 @@ void main() {
       ]);
       final SyncBatch batch = await SyncPipeline(store: store).run(
         sources: <SyncSource>[
-          SyncSource.allFolders(BilibiliAdapter(
-            transport: transport,
-            cookie: 'SESSDATA=x',
-            isAndroid: false,
-          )),
+          SyncSource.allFolders(
+            BilibiliAdapter(
+              transport: transport,
+              cookie: 'SESSDATA=x',
+              isAndroid: false,
+            ),
+          ),
         ],
       );
       expect(batch.status, BatchStatus.aborted);
@@ -522,14 +535,16 @@ void main() {
         store: store,
         adapterFactories: defaultAdapterFactories(transport),
       );
-      final List<PlatformAdapter> adapters =
-          await coordinator.loggedInAdapters();
+      final List<PlatformAdapter> adapters = await coordinator
+          .loggedInAdapters();
       expect(adapters, hasLength(1));
       expect(adapters.single.platform, platformBilibili);
       // 两个平台都问过，但只有 B 站有 Cookie。
-      expect(
-          credentials.readPlatforms,
-          <String>[platformBilibili, platformZhihu, platformXiaoheihe]);
+      expect(credentials.readPlatforms, <String>[
+        platformBilibili,
+        platformZhihu,
+        platformXiaoheihe,
+      ]);
 
       final SyncBatch? batch = await coordinator.runAll();
       expect(batch, isNotNull);
@@ -574,18 +589,22 @@ void main() {
 
       await SyncPipeline(store: store).run(
         sources: <SyncSource>[
-          SyncSource.allFolders(BilibiliAdapter(
-            transport: _biliFake(totalItems: 3),
-            cookie: 'SESSDATA=x',
-            isAndroid: false,
-          )),
-          SyncSource.allFolders(ZhihuAdapter(
-            transport: _zhihuFake(<Map<String, Object?>>[
-              zhihuAnswer(id: 1987230940272013480),
-            ]),
-            cookie: 'z_c0=x',
-            isAndroid: false,
-          )),
+          SyncSource.allFolders(
+            BilibiliAdapter(
+              transport: _biliFake(totalItems: 3),
+              cookie: 'SESSDATA=x',
+              isAndroid: false,
+            ),
+          ),
+          SyncSource.allFolders(
+            ZhihuAdapter(
+              transport: _zhihuFake(<Map<String, Object?>>[
+                zhihuAnswer(id: 1987230940272013480),
+              ]),
+              cookie: 'z_c0=x',
+              isAndroid: false,
+            ),
+          ),
         ],
       );
 
@@ -617,11 +636,13 @@ void main() {
         final SqliteSyncItemStore store = SqliteSyncItemStore(db);
         await SyncPipeline(store: store).run(
           sources: <SyncSource>[
-            SyncSource.allFolders(BilibiliAdapter(
-              transport: _biliFake(totalItems: 1),
-              cookie: 'SESSDATA=x',
-              isAndroid: false,
-            )),
+            SyncSource.allFolders(
+              BilibiliAdapter(
+                transport: _biliFake(totalItems: 1),
+                cookie: 'SESSDATA=x',
+                isAndroid: false,
+              ),
+            ),
           ],
         );
         entries = await SqliteItemRepository(db).loadAll();
@@ -633,11 +654,9 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
-        MaterialApp(
-          theme: ThemeData(useMaterial3: true),
-          home: CollectHomePage(
-            loadEntries: () async => entries,
-          ),
+        FluentApp(
+          theme: buildFluentLightTheme(),
+          home: CollectHomePage(loadEntries: () async => entries),
         ),
       );
       await tester.pumpAndSettle();
@@ -651,10 +670,12 @@ void main() {
     test('items 表列集合仍与 docs/item.schema.json 完全一致（25 列）', () async {
       final String path = await _tempPath();
       final AppDatabase db = await _open(path);
-      final List<Map<String, Object?>> info =
-          await db.rawQuery('PRAGMA table_info(items)');
-      final Set<String> columns =
-          info.map((Map<String, Object?> row) => row['name'] as String).toSet();
+      final List<Map<String, Object?>> info = await db.rawQuery(
+        'PRAGMA table_info(items)',
+      );
+      final Set<String> columns = info
+          .map((Map<String, Object?> row) => row['name'] as String)
+          .toSet();
       final Set<String> schemaFields = await _schemaItemFields();
       expect(schemaFields, hasLength(25));
       expect(columns, schemaFields);
@@ -685,7 +706,6 @@ void main() {
   });
 }
 
-
 /// 测试用适配器：可控制标题是否为空，用来验证标题占位与自动回填。
 class _TitleAdapter extends PlatformAdapter {
   _TitleAdapter({required this.title});
@@ -705,23 +725,26 @@ class _TitleAdapter extends PlatformAdapter {
   Future<LoginStatus> checkLogin() async => LoginStatus.valid;
 
   @override
-  Future<List<RemoteFolder>> listFolders() async =>
-      const <RemoteFolder>[RemoteFolder(id: '1001', name: '我的收藏')];
+  Future<List<RemoteFolder>> listFolders() async => const <RemoteFolder>[
+    RemoteFolder(id: '1001', name: '我的收藏'),
+  ];
 
   @override
   Future<FetchPage> fetchPage(RemoteFolder folder, int page) async {
     if (page > 1) return const FetchPage(items: <PlatformItem>[]);
-    return FetchPage(items: <PlatformItem>[
-      PlatformItem(
-        platform: platform,
-        nativeId: '3',
-        sourceType: 'favorite',
-        title: title,
-        url: 'https://www.zhihu.com/question/555/answer/3',
-        jumpUrl: 'https://www.zhihu.com/question/555/answer/3',
-        sourceFolderId: folder.id,
-        sourceFolderName: folder.name,
-      ),
-    ]);
+    return FetchPage(
+      items: <PlatformItem>[
+        PlatformItem(
+          platform: platform,
+          nativeId: '3',
+          sourceType: 'favorite',
+          title: title,
+          url: 'https://www.zhihu.com/question/555/answer/3',
+          jumpUrl: 'https://www.zhihu.com/question/555/answer/3',
+          sourceFolderId: folder.id,
+          sourceFolderName: folder.name,
+        ),
+      ],
+    );
   }
 }

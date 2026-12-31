@@ -1,8 +1,9 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
+import 'package:fluent_ui/fluent_ui.dart';
 import 'package:bookmarkhub_android/ui/theme/tokens.dart';
-import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_common.dart';
 import 'package:bookmarkhub_android/domain/trash/trash_models.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_icons.dart';
 
 // ── 文案（逐字照 #149《回收站与设置存储业务口径及文案》）──────────
 
@@ -42,7 +43,9 @@ const String recycleDaysLeftOne = '剩余 1 天（{recycleExpiresToday}）';
 /// 同名会让调用方分不清「模板」与「拼好的串」。
 String recycleDaysLeft(int days) => days == 1
     ? recycleDaysLeftOne.replaceAll(
-        '{recycleExpiresToday}', recycleExpiresToday)
+        '{recycleExpiresToday}',
+        recycleExpiresToday,
+      )
     : recycleDaysLeftTemplate.replaceAll('{days}', '$days');
 
 /// `recycle.delete_forever_body`：彻底删除确认框正文。
@@ -108,8 +111,10 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
   }
 
   int _daysLeft(TrashItem item) {
-    final int elapsed =
-        widget.repository.now().difference(item.deletedAt).inDays;
+    final int elapsed = widget.repository
+        .now()
+        .difference(item.deletedAt)
+        .inDays;
     final int days = 30 - elapsed;
     return days < 1 ? 1 : days;
   }
@@ -120,27 +125,29 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
     final String message = restored.collectionAvailable
         ? toastRestored
         : recycleToastRestored
-            .replaceAll('{toastRestored}', toastRestored)
-            .replaceAll('{toastRestoredRoot}', toastRestoredRoot);
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+              .replaceAll('{toastRestored}', toastRestored)
+              .replaceAll('{toastRestoredRoot}', toastRestoredRoot);
+    showV2Toast(context, message);
     await _reload();
   }
 
   Future<void> _purge(TrashItem item) async {
     final bool? confirmed = await showDialog<bool>(
       context: context,
-      builder: (BuildContext context) => AlertDialog(
+      builder: (BuildContext context) => ContentDialog(
+        constraints: const BoxConstraints(maxWidth: 440),
+        style: v2DialogStyle(V2Palette.of(context)),
         title: const Text(dialogPurgeTitle),
         content: const Text(dialogPurgeBody),
         actions: <Widget>[
-          TextButton(
+          Button(
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text(cancel),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
+            style: v2ButtonStyle(
+              background: V2Palette.of(context).danger,
+              foreground: Colors.white,
             ),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text(btnPurge),
@@ -157,17 +164,20 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
     if (_items.isEmpty) return;
     final bool? confirmed = await showDialog<bool>(
       context: context,
-      builder: (BuildContext context) => AlertDialog(
+      builder: (BuildContext context) => ContentDialog(
+        constraints: const BoxConstraints(maxWidth: 440),
+        style: v2DialogStyle(V2Palette.of(context)),
         title: const Text(dialogEmptyRecycleTitle),
         content: Text(dialogEmptyRecycleBody(_items.length)),
         actions: <Widget>[
-          TextButton(
+          Button(
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text(cancel),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
+            style: v2ButtonStyle(
+              background: V2Palette.of(context).danger,
+              foreground: Colors.white,
             ),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text(btnEmptyRecycle),
@@ -180,18 +190,19 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
     await _reload();
   }
 
-@override
+  @override
   Widget build(BuildContext context) {
-    final CmpPalette p = cmpPaletteOf(context);
+    final V2Palette p = V2Palette.of(context);
     final Widget body;
     if (_loading) {
-      body = const Center(child: CircularProgressIndicator());
+      body = const Center(child: ProgressRing());
     } else if (_items.isEmpty) {
-      body = CmpEmptyState(
-        icon: Icons.delete_outline_rounded,
+      body = V2EmptyState(
+        icon: V2Icons.delete,
         title: recycleEmptyTitle,
         description: recycleEmptyDesc,
-        primary: FilledButton(
+        action: FilledButton(
+          style: v2ButtonStyle(background: p.primary, foreground: Colors.white),
           onPressed: () => Navigator.of(context).pop(),
           child: const Text(recycleBackToBox),
         ),
@@ -201,7 +212,7 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.s3),
+            padding: const EdgeInsets.only(bottom: 12),
             child: Row(
               children: <Widget>[
                 Expanded(
@@ -214,8 +225,8 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
                     ),
                   ),
                 ),
-                TextButton(
-                  style: TextButton.styleFrom(foregroundColor: p.danger),
+                Button(
+                  style: v2ButtonStyle(foreground: p.danger),
                   onPressed: _emptyAll,
                   child: const Text(btnEmptyRecycle),
                 ),
@@ -227,13 +238,13 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
               padding: const EdgeInsets.only(bottom: AppSpacing.s6),
               itemCount: _items.length,
               separatorBuilder: (BuildContext context, int index) =>
-                  const SizedBox(height: AppSpacing.s2),
+                  const SizedBox(height: 10),
               itemBuilder: (BuildContext context, int index) {
                 final TrashItem item = _items[index];
                 final int days = _daysLeft(item);
                 final bool urgent = days <= 3;
-                return CmpSurface(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 8, 6),
+                return V2Card(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 10, 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
@@ -254,37 +265,41 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
                                     color: p.text,
                                   ),
                                 ),
-                                const SizedBox(height: 3),
+                                const SizedBox(height: 4),
                                 Text(
                                   recycleRowPlatformFolder
                                       .replaceAll('{platform}', item.platform)
                                       .replaceAll(
-                                          '{collectionName}',
-                                          item.collectionName.isEmpty
-                                              ? '未分类'
-                                              : item.collectionName),
+                                        '{collectionName}',
+                                        item.collectionName.isEmpty
+                                            ? '未分类'
+                                            : item.collectionName,
+                                      ),
                                   style: TextStyle(
-                                      fontSize: AppTextSize.sm, color: p.muted),
+                                    fontSize: AppTextSize.sm,
+                                    color: p.muted,
+                                  ),
                                 ),
                               ],
                             ),
                           ),
                           const SizedBox(width: AppSpacing.s2),
-                          CmpStatusChip(
+                          V2Pill(
                             label: recycleDaysLeft(days),
-                            tone: urgent ? CmpTone.danger : CmpTone.neutral,
+                            color: urgent ? p.danger : p.textSecondary,
+                            background: urgent ? p.dangerSoft : p.surfaceAlt,
                           ),
                         ],
                       ),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: <Widget>[
-                          TextButton(
+                          Button(
                             onPressed: () => _restore(item),
                             child: const Text(btnRestore),
                           ),
-                          TextButton(
-                            style: TextButton.styleFrom(foregroundColor: p.danger),
+                          Button(
+                            style: v2ButtonStyle(foreground: p.danger),
                             onPressed: () => _purge(item),
                             child: const Text(btnPurge),
                           ),
@@ -299,9 +314,26 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
         ],
       );
     }
-    return Scaffold(
-      appBar: AppBar(title: const Text(recycleTitle)),
-      body: CmpPageBody(maxWidth: 820, child: body),
+    return ensureFluentTheme(
+      context,
+      V2Scaffold(
+        backgroundColor: p.bg,
+        appBar: V2AppBar(
+          backgroundColor: p.bg,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          title: const Text(recycleTitle),
+        ),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 860),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+              child: body,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

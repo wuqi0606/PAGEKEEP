@@ -29,10 +29,7 @@ abstract class ZhihuContentSource implements ContentSource {}
 
 /// 知乎正文客户端：只读 GET，带登录 Cookie。
 class ZhihuContentClient {
-  ZhihuContentClient({
-    required this.transport,
-    required this.cookie,
-  });
+  ZhihuContentClient({required this.transport, required this.cookie});
 
   final HttpTransport transport;
   final String cookie;
@@ -42,11 +39,11 @@ class ZhihuContentClient {
       'Chrome/128.0.0.0 Mobile Safari/537.36';
 
   Map<String, String> get _headers => <String, String>{
-        'User-Agent': _ua,
-        'Referer': 'https://www.zhihu.com/',
-        'Accept': 'application/json, text/plain, */*',
-        if (cookie.isNotEmpty) 'Cookie': cookie,
-      };
+    'User-Agent': _ua,
+    'Referer': 'https://www.zhihu.com/',
+    'Accept': 'application/json, text/plain, */*',
+    if (cookie.isNotEmpty) 'Cookie': cookie,
+  };
 
   Future<ContentDocument> fetch(ContentTarget target) async {
     if (cookie.trim().isEmpty) {
@@ -63,9 +60,7 @@ class ZhihuContentClient {
         );
         break;
       case 'pin':
-        url = Uri.parse(
-          'https://www.zhihu.com/api/v4/pins/${target.nativeId}',
-        );
+        url = Uri.parse('https://www.zhihu.com/api/v4/pins/${target.nativeId}');
         break;
       case 'answer':
       default:
@@ -80,10 +75,7 @@ class ZhihuContentClient {
     try {
       response = await transport.get(url, headers: _headers);
     } catch (error) {
-      throw ZhihuContentException(
-        ZhihuContentFailureKind.network,
-        error,
-      );
+      throw ZhihuContentException(ZhihuContentFailureKind.network, error);
     }
     if (response.statusCode == 401) {
       throw const ZhihuContentException(ZhihuContentFailureKind.authRequired);
@@ -116,8 +108,8 @@ class ZhihuContentClient {
       content: body,
       summary: target.fallbackTitle,
     );
-    final String summary = nullIfEmpty(asText(body['excerpt'])) ??
-        target.fallbackSummary;
+    final String summary =
+        nullIfEmpty(asText(body['excerpt'])) ?? target.fallbackSummary;
     final String rawHtml = asText(body['content']);
     List<ContentBlock> blocks = rawHtml.trim().isEmpty
         ? const <ContentBlock>[]
@@ -145,7 +137,8 @@ class ZhihuContentClient {
     String sourceUrl = target.sourceUrl;
     if (sourceUrl.isEmpty) {
       if (type == 'answer') {
-        final String? qid = target.questionId ??
+        final String? qid =
+            target.questionId ??
             (questionMap == null ? null : asText(questionMap['id']));
         if (qid != null && qid.isNotEmpty) {
           sourceUrl =
@@ -189,10 +182,11 @@ class ZhihuContentClient {
     }
     return ContentAuthor(
       name: asText(raw['name']).trim(),
-      headline: (nullIfEmpty(asText(raw['headline'])) ??
-              nullIfEmpty(asText(raw['description'])) ??
-              '')
-          .trim(),
+      headline:
+          (nullIfEmpty(asText(raw['headline'])) ??
+                  nullIfEmpty(asText(raw['description'])) ??
+                  '')
+              .trim(),
       avatarUrl: avatar,
       url: url,
     );
@@ -213,8 +207,8 @@ class ZhihuContentService implements ZhihuContentSource {
     this.credentials,
     HttpTransport? transport,
     String? cookieOverride,
-  })  : _transport = transport ?? const RealHttpTransport(),
-        _cookieOverride = cookieOverride;
+  }) : _transport = transport ?? const RealHttpTransport(),
+       _cookieOverride = cookieOverride;
 
   final ContentCache cache;
   final CredentialStore? credentials;
@@ -250,14 +244,13 @@ ContentTarget zhihuTargetFromEntry({
   required String fallbackTitle,
   required String fallbackAuthor,
   required String fallbackSummary,
-}) =>
-    ContentTarget(
-      itemId: itemId,
-      nativeId: nativeId,
-      contentType: contentType,
-      questionId: questionId,
-      sourceUrl: sourceUrl,
-      fallbackTitle: fallbackTitle,
-      fallbackAuthor: fallbackAuthor,
-      fallbackSummary: fallbackSummary,
-    );
+}) => ContentTarget(
+  itemId: itemId,
+  nativeId: nativeId,
+  contentType: contentType,
+  questionId: questionId,
+  sourceUrl: sourceUrl,
+  fallbackTitle: fallbackTitle,
+  fallbackAuthor: fallbackAuthor,
+  fallbackSummary: fallbackSummary,
+);

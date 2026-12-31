@@ -95,8 +95,9 @@ String normalizeUrl(String raw) {
   }
   if (authority.startsWith('www.')) authority = authority.substring(4);
 
-  final List<String> parts =
-      uri.query.isEmpty ? <String>[] : uri.query.split('&');
+  final List<String> parts = uri.query.isEmpty
+      ? <String>[]
+      : uri.query.split('&');
   final List<String> kept = <String>[];
   for (final String part in parts) {
     if (part.isEmpty) continue;
@@ -149,7 +150,8 @@ String sha1Hex(String input) {
   for (int chunk = 0; chunk < data.length; chunk += 64) {
     for (int i = 0; i < 16; i++) {
       final int offset = chunk + i * 4;
-      w[i] = (data[offset] << 24) |
+      w[i] =
+          (data[offset] << 24) |
           (data[offset + 1] << 16) |
           (data[offset + 2] << 8) |
           data[offset + 3];
@@ -191,9 +193,13 @@ String sha1Hex(String input) {
     h3 = (h3 + d) & 0xffffffff;
     h4 = (h4 + e) & 0xffffffff;
   }
-  return [h0, h1, h2, h3, h4]
-      .map((int value) => value.toRadixString(16).padLeft(8, '0'))
-      .join();
+  return [
+    h0,
+    h1,
+    h2,
+    h3,
+    h4,
+  ].map((int value) => value.toRadixString(16).padLeft(8, '0')).join();
 }
 
 int _rotl(int value, int bits) =>

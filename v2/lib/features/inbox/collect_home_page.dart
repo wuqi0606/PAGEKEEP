@@ -1,28 +1,35 @@
 import 'dart:async';
-import 'package:material_ui/material_ui.dart';
+
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:fluent_ui/fluent_ui.dart' as f;
+import 'package:fluent_ui/fluent_ui.dart';
+
 import 'package:bookmarkhub_android/domain/content/content_source.dart';
-import 'package:bookmarkhub_android/features/reader/zhihu_reader_page.dart';
-import 'package:bookmarkhub_android/features/reader/zhihu_reader_strings.dart';
-import 'package:bookmarkhub_android/features/inbox/entry_detail_models.dart';
-import 'package:bookmarkhub_android/features/inbox/entry_detail_page.dart';
-import 'package:bookmarkhub_android/features/inbox/link_add_strings.dart';
+import 'package:bookmarkhub_android/domain/entries/entry.dart';
 import 'package:bookmarkhub_android/domain/link_add/link_add_models.dart';
 import 'package:bookmarkhub_android/domain/link_add/link_add_service.dart';
-import 'package:bookmarkhub_android/features/inbox/add_link_dialog.dart';
-import 'package:bookmarkhub_android/domain/entries/entry.dart';
 import 'package:bookmarkhub_android/domain/search/search.dart';
 import 'package:bookmarkhub_android/domain/sync/sync_unit.dart';
 import 'package:bookmarkhub_android/domain/sync/sync_unit_repository.dart';
+import 'package:bookmarkhub_android/features/inbox/add_link_dialog.dart';
+import 'package:bookmarkhub_android/features/inbox/entry_detail_models.dart';
+import 'package:bookmarkhub_android/features/inbox/entry_detail_page.dart';
+import 'package:bookmarkhub_android/features/inbox/link_add_strings.dart';
+import 'package:bookmarkhub_android/features/reader/zhihu_reader_page.dart';
 import 'package:bookmarkhub_android/features/sync_units/sync_unit_ui.dart';
 import 'package:bookmarkhub_android/features/tags/tag_strings.dart';
-import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
-import 'package:bookmarkhub_android/ui/theme/tokens.dart';
-import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
 import 'package:bookmarkhub_android/ui/strings.dart';
+import 'package:bookmarkhub_android/ui/theme/tokens.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
+import 'package:bookmarkhub_android/ui/v2_strings.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_common.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_icons.dart';
 
 part 'collect_home_view_parts.dart';
+part 'collect_home_feed_parts.dart';
+part 'collect_home_entry_parts.dart';
 
-/// 收藏箱主屏：搜索栏 + 卡片/表格切换 + 同步横幅 + 条目列表。
+/// 收藏箱主屏：简洁单列收藏流（有图右侧缩略图，无图纯文字占满整行）。
 class CollectHomePage extends StatefulWidget {
   const CollectHomePage({
     super.key,
@@ -32,6 +39,7 @@ class CollectHomePage extends StatefulWidget {
     this.searchEntries,
     this.zhihuContentSource,
     this.xiaoheiheContentSource,
+    this.searchRequest,
   });
 
   /// 收藏箱数据加载器（由组合根注入：同步并读取库）。
@@ -52,6 +60,9 @@ class CollectHomePage extends StatefulWidget {
   /// 小黑盒正文内容源（按需抓取 + 离线缓存）；为空时小黑盒阅读页只显示摘要。
   final ContentSource? xiaoheiheContentSource;
 
+  /// 顶部导航搜索框下发的检索词。
+  final ValueListenable<String>? searchRequest;
+
   @override
   State<CollectHomePage> createState() => _CollectHomePageState();
 }
@@ -60,46 +71,72 @@ class _CollectHomePageState extends State<CollectHomePage> {
   late final Future<List<FavEntry>> Function() _load = widget.loadEntries;
 
   final TextEditingController _search = TextEditingController();
-  final ScrollController _cardScroll = ScrollController();
-  final ScrollController _tableScroll = ScrollController();
+  final ScrollController _scroll = ScrollController();
 
-  List<FavEntry> _entries = <FavEntry>[];
+  List<FavEntry> _allEntries = <FavEntry>[];
+  List<FavEntry> _searchResults = <FavEntry>[];
   List<SyncUnit> _syncUnits = <SyncUnit>[];
+
   bool _loading = true;
   Object? _loadError;
   String _keyword = '';
   String _platformFilter = '';
-  bool _cardView = true;
-  String? _selectedKey;
+  int _sortMode = 0; // 0 最近收藏 / 1 最早收藏 / 2 按标题
+  int _mediaFilter = 0; // 0 全部 / 1 只看有图 / 2 只看纯文字
   bool _syncing = false;
   bool _syncFailed = false;
   DateTime? _lastSyncAt;
-  double _cardOffset = 0;
-  double _tableOffset = 0;
 
-  /// 数据层检索的结果提示（#221）：**只在真被截断时才有**，不是常驻提示。
+  /// 数据层检索的结果提示（#221）：只在真被截断时才有。
   List<String> _searchNotices = <String>[];
 
   @override
   void initState() {
     super.initState();
+    widget.searchRequest?.addListener(_onExternalSearch);
     _reload();
   }
 
   @override
+  void didUpdateWidget(covariant CollectHomePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.searchRequest != widget.searchRequest) {
+      oldWidget.searchRequest?.removeListener(_onExternalSearch);
+      widget.searchRequest?.addListener(_onExternalSearch);
+    }
+  }
+
+  @override
   void dispose() {
+    widget.searchRequest?.removeListener(_onExternalSearch);
     _search.dispose();
-    _cardScroll.dispose();
-    _tableScroll.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
-  /// 按关键词检索（#221）：走数据层；没注入检索器时退回内存过滤。
+  void _onExternalSearch() {
+    final String value = widget.searchRequest?.value.trim() ?? '';
+    if (!mounted) return;
+    if (value.isEmpty) {
+      if (_keyword.isEmpty) return;
+      _search.clear();
+      unawaited(_searchBy(''));
+      return;
+    }
+    if (_search.text != value) _search.text = value;
+    _searchBy(value);
+  }
+
+  List<FavEntry> get _entries =>
+      _keyword.isEmpty ? _allEntries : _searchResults;
+
   void _rebuild(VoidCallback fn) => setState(fn);
 
+  /// 按关键词检索（#221）：走数据层；没注入检索器时退回内存过滤。
   Future<void> _searchBy(String keyword) async {
     final String key = keyword.trim();
     if (key.isEmpty) {
+      if (!mounted) return;
       setState(() {
         _keyword = '';
         _searchNotices = <String>[];
@@ -108,7 +145,9 @@ class _CollectHomePageState extends State<CollectHomePage> {
     }
     final Future<SearchOutcome> Function(String)? search = widget.searchEntries;
     if (search == null) {
+      if (!mounted) return;
       setState(() {
+        _searchResults = _allEntries;
         _keyword = key;
         _searchNotices = <String>[];
       });
@@ -118,15 +157,17 @@ class _CollectHomePageState extends State<CollectHomePage> {
       final SearchOutcome outcome = await search(key);
       if (!mounted) return;
       setState(() {
-        _entries = outcome.entries;
+        _searchResults = outcome.entries;
         _keyword = key;
         _searchNotices = outcome.notices;
-        _loading = false;
         _loadError = null;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
+        _searchResults = _allEntries
+            .where((FavEntry entry) => entry.matches(key))
+            .toList();
         _keyword = key;
         _searchNotices = <String>[];
       });
@@ -134,18 +175,21 @@ class _CollectHomePageState extends State<CollectHomePage> {
   }
 
   Future<void> _reload() async {
-    setState(() {
-      _loading = true;
-      _loadError = null;
-    });
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _loadError = null;
+      });
+    }
     try {
       final List<FavEntry> entries = await _load();
       if (!mounted) return;
       setState(() {
-        _entries = entries;
+        _allEntries = entries;
         if (_platformFilter.isNotEmpty &&
             !entries.any(
-                (FavEntry entry) => platformFilterKey(entry) == _platformFilter)) {
+              (FavEntry entry) => platformFilterKey(entry) == _platformFilter,
+            )) {
           _platformFilter = '';
         }
         _loading = false;
@@ -153,6 +197,7 @@ class _CollectHomePageState extends State<CollectHomePage> {
         _lastSyncAt = DateTime.now();
       });
       unawaited(_loadSyncUnits());
+      if (_keyword.isNotEmpty) unawaited(_searchBy(_keyword));
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -182,7 +227,7 @@ class _CollectHomePageState extends State<CollectHomePage> {
           final bool samePlatform = entry.platformKey.isNotEmpty
               ? unit.platform.name == entry.platformKey
               : unit.platform.label == entry.platform ||
-                  platformKey == entry.platform;
+                    platformKey == entry.platform;
           if (!samePlatform) return false;
           if (entry.sourceFolderId.isNotEmpty) {
             return unit.folderId == entry.sourceFolderId;
@@ -192,11 +237,13 @@ class _CollectHomePageState extends State<CollectHomePage> {
           }
           return true;
         })
-        .map((SyncUnit unit) => DetailSyncUnit(
-              name: unit.name,
-              lastSync: unit.rowSubtitle,
-              failed: unit.status == SyncUnitStatus.failed,
-            ))
+        .map(
+          (SyncUnit unit) => DetailSyncUnit(
+            name: unit.name,
+            lastSync: unit.rowSubtitle,
+            failed: unit.status == SyncUnitStatus.failed,
+          ),
+        )
         .toList();
   }
 
@@ -207,12 +254,13 @@ class _CollectHomePageState extends State<CollectHomePage> {
       final List<FavEntry> entries = await _load();
       if (!mounted) return;
       setState(() {
-        _entries = entries;
+        _allEntries = entries;
         _syncing = false;
         _syncFailed = false;
         _lastSyncAt = DateTime.now();
       });
       unawaited(_loadSyncUnits());
+      if (_keyword.isNotEmpty) unawaited(_searchBy(_keyword));
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -236,16 +284,14 @@ class _CollectHomePageState extends State<CollectHomePage> {
     if (added == null || !mounted) return;
     await _reload();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(linkAddDone.replaceAll('{title}', added.title))),
-    );
+    showV2Toast(context, linkAddDone.replaceAll('{title}', added.title));
   }
 
   /// 打开一条已有条目的详情页（去重命中时「去看看」的落点）。
   void _openExistingEntry(FavEntry? entry) {
     if (entry == null || !mounted) return;
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      FluentPageRoute<void>(
         builder: (BuildContext context) => _detailPage(entry),
       ),
     );
@@ -255,31 +301,16 @@ class _CollectHomePageState extends State<CollectHomePage> {
       ? 'row:${entry.rowId}'
       : '${entry.platformKey}:${entry.id}:${entry.contentType}';
 
-  /// 点击收藏箱条目：宽屏在右侧阅读区打开，再点同一条取消选中；
-  /// 窄屏/中屏整页进入详情页。
+  /// 点击收藏条目：整页进入阅读态（返回后回到收藏流与原来的滚动位置）。
   void _openEntry(FavEntry entry) {
-    final String key = _entryKey(entry);
-    final bool wide = MediaQuery.sizeOf(context).width >= kCmpWideBreakpoint;
-    if (wide) {
-      setState(() => _selectedKey = _selectedKey == key ? null : key);
-      return;
-    }
-    setState(() => _selectedKey = key);
-    if (!mounted) return;
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      FluentPageRoute<void>(
         builder: (BuildContext context) => _detailPage(entry),
       ),
     );
   }
 
-  void _clearSelection() {
-    if (_selectedKey == null) return;
-    setState(() => _selectedKey = null);
-  }
-
-  Widget _detailPage(FavEntry entry,
-      {bool embedded = false, VoidCallback? onClose}) {
+  Widget _detailPage(FavEntry entry) {
     final String pageKey = _entryKey(entry);
     final bool isZhihu = entry.platformKey == 'zhihu' || entry.platform == '知乎';
     final bool isXiaoheihe =
@@ -288,22 +319,18 @@ class _CollectHomePageState extends State<CollectHomePage> {
       return ZhihuReaderPage(
         key: ValueKey<String>('zhihu-reader-$pageKey'),
         entry: entry,
-        platform:
-            isXiaoheihe ? ReaderPlatform.xiaoheihe : ReaderPlatform.zhihu,
-        contentSource:
-            isXiaoheihe ? widget.xiaoheiheContentSource : widget.zhihuContentSource,
+        platform: isXiaoheihe ? ReaderPlatform.xiaoheihe : ReaderPlatform.zhihu,
+        contentSource: isXiaoheihe
+            ? widget.xiaoheiheContentSource
+            : widget.zhihuContentSource,
         syncUnits: _detailSyncUnitsFor(entry),
-        embedded: embedded,
-        onClose: embedded ? onClose : null,
       );
     }
-    final Widget detail = EntryDetailPage(
+    return EntryDetailPage(
       key: ValueKey<String>('entry-detail-$pageKey'),
-      embedded: embedded,
       entry: EntryDetail(
         title: entry.title,
         platform: entry.platform,
-        // 标记从 FavEntry 传下去（#231 §5.2 第二根线）；rowId 供改标题定位到库行。
         titleMissing: entry.titleMissing,
         rowId: entry.rowId,
         author: entry.authorName,
@@ -315,175 +342,67 @@ class _CollectHomePageState extends State<CollectHomePage> {
         syncUnits: _detailSyncUnitsFor(entry),
       ),
     );
-    if (!embedded || onClose == null) return detail;
-    final CmpPalette p = cmpPaletteOf(context);
-    return ColoredBox(
-      color: p.surface,
-      child: Column(
-        children: <Widget>[
-          Container(
-            height: 54,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: p.line)),
-            ),
-            child: Row(
-              children: <Widget>[
-                Icon(Icons.bookmark_rounded, size: 18, color: p.primary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    entry.title.isEmpty ? itemPlaceholderTitle : entry.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: AppTextSize.body,
-                      fontWeight: FontWeight.w600,
-                      color: p.text,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  key: const ValueKey<String>('reader-close-button'),
-                  tooltip: zhihuReaderCloseTooltip,
-                  onPressed: onClose,
-                  icon: Icon(Icons.close_rounded, size: 20, color: p.text),
-                ),
-              ],
-            ),
-          ),
-          Expanded(child: detail),
-        ],
-      ),
-    );
   }
 
-  void _switchView(bool card) {
-    if (card == _cardView) return;
-    _cardOffset = _cardScroll.hasClients ? _cardScroll.offset : _cardOffset;
-    _tableOffset = _tableScroll.hasClients ? _tableScroll.offset : _tableOffset;
-    setState(() => _cardView = card);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final ScrollController controller = card ? _cardScroll : _tableScroll;
-      final double target = card ? _cardOffset : _tableOffset;
-      if (controller.hasClients && controller.offset != target) {
-        controller.jumpTo(target);
+  List<FavEntry> get _visibleEntries {
+    final List<FavEntry> filtered = _entries.where((FavEntry entry) {
+      if (_platformFilter.isNotEmpty &&
+          platformFilterKey(entry) != _platformFilter) {
+        return false;
       }
-    });
+      if (_keyword.isNotEmpty && !entry.matches(_keyword)) return false;
+      final bool hasCover =
+          entry.coverUrl != null && entry.coverUrl!.isNotEmpty;
+      if (_mediaFilter == 1 && !hasCover) return false;
+      if (_mediaFilter == 2 && hasCover) return false;
+      return true;
+    }).toList();
+    switch (_sortMode) {
+      case 1:
+        filtered.sort((FavEntry a, FavEntry b) {
+          final DateTime? at = a.collectedAt;
+          final DateTime? bt = b.collectedAt;
+          if (at == null && bt == null) return 0;
+          if (at == null) return 1;
+          if (bt == null) return -1;
+          return at.compareTo(bt);
+        });
+      case 2:
+        filtered.sort((FavEntry a, FavEntry b) => a.title.compareTo(b.title));
+      case 0:
+      default:
+        filtered.sort((FavEntry a, FavEntry b) {
+          final DateTime? at = a.collectedAt;
+          final DateTime? bt = b.collectedAt;
+          if (at == null && bt == null) return 0;
+          if (at == null) return 1;
+          if (bt == null) return -1;
+          return bt.compareTo(at);
+        });
+    }
+    return filtered;
   }
 
-  List<FavEntry> get _visibleEntries => _entries
-      .where((FavEntry entry) =>
-          (_platformFilter.isEmpty ||
-              platformFilterKey(entry) == _platformFilter) &&
-          entry.matches(_keyword))
-      .toList();
-
-  /// 收藏箱页头/列表头部显示的数量：筛选时显示「命中 / 全部」。
+  /// 收藏箱列表头部显示的数量：筛选时显示「命中 / 全部」。
   String? get _countText {
-    if (_loading || _loadError != null || _entries.isEmpty) return null;
+    if (_loading || _loadError != null || _allEntries.isEmpty) return null;
     final int visible = _visibleEntries.length;
-    if (_platformFilter.isEmpty && _keyword.isEmpty) {
-      return inboxCountText(_entries.length);
-    }
-    return inboxFilteredCountText(visible, _entries.length);
+    final bool narrowed =
+        _platformFilter.isNotEmpty || _keyword.isNotEmpty || _mediaFilter != 0;
+    if (!narrowed) return inboxCountText(_allEntries.length);
+    return inboxFilteredCountText(visible, _allEntries.length);
   }
 
   void _selectPlatform(String key) {
     if (_platformFilter == key) return;
-    setState(() {
-      _platformFilter = key;
-      final FavEntry? selected = _selectedEntry;
-      if (selected != null &&
-          key.isNotEmpty &&
-          platformFilterKey(selected) != key) {
-        _selectedKey = null;
-      }
-    });
+    setState(() => _platformFilter = key);
   }
 
   String _platformLabelOf(String key) {
-    for (final FavEntry entry in _entries) {
-      if (platformFilterKey(entry) == key) {
-        return entry.platform;
-      }
+    for (final FavEntry entry in _allEntries) {
+      if (platformFilterKey(entry) == key) return entry.platform;
     }
     return platformLabels[key] ?? key;
-  }
-
-  Widget _buildPlatformFilter(BuildContext context) {
-    if (_entries.isEmpty) return const SizedBox.shrink();
-    final CmpPalette p = cmpPaletteOf(context);
-    final Map<String, int> counts = <String, int>{};
-    for (final FavEntry entry in _entries) {
-      final String key = platformFilterKey(entry);
-      counts[key] = (counts[key] ?? 0) + 1;
-    }
-    final List<String> keys = counts.keys.toList()
-      ..sort((String a, String b) {
-        const List<String> order = <String>[
-          'bilibili',
-          'zhihu',
-          'xiaoheihe',
-          'xiaohongshu',
-          'tieba',
-          'browser',
-        ];
-        final int ai = order.indexOf(a);
-        final int bi = order.indexOf(b);
-        if (ai >= 0 && bi >= 0) return ai.compareTo(bi);
-        if (ai >= 0) return -1;
-        if (bi >= 0) return 1;
-        return a.compareTo(b);
-      });
-    Widget chip({
-      required String key,
-      required String label,
-      required int count,
-      required bool selected,
-    }) {
-      return Padding(
-        padding: const EdgeInsets.only(right: 6),
-        child: ChoiceChip(
-          key: ValueKey<String>('platform-filter-$key'),
-          label: Text('$label $count'),
-          selected: selected,
-          onSelected: (_) => _selectPlatform(key == 'all' ? '' : key),
-          visualDensity: VisualDensity.compact,
-          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          labelStyle: TextStyle(
-            fontSize: AppTextSize.sm,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            color: selected ? p.primary : p.muted,
-          ),
-          selectedColor: p.primarySoft,
-          backgroundColor: p.surface2,
-          side: BorderSide(color: selected ? p.primary : p.line),
-        ),
-      );
-    }
-
-    return SizedBox(
-      height: 36,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        children: <Widget>[
-          chip(
-            key: 'all',
-            label: platformFilterAll,
-            count: _entries.length,
-            selected: _platformFilter.isEmpty,
-          ),
-          for (final String key in keys)
-            chip(
-              key: key,
-              label: _platformLabelOf(key),
-              count: counts[key] ?? 0,
-              selected: _platformFilter == key,
-            ),
-        ],
-      ),
-    );
   }
 
   String _formatTime(DateTime? time) {
@@ -495,82 +414,9 @@ class _CollectHomePageState extends State<CollectHomePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: LayoutBuilder(
-          builder: (BuildContext context, BoxConstraints constraints) {
-            final bool wide = constraints.maxWidth >= kCmpWideBreakpoint;
-            final bool narrow = constraints.maxWidth < kCmpRailBreakpoint;
-            final FavEntry? selected = _selectedEntry;
-            if (wide) {
-              return _buildWideWorkspace(context, constraints, selected);
-            }
-            return CmpPageBody(
-              padding: EdgeInsets.fromLTRB(
-                narrow ? AppSpacing.s4 : AppSpacing.s6,
-                narrow ? AppSpacing.s3 : AppSpacing.s5,
-                narrow ? AppSpacing.s4 : AppSpacing.s6,
-                0,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  CmpPageHeader(
-                    title: navInbox,
-                    subtitle: _countText,
-                    actions: <Widget>[
-                      if (!_loading && _loadError == null)
-                        _buildSyncBanner(context),
-                    ],
-                  ),
-                  if (narrow) ...<Widget>[
-                    _buildSearchBar(context),
-                    const SizedBox(height: AppSpacing.s2),
-                    _buildPlatformFilter(context),
-                    const SizedBox(height: AppSpacing.s2),
-                    Row(
-                      children: <Widget>[
-                        _buildViewToggle(context),
-                        const Spacer(),
-                        if (widget.linkAddRepository != null)
-                          _buildAddButton(context, compact: true),
-                      ],
-                    ),
-                  ] else ...<Widget>[
-                    Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 360),
-                            child: _buildSearchBar(context),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.s2),
-                        _buildViewToggle(context),
-                        if (widget.linkAddRepository != null) ...<Widget>[
-                          const SizedBox(width: AppSpacing.s2),
-                          _buildAddButton(context, compact: false),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.s2),
-                    _buildPlatformFilter(context),
-                  ],
-                  if (_searchNotices.isNotEmpty) ...<Widget>[
-                    const SizedBox(height: AppSpacing.s2),
-                    _buildSearchNotice(context),
-                  ],
-                  const SizedBox(height: AppSpacing.s3),
-                  Expanded(child: _buildListArea(context)),
-                ],
-              ),
-            );
-          },
-        ),
-      ),
+    final Widget body = Builder(
+      builder: (BuildContext context) => _buildPage(context),
     );
+    return ensureFluentTheme(context, body);
   }
-
-  /// 宽屏阅读工作区：左侧收藏列表（窄栏） + 右侧阅读区（主舞台）。
 }

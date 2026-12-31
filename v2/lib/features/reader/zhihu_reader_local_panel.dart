@@ -17,7 +17,7 @@ extension _ZhihuReaderLocalPanel on _ZhihuReaderPageState {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Icon(Icons.tune_rounded, size: 18, color: rc.accent),
+              Icon(V2Icons.settings, size: 18, color: rc.accent),
               const SizedBox(width: 6),
               Text(
                 zhihuReaderLocalTitle,
@@ -37,24 +37,30 @@ extension _ZhihuReaderLocalPanel on _ZhihuReaderPageState {
             runSpacing: 8,
             children: <Widget>[
               if (entry.url.isNotEmpty || (_doc?.sourceUrl.isNotEmpty ?? false))
-                OutlinedButton.icon(
+                OutlinedButton(
                   key: const ValueKey<String>('zhihu-reader-copy-link'),
                   onPressed: _copyLink,
-                  icon: const Icon(Icons.link_rounded, size: 16),
-                  label: const Text(btnCopyLink),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: rc.text,
-                    side: BorderSide(color: rc.border),
+                  style: v2ButtonStyle(foreground: rc.text),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Icon(V2Icons.link, size: 16),
+                      SizedBox(width: 6),
+                      Text(btnCopyLink),
+                    ],
                   ),
                 ),
               if (widget.contentSource != null)
-                OutlinedButton.icon(
+                OutlinedButton(
                   onPressed: _loading || _refreshing ? null : () => _fetch(),
-                  icon: const Icon(Icons.refresh_rounded, size: 16),
-                  label: const Text(zhihuReaderRefreshTooltip),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: rc.text,
-                    side: BorderSide(color: rc.border),
+                  style: v2ButtonStyle(foreground: rc.text),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Icon(V2Icons.refresh, size: 16),
+                      SizedBox(width: 6),
+                      Text(zhihuReaderRefreshTooltip),
+                    ],
                   ),
                 ),
             ],
@@ -65,24 +71,26 @@ extension _ZhihuReaderLocalPanel on _ZhihuReaderPageState {
           if (entry.authorName.isNotEmpty)
             _panelRow(
               rc,
-              Icons.person_outline_rounded,
+              V2Icons.contact,
               detailAuthorValue.replaceAll('{author}', entry.authorName),
             ),
           if (entry.sourceFolderName.isNotEmpty)
             _panelRow(
               rc,
-              Icons.folder_outlined,
-              detailFolderValue
-                  .replaceAll('{sourceFolder}', entry.sourceFolderName),
+              V2Icons.folder,
+              detailFolderValue.replaceAll(
+                '{sourceFolder}',
+                entry.sourceFolderName,
+              ),
             ),
           _panelRow(
             rc,
-            Icons.public_rounded,
+            V2Icons.globe,
             detailPlatformValue.replaceAll('{platform}', entry.platform),
           ),
           _panelRow(
             rc,
-            Icons.schedule_rounded,
+            V2Icons.clock,
             detailCollectedAtValue.replaceAll('{collectedAt}', collectedAt),
           ),
           if (widget.syncUnits.isNotEmpty) ...<Widget>[
@@ -98,22 +106,26 @@ extension _ZhihuReaderLocalPanel on _ZhihuReaderPageState {
               spacing: 6,
               runSpacing: 6,
               children: entry.tags
-                  .map((String tag) => Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 9, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: rc.accentSoft,
-                          borderRadius: BorderRadius.circular(999),
+                  .map(
+                    (String tag) => Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: rc.accentSoft,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        tag,
+                        style: TextStyle(
+                          fontSize: AppTextSize.sm,
+                          fontWeight: FontWeight.w600,
+                          color: rc.accent,
                         ),
-                        child: Text(
-                          tag,
-                          style: TextStyle(
-                            fontSize: AppTextSize.sm,
-                            fontWeight: FontWeight.w600,
-                            color: rc.accent,
-                          ),
-                        ),
-                      ))
+                      ),
+                    ),
+                  )
                   .toList(),
             ),
           ],
@@ -143,14 +155,14 @@ extension _ZhihuReaderLocalPanel on _ZhihuReaderPageState {
   }
 
   Widget _panelSectionTitle(_ReaderColors rc, String text) => Text(
-        text,
-        style: TextStyle(
-          fontSize: AppTextSize.xs,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.8,
-          color: rc.muted,
-        ),
-      );
+    text,
+    style: TextStyle(
+      fontSize: AppTextSize.xs,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 0.8,
+      color: rc.muted,
+    ),
+  );
 
   Widget _panelUnitRow(_ReaderColors rc, DetailSyncUnit unit) {
     return Padding(
@@ -160,7 +172,7 @@ extension _ZhihuReaderLocalPanel on _ZhihuReaderPageState {
         children: <Widget>[
           Padding(
             padding: const EdgeInsets.only(top: 1),
-            child: Icon(Icons.sync_rounded, size: 15, color: rc.muted),
+            child: Icon(V2Icons.sync, size: 15, color: rc.muted),
           ),
           const SizedBox(width: 8),
           Expanded(

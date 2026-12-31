@@ -1,14 +1,13 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart' as f;
+import 'package:fluent_ui/fluent_ui.dart';
 
 import 'package:bookmarkhub_android/app/app_container.dart';
 import 'package:bookmarkhub_android/app/app_scope.dart';
 import 'package:bookmarkhub_android/app/home_shell.dart';
-import 'package:bookmarkhub_android/domain/auth/account_session.dart';
-import 'package:bookmarkhub_android/domain/platform/platform.dart';
 import 'package:bookmarkhub_android/features/auth/login_page.dart';
 import 'package:bookmarkhub_android/ui/strings.dart';
-import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
 import 'package:bookmarkhub_android/ui/theme/theme_mode_store.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
 
 /// V2 入口：组合根装配一次，启动分流只负责选择登录页或主外壳。
 Future<void> main() async {
@@ -49,12 +48,15 @@ class _AppRootState extends State<AppRoot> {
   Widget build(BuildContext context) {
     return AppScope(
       container: widget.container,
-      child: MaterialApp(
+      child: FluentApp(
         title: navInbox,
         debugShowCheckedModeBanner: false,
-        theme: buildCmpLightTheme(),
-        darkTheme: buildCmpDarkTheme(),
+        theme: buildFluentLightTheme(),
+        darkTheme: buildFluentDarkTheme(),
         themeMode: _mode,
+        localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+          f.FluentLocalizations.delegate,
+        ],
         home: StartupGate(
           container: widget.container,
           themeMode: _mode,
@@ -96,29 +98,15 @@ class _StartupGateState extends State<StartupGate> {
 
   Future<void> _bootstrap() async {
     await widget.container.trashRepository.cleanupExpired();
-    final StartupProbe probe = await widget.container.session.probeSaved();
+    // 启动只读本机凭证：有凭证立即进主页，不在启动阶段串行做网络探活。
+    final List<String> saved = await widget.container.session.savedPlatforms();
     if (!mounted) return;
     setState(() {
       _probing = false;
-      _loggedIn = probe.loggedIn;
-      _hadSaved = probe.hadSaved;
-      _loginError = probe.failure == null
-          ? null
-          : _startupMessage(probe.failure!);
+      _loggedIn = saved.isNotEmpty;
+      _hadSaved = saved.isNotEmpty;
+      _loginError = null;
     });
-  }
-
-  String _startupMessage(LoginStatus kind) {
-    switch (kind) {
-      case LoginStatus.notLoggedIn:
-        return loginMessageExpired;
-      case LoginStatus.riskControl:
-        return loginMessageRiskControl;
-      case LoginStatus.networkError:
-        return loginMessageNetwork;
-      case LoginStatus.valid:
-        return '';
-    }
   }
 
   @override

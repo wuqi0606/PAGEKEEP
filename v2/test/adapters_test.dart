@@ -12,7 +12,7 @@ void main() {
         final FakeTransport transport = FakeTransport(<(String, FakeResponse)>[
           (
             '/x/web-interface/nav',
-            FakeResponse.json(<String, Object?>{'code': code})
+            FakeResponse.json(<String, Object?>{'code': code}),
           ),
         ]);
         final BilibiliAdapter adapter = BilibiliAdapter(
@@ -38,12 +38,12 @@ void main() {
             <String, Object?>{
               'id': 49185198,
               'title': '默认收藏夹',
-              'media_count': 236
+              'media_count': 236,
             },
             <String, Object?>{
               'id': 3193922498,
               'title': '汽车',
-              'media_count': 0
+              'media_count': 0,
             },
           ]),
         ),
@@ -149,8 +149,11 @@ void main() {
       final List<PlatformItem> items = await adapter.fetchItems(
         const RemoteFolder(id: '1', name: '夹'),
       );
-      expect(items.map((PlatformItem i) => i.nativeId).toList(),
-          <String>['BV1', 'BV2', 'BV3']);
+      expect(items.map((PlatformItem i) => i.nativeId).toList(), <String>[
+        'BV1',
+        'BV2',
+        'BV3',
+      ]);
       expect(
         transport.requests
             .where((Uri u) => u.toString().contains('/x/v3/fav/resource/list'))
@@ -240,8 +243,10 @@ void main() {
       expect(folders.last.isPublic, isFalse);
       // 请求里没有 x-zse-96 之类的签名头，只有 Cookie。
       expect(
-        transport.headers.every((Map<String, String> h) =>
-            !h.keys.any((String k) => k.contains('zse'))),
+        transport.headers.every(
+          (Map<String, String> h) =>
+              !h.keys.any((String k) => k.contains('zse')),
+        ),
         isTrue,
       );
     });
@@ -263,12 +268,7 @@ void main() {
       );
 
       final List<PlatformItem> items = await adapter.fetchItems(
-        const RemoteFolder(
-          id: '1001',
-          name: '我的收藏',
-          count: 1,
-          isPublic: true,
-        ),
+        const RemoteFolder(id: '1001', name: '我的收藏', count: 1, isPublic: true),
       );
       expect(items, hasLength(1));
       final PlatformItem item = items.single;
@@ -316,16 +316,14 @@ void main() {
         )).single;
       }
 
-      final PlatformItem article = await fetchOne(zhihuAnswer(
-        title: '文章标题',
-        questionTitle: '问题标题',
-      ));
+      final PlatformItem article = await fetchOne(
+        zhihuAnswer(title: '文章标题', questionTitle: '问题标题'),
+      );
       expect(article.title, '文章标题');
 
-      final PlatformItem fallback = await fetchOne(zhihuAnswer(
-        questionTitle: null,
-        excerpt: '知乎回答摘要兜底',
-      ));
+      final PlatformItem fallback = await fetchOne(
+        zhihuAnswer(questionTitle: null, excerpt: '知乎回答摘要兜底'),
+      );
       expect(fallback.title, '知乎回答摘要兜底');
       expect(fallback.summary, '知乎回答摘要兜底');
     });
@@ -393,10 +391,7 @@ void main() {
     });
 
     test('字符串形式的秒级时间戳按数字解析，不当成超远年份', () {
-      expect(
-        formatPlatformTime('1575513105'),
-        '2019-12-05T02:31:45.000Z',
-      );
+      expect(formatPlatformTime('1575513105'), '2019-12-05T02:31:45.000Z');
     });
 
     test('已是带时区的 ISO 原样保留（#142「不做格式重排」）', () {

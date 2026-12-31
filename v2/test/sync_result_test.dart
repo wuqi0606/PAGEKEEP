@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart';
 
 import 'package:bookmarkhub_android/domain/sync/sync_result_models.dart';
 import 'package:bookmarkhub_android/features/sync_units/sync_result_page.dart';
@@ -35,8 +35,9 @@ SyncBatchResult _result({
 }
 
 void main() {
-  testWidgets('截断带失败：显示截断横幅 + 未拉收藏夹 + 继续同步，不显示「同步完成」',
-      (WidgetTester tester) async {
+  testWidgets('截断带失败：显示截断横幅 + 未拉收藏夹 + 继续同步，不显示「同步完成」', (
+    WidgetTester tester,
+  ) async {
     final SyncBatchResult result = _result(
       added: 900,
       failed: 5,
@@ -46,13 +47,16 @@ void main() {
       missingFolders: <String>['夹A', '夹B'],
       failures: const <SyncFailure>[
         SyncFailure(
-            platform: 'B站', itemId: 'BV1', kind: SyncFailureKind.network),
+          platform: 'B站',
+          itemId: 'BV1',
+          kind: SyncFailureKind.network,
+        ),
       ],
     );
     expect(result.tier, SyncOutcomeTier.truncated);
     bool continued = false;
     await tester.pumpWidget(
-      MaterialApp(
+      FluentApp(
         home: SyncResultPage(
           result: result,
           onContinueSync: () => continued = true,
@@ -62,20 +66,21 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(failTruncated(1200, 900)), findsOneWidget);
-    expect(find.text(resultTruncatedFolders(<String>['夹A', '夹B'])),
-        findsOneWidget);
+    expect(
+      find.text(resultTruncatedFolders(<String>['夹A', '夹B'])),
+      findsOneWidget,
+    );
     expect(find.text(resultSyncTitle), findsNothing);
 
     await tester.tap(find.text(btnContinueSync));
+    await tester.pump(const Duration(milliseconds: 200));
     expect(continued, isTrue);
   });
 
   testWidgets('成功：显示四个数字与「同步完成」', (WidgetTester tester) async {
     await tester.pumpWidget(
-      MaterialApp(
-        home: SyncResultPage(
-          result: _result(added: 3, updated: 2, skipped: 1),
-        ),
+      FluentApp(
+        home: SyncResultPage(result: _result(added: 3, updated: 2, skipped: 1)),
       ),
     );
     await tester.pumpAndSettle();
@@ -92,14 +97,18 @@ void main() {
       failed: 2,
       failures: const <SyncFailure>[
         SyncFailure(
-            platform: 'B站', itemId: 'BV1', kind: SyncFailureKind.network),
+          platform: 'B站',
+          itemId: 'BV1',
+          kind: SyncFailureKind.network,
+        ),
         SyncFailure(
-            platform: 'B站', itemId: 'BV2', kind: SyncFailureKind.rateLimit),
+          platform: 'B站',
+          itemId: 'BV2',
+          kind: SyncFailureKind.rateLimit,
+        ),
       ],
     );
-    await tester.pumpWidget(
-      MaterialApp(home: SyncResultPage(result: result)),
-    );
+    await tester.pumpWidget(FluentApp(home: SyncResultPage(result: result)));
     await tester.pumpAndSettle();
 
     expect(find.text(failPartial(2)), findsOneWidget);
@@ -118,7 +127,7 @@ void main() {
       findsOneWidget,
     );
     // 网络类可重试，限流类不给立刻重试。
-    expect(find.widgetWithText(TextButton, '重试'), findsOneWidget);
+    expect(find.widgetWithText(Button, '重试'), findsOneWidget);
   });
 
   testWidgets('复制失败明细：回调收到文本并提示条数', (WidgetTester tester) async {
@@ -127,12 +136,15 @@ void main() {
       failed: 1,
       failures: const <SyncFailure>[
         SyncFailure(
-            platform: 'B站', itemId: 'BV9', kind: SyncFailureKind.network),
+          platform: 'B站',
+          itemId: 'BV9',
+          kind: SyncFailureKind.network,
+        ),
       ],
     );
     String? copied;
     await tester.pumpWidget(
-      MaterialApp(
+      FluentApp(
         home: SyncResultPage(
           result: result,
           onCopyFailures: (String text) async => copied = text,
@@ -152,7 +164,7 @@ void main() {
 
   testWidgets('失败：登录类给重新登录，限流类不给立刻重试', (WidgetTester tester) async {
     await tester.pumpWidget(
-      MaterialApp(
+      FluentApp(
         home: SyncResultPage(
           result: _result(
             wholeRunFailed: true,
@@ -166,7 +178,7 @@ void main() {
     expect(find.text(btnRelogin), findsOneWidget);
 
     await tester.pumpWidget(
-      MaterialApp(
+      FluentApp(
         key: UniqueKey(),
         home: SyncResultPage(
           result: _result(
@@ -182,9 +194,7 @@ void main() {
   });
 
   testWidgets('空态是成功的特例：显示「本次没有新增」', (WidgetTester tester) async {
-    await tester.pumpWidget(
-      MaterialApp(home: SyncResultPage(result: _result())),
-    );
+    await tester.pumpWidget(FluentApp(home: SyncResultPage(result: _result())));
     await tester.pumpAndSettle();
     expect(find.text(resultSyncEmpty), findsOneWidget);
     expect(find.text(resultEmptyHint), findsOneWidget);
@@ -201,7 +211,7 @@ void main() {
       ),
     );
     await tester.pumpWidget(
-      MaterialApp(
+      FluentApp(
         home: SyncResultPage(
           result: _result(added: 1, failed: 205, failures: failures),
         ),

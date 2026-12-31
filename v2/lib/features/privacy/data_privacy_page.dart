@@ -1,19 +1,16 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
+import 'package:fluent_ui/fluent_ui.dart';
 import 'package:bookmarkhub_android/ui/theme/tokens.dart';
-import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_common.dart';
 import 'package:bookmarkhub_android/features/privacy/privacy_strings.dart';
 import 'package:bookmarkhub_android/domain/backup/backup_models.dart';
 import 'package:bookmarkhub_android/domain/backup/data_privacy_controller.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_icons.dart';
 
 // ── 数据与隐私页 ───────────────────────────────────────────────────
 
 class DataPrivacyPage extends StatefulWidget {
-  const DataPrivacyPage({
-    super.key,
-    required this.controller,
-    this.onRelogin,
-  });
+  const DataPrivacyPage({super.key, required this.controller, this.onRelogin});
 
   final DataPrivacyController controller;
   final VoidCallback? onRelogin;
@@ -62,15 +59,7 @@ class _DataPrivacyPageState extends State<DataPrivacyPage> {
         if (result.trashCount > 0) exportRecycleNote(result.trashCount),
         exportPrivacyNote,
       ];
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: messages.map((String line) => Text(line)).toList(),
-          ),
-        ),
-      );
+      showV2Toast(context, messages.join('\n'));
     } on ExportFailure catch (error) {
       if (!mounted) return;
       setState(() {
@@ -90,11 +79,11 @@ class _DataPrivacyPageState extends State<DataPrivacyPage> {
     if (_importing) return;
     final bool? confirmed = await showDialog<bool>(
       context: context,
-      builder: (BuildContext context) => AlertDialog(
+      builder: (BuildContext context) => ContentDialog(
         title: const Text(btnImportBackup),
         content: const Text(dataImportMergeNote),
         actions: <Widget>[
-          TextButton(
+          Button(
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text(btnCancel),
           ),
@@ -144,114 +133,148 @@ class _DataPrivacyPageState extends State<DataPrivacyPage> {
   @override
   Widget build(BuildContext context) {
     if (_loading || _stats == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const V2Scaffold(body: Center(child: ProgressRing()));
     }
-    final CmpPalette p = cmpPaletteOf(context);
-    return Scaffold(
-      appBar: AppBar(title: const Text(navDataPrivacy)),
-      body: CmpPageBody(
-        maxWidth: 760,
-        child: ListView(
-          children: <Widget>[
-            const CmpSectionLabel(dataOverview),
-            CmpSurface(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.s2, vertical: AppSpacing.s4),
-              child: Row(
-                children: <Widget>[
-                  _statCell(dataStatItems, _stats!.items),
-                  _statCell(dataStatTags, _stats!.tags),
-                  _statCell(dataStatCollections, _stats!.collections),
-                  _statCell(dataStatRecycle, _stats!.trash),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.s3),
-            const CmpBanner(message: dataPrivacyBody, tone: CmpTone.info),
-            const SizedBox(height: AppSpacing.s4),
-            Wrap(
-              spacing: AppSpacing.s3,
-              runSpacing: AppSpacing.s2,
+    final V2Palette p = V2Palette.of(context);
+    return ensureFluentTheme(
+      context,
+      V2Scaffold(
+        backgroundColor: p.bg,
+        appBar: V2AppBar(
+          backgroundColor: p.bg,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          title: const Text(navDataPrivacy),
+        ),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 820),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
               children: <Widget>[
-                FilledButton.icon(
-                  onPressed:
-                      _stats!.items == 0 || _exporting ? null : _export,
-                  icon: const Icon(Icons.file_download_outlined, size: 18),
-                  label: Text(_exporting ? exportRunning : btnExportData),
+                const V2SectionLabel(dataOverview),
+                V2SectionCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: AppSpacing.s4,
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      _statCell(dataStatItems, _stats!.items),
+                      _statCell(dataStatTags, _stats!.tags),
+                      _statCell(dataStatCollections, _stats!.collections),
+                      _statCell(dataStatRecycle, _stats!.trash),
+                    ],
+                  ),
                 ),
-                OutlinedButton.icon(
-                  onPressed: _importing ? null : _import,
-                  icon: const Icon(Icons.file_upload_outlined, size: 18),
-                  label: const Text(btnImportBackup),
-                ),
-              ],
-            ),
-            if (_stats!.items == 0)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.s3),
-                child: Text(
-                  exportEmpty,
-                  style: TextStyle(fontSize: AppTextSize.bodySm, color: p.muted),
-                ),
-              ),
-            if (_exportError != null)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.s3),
-                child: CmpBanner(
-                  message: failExport(_exportError!),
-                  tone: CmpTone.danger,
-                ),
-              ),
-            if (_importMessage != null)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.s3),
-                child: CmpBanner(
-                  message: _importMessage!,
-                  tone: CmpTone.danger,
-                ),
-              ),
-            if (_importSummary != null) ...<Widget>[
-              const SizedBox(height: AppSpacing.s3),
-              CmpSurface(
-                padding: const EdgeInsets.all(AppSpacing.s4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                const SizedBox(height: AppSpacing.s3),
+                const V2Banner(message: dataPrivacyBody, tone: V2Tone.info),
+                const SizedBox(height: AppSpacing.s4),
+                Wrap(
+                  spacing: AppSpacing.s3,
+                  runSpacing: AppSpacing.s2,
                   children: <Widget>[
-                    Text(
-                      importResultSummary(
-                        added: _importSummary!.added,
-                        skipped: _importSummary!.skipped,
+                    FilledButton(
+                      style: v2ButtonStyle(
+                        background: p.primary,
+                        foreground: Colors.white,
                       ),
-                      style: TextStyle(
-                        fontSize: AppTextSize.body,
-                        fontWeight: FontWeight.w600,
-                        color: p.text,
+                      onPressed: _stats!.items == 0 || _exporting
+                          ? null
+                          : _export,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          const Icon(V2Icons.download, size: 18),
+                          const SizedBox(width: 6),
+                          Text(_exporting ? exportRunning : btnExportData),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.s2),
-                    Text(
-                      importReloginNote,
+                    OutlinedButton(
+                      onPressed: _importing ? null : _import,
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Icon(V2Icons.upload, size: 18),
+                          SizedBox(width: 6),
+                          Text(btnImportBackup),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (_stats!.items == 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.s3),
+                    child: Text(
+                      exportEmpty,
                       style: TextStyle(
                         fontSize: AppTextSize.bodySm,
                         color: p.muted,
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.s1),
-                    TextButton(
-                      onPressed: widget.onRelogin,
-                      child: const Text(btnRelogin),
+                  ),
+                if (_exportError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.s3),
+                    child: V2Banner(
+                      message: failExport(_exportError!),
+                      tone: V2Tone.danger,
                     ),
-                  ],
-                ),
-              ),
-            ],
-          ],
+                  ),
+                if (_importMessage != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.s3),
+                    child: V2Banner(
+                      message: _importMessage!,
+                      tone: V2Tone.danger,
+                    ),
+                  ),
+                if (_importSummary != null) ...<Widget>[
+                  const SizedBox(height: AppSpacing.s3),
+                  V2Card(
+                    padding: const EdgeInsets.all(AppSpacing.s4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          importResultSummary(
+                            added: _importSummary!.added,
+                            skipped: _importSummary!.skipped,
+                          ),
+                          style: TextStyle(
+                            fontSize: AppTextSize.body,
+                            fontWeight: FontWeight.w600,
+                            color: p.text,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.s2),
+                        Text(
+                          importReloginNote,
+                          style: TextStyle(
+                            fontSize: AppTextSize.bodySm,
+                            color: p.muted,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.s1),
+                        Button(
+                          onPressed: widget.onRelogin,
+                          child: const Text(btnRelogin),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
   Widget _statCell(String label, int value) => Expanded(
-        child: CmpStatBlock(label: label, value: formatStat(value)),
-      );
+    child: V2StatBlock(label: label, value: formatStat(value)),
+  );
 }

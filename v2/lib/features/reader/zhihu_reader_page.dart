@@ -6,7 +6,8 @@
 library;
 
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_common.dart';
 
 import 'package:bookmarkhub_android/domain/content/content_source.dart';
 import 'package:bookmarkhub_android/domain/content/content_document.dart';
@@ -17,6 +18,7 @@ import 'package:bookmarkhub_android/domain/entries/entry.dart';
 import 'package:bookmarkhub_android/ui/theme/tokens.dart';
 import 'package:bookmarkhub_android/features/reader/xiaoheihe_reader_strings.dart';
 import 'package:bookmarkhub_android/features/reader/zhihu_reader_strings.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_icons.dart';
 
 part 'zhihu_reader_content.dart';
 part 'zhihu_reader_local_panel.dart';
@@ -58,39 +60,39 @@ class _ReaderColors {
   final Color codeBg;
 
   static _ReaderColors of(BuildContext context, ReaderPlatform platform) {
-    final bool dark = Theme.of(context).brightness == Brightness.dark;
+    final bool dark = FluentTheme.of(context).brightness == Brightness.dark;
     final bool xhh = platform == ReaderPlatform.xiaoheihe;
     if (dark) {
       return _ReaderColors(
-        page: const Color(0xFF0F1115),
-        sheet: const Color(0xFF181B22),
-        panel: const Color(0xFF14171D),
-        border: const Color(0xFF2C313B),
-        line: const Color(0xFF2A2F39),
-        text: const Color(0xFFECE9E2),
-        muted: const Color(0xFF9B978F),
-        accent: const Color(0xFF5EEAD4),
-        accentSoft: const Color(0xFF12312D),
-        platformAccent: xhh ? const Color(0xFFFF9A6B) : const Color(0xFF77B7FF),
-        platformSoft: xhh ? const Color(0xFF3A2118) : const Color(0xFF14263D),
-        quoteBg: const Color(0xFF1E232C),
-        codeBg: const Color(0xFF20252E),
+        page: const Color(0xFF121110),
+        sheet: const Color(0xFF1C1A18),
+        panel: const Color(0xFF171513),
+        border: const Color(0xFF34302B),
+        line: const Color(0xFF2B2723),
+        text: const Color(0xFFF2EEE8),
+        muted: const Color(0xFF9A9388),
+        accent: const Color(0xFFFF9387),
+        accentSoft: const Color(0xFF3A1B17),
+        platformAccent: xhh ? const Color(0xFFFFA07A) : const Color(0xFF77B7FF),
+        platformSoft: xhh ? const Color(0xFF3A2118) : const Color(0xFF15263D),
+        quoteBg: const Color(0xFF24201C),
+        codeBg: const Color(0xFF26221E),
       );
     }
     return _ReaderColors(
-      page: AppColors.bg,
-      sheet: const Color(0xFFFFFDF8),
-      panel: const Color(0xFFF9F6EF),
-      border: const Color(0xFFE8E1D4),
-      line: const Color(0xFFEDE6DA),
-      text: const Color(0xFF1F1D1A),
-      muted: const Color(0xFF7B756B),
-      accent: const Color(0xFF0F766E),
-      accentSoft: const Color(0xFFE4F3F0),
-      platformAccent: xhh ? const Color(0xFFD9552F) : const Color(0xFF056DE8),
-      platformSoft: xhh ? const Color(0xFFFFEDE6) : const Color(0xFFEAF3FF),
-      quoteBg: const Color(0xFFF7F4EE),
-      codeBg: const Color(0xFFF2EEE6),
+      page: const Color(0xFFF4F3F0),
+      sheet: const Color(0xFFFFFFFF),
+      panel: const Color(0xFFFBFAF8),
+      border: const Color(0xFFE7E4DE),
+      line: const Color(0xFFEFECE7),
+      text: const Color(0xFF1E1B18),
+      muted: const Color(0xFF868077),
+      accent: const Color(0xFFB42318),
+      accentSoft: const Color(0xFFFCEDEA),
+      platformAccent: xhh ? const Color(0xFFD9552F) : const Color(0xFF1677FF),
+      platformSoft: xhh ? const Color(0xFFFFF0E9) : const Color(0xFFEAF3FF),
+      quoteBg: const Color(0xFFFAF8F4),
+      codeBg: const Color(0xFFF5F2EC),
     );
   }
 }
@@ -134,8 +136,9 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
 
   bool get _isXiaoheihe => widget.platform == ReaderPlatform.xiaoheihe;
 
-  String _identityOf(FavEntry value) =>
-      value.rowId.isNotEmpty ? 'row:${value.rowId}' : '${value.platformKey}:${value.id}';
+  String _identityOf(FavEntry value) => value.rowId.isNotEmpty
+      ? 'row:${value.rowId}'
+      : '${value.platformKey}:${value.id}';
 
   String get _itemId => entry.rowId.isNotEmpty
       ? entry.rowId
@@ -150,17 +153,17 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
   String get _appBarTitle => _displayTitle;
 
   ContentTarget get _target => ContentTarget(
-        itemId: _itemId,
-        nativeId: entry.id,
-        contentType: entry.contentType.trim().isEmpty
-            ? (_isXiaoheihe ? 'link' : 'answer')
-            : entry.contentType.trim(),
-        questionId: entry.questionId,
-        sourceUrl: entry.url,
-        fallbackTitle: entry.title,
-        fallbackAuthor: entry.authorName,
-        fallbackSummary: entry.summary,
-      );
+    itemId: _itemId,
+    nativeId: entry.id,
+    contentType: entry.contentType.trim().isEmpty
+        ? (_isXiaoheihe ? 'link' : 'answer')
+        : entry.contentType.trim(),
+    questionId: entry.questionId,
+    sourceUrl: entry.url,
+    fallbackTitle: entry.title,
+    fallbackAuthor: entry.authorName,
+    fallbackSummary: entry.summary,
+  );
 
   @override
   void initState() {
@@ -284,7 +287,9 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
   }
 
   Future<void> _copyLink() async {
-    final String link = entry.url.isNotEmpty ? entry.url : _doc?.sourceUrl ?? '';
+    final String link = entry.url.isNotEmpty
+        ? entry.url
+        : _doc?.sourceUrl ?? '';
     if (link.isEmpty) return;
     if (widget.onCopyLink != null) {
       await widget.onCopyLink!(link);
@@ -297,8 +302,7 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    showV2Toast(context, message);
   }
 
   String get _typeLabel {
@@ -340,11 +344,17 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
                           children: <Widget>[
                             Expanded(
                               child: SingleChildScrollView(
-                                padding: const EdgeInsets.fromLTRB(28, 24, 20, 40),
+                                padding: const EdgeInsets.fromLTRB(
+                                  28,
+                                  24,
+                                  20,
+                                  40,
+                                ),
                                 child: Center(
                                   child: ConstrainedBox(
-                                    constraints:
-                                        const BoxConstraints(maxWidth: 760),
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 760,
+                                    ),
                                     child: _buildReaderSheet(rc),
                                   ),
                                 ),
@@ -353,7 +363,12 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
                             SizedBox(
                               width: 304,
                               child: SingleChildScrollView(
-                                padding: const EdgeInsets.fromLTRB(0, 24, 24, 40),
+                                padding: const EdgeInsets.fromLTRB(
+                                  0,
+                                  24,
+                                  24,
+                                  40,
+                                ),
                                 child: _buildLocalPanel(rc),
                               ),
                             ),
@@ -382,42 +397,75 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
         ),
       );
     }
-    return Scaffold(
+    return V2Scaffold(
       backgroundColor: rc.page,
-      appBar: AppBar(
+      appBar: V2AppBar(
         backgroundColor: rc.page,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: const BackButton(),
-        title: Text(
-          _appBarTitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: AppTextSize.body,
-            fontWeight: FontWeight.w600,
-            color: rc.text,
-          ),
+        leading: IconButton(
+          key: const ValueKey<String>('app-bar-back'),
+          onPressed: () => Navigator.of(context).maybePop(),
+          icon: Icon(V2Icons.back, size: 18, color: rc.text),
+        ),
+        title: Row(
+          children: <Widget>[
+            Text(
+              entry.platform,
+              style: TextStyle(
+                fontSize: AppTextSize.sm,
+                fontWeight: FontWeight.w600,
+                color: rc.muted,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Text(
+                '/',
+                style: TextStyle(fontSize: AppTextSize.sm, color: rc.border),
+              ),
+            ),
+            Expanded(
+              child: Text(
+                _appBarTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: AppTextSize.bodySm,
+                  fontWeight: FontWeight.w600,
+                  color: rc.text,
+                ),
+              ),
+            ),
+          ],
         ),
         actions: <Widget>[
+          IconButton(
+            key: const ValueKey<String>('zhihu-reader-copy-top'),
+            onPressed: _copyLink,
+            icon: Icon(V2Icons.link, size: 19, color: rc.text),
+          ),
           if (widget.contentSource != null)
             IconButton(
               key: const ValueKey<String>('zhihu-reader-refresh'),
-              tooltip: zhihuReaderRefreshTooltip,
               onPressed: _loading || _refreshing ? null : () => _fetch(),
               icon: _refreshing
                   ? SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(
+                      child: ProgressRing(
                         strokeWidth: 2,
-                        color: rc.accent,
+                        activeColor: rc.accent,
                       ),
                     )
-                  : Icon(Icons.refresh_rounded, color: rc.text),
+                  : Icon(V2Icons.refresh, color: rc.text),
             ),
+          const SizedBox(width: 8),
         ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: rc.border),
+        ),
       ),
       body: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
@@ -479,7 +527,7 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
       ),
       child: Row(
         children: <Widget>[
-          Icon(Icons.menu_book_rounded, size: 18, color: rc.accent),
+          Icon(V2Icons.readingMode, size: 18, color: rc.accent),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -496,25 +544,23 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
           if (widget.contentSource != null)
             IconButton(
               key: const ValueKey<String>('zhihu-reader-refresh'),
-              tooltip: zhihuReaderRefreshTooltip,
               onPressed: _loading || _refreshing ? null : () => _fetch(),
               icon: _refreshing
                   ? SizedBox(
                       width: 16,
                       height: 16,
-                      child: CircularProgressIndicator(
+                      child: ProgressRing(
                         strokeWidth: 2,
-                        color: rc.accent,
+                        activeColor: rc.accent,
                       ),
                     )
-                  : Icon(Icons.refresh_rounded, size: 20, color: rc.muted),
+                  : Icon(V2Icons.refresh, size: 20, color: rc.muted),
             ),
           if (widget.onClose != null)
             IconButton(
               key: const ValueKey<String>('reader-close-button'),
-              tooltip: zhihuReaderCloseTooltip,
               onPressed: widget.onClose,
-              icon: Icon(Icons.close_rounded, size: 20, color: rc.text),
+              icon: Icon(V2Icons.cancel, size: 20, color: rc.text),
             ),
         ],
       ),
@@ -570,6 +616,4 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
       ),
     );
   }
-
 }
-

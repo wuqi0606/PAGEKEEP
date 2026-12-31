@@ -36,9 +36,10 @@ String buildJumpUrl({
 }
 
 /// 秒级时间戳 → ISO 8601 带时区（UTC，`Z` 后缀）。
-String formatEpochSeconds(int seconds) =>
-    DateTime.fromMillisecondsSinceEpoch(seconds * 1000, isUtc: true)
-        .toIso8601String();
+String formatEpochSeconds(int seconds) => DateTime.fromMillisecondsSinceEpoch(
+  seconds * 1000,
+  isUtc: true,
+).toIso8601String();
 
 /// 平台给的收藏时间 → ISO 8601 带时区。
 ///
@@ -149,6 +150,21 @@ class FetchPage {
   final bool hasMore;
 }
 
+/// 平台账号公开资料：账号面板展示头像、昵称与个人中心入口。
+class PlatformProfile {
+  const PlatformProfile({
+    required this.platform,
+    required this.profileUrl,
+    this.displayName,
+    this.avatarUrl,
+  });
+
+  final String platform;
+  final String? displayName;
+  final String? avatarUrl;
+  final String profileUrl;
+}
+
 /// 平台适配器：登录态 → 收藏夹列表 → 夹内条目。
 abstract class PlatformAdapter {
   /// 平台标识（schema 枚举值）。
@@ -162,6 +178,9 @@ abstract class PlatformAdapter {
 
   /// 登录态校验。
   Future<LoginStatus> checkLogin();
+
+  /// 读取账号资料；默认不支持，返回 null 由界面退回本地缓存。
+  Future<PlatformProfile?> fetchProfile() async => null;
 
   /// 收藏夹列表。
   Future<List<RemoteFolder>> listFolders();

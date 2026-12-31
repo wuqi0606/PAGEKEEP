@@ -1,7 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -33,7 +34,8 @@ void main() {
     test('从分享文本里取第一个链接：中文标点断点 + 末尾半角标点清理', () {
       expect(
         extractFirstUrl(
-            '【4K】城市夜景延时摄影合集｜光影研究所 https://b23.tv/AbCdEf 复制此链接，打开【B站】App查看'),
+          '【4K】城市夜景延时摄影合集｜光影研究所 https://b23.tv/AbCdEf 复制此链接，打开【B站】App查看',
+        ),
         'https://b23.tv/AbCdEf',
       );
       // 末尾的句号不是链接的一部分。
@@ -44,7 +46,8 @@ void main() {
       // 一段文字里多个链接只取第一个。
       expect(
         extractFirstUrl(
-            '第一个 https://a.example.com/x 第二个 https://b.example.com/y'),
+          '第一个 https://a.example.com/x 第二个 https://b.example.com/y',
+        ),
         'https://a.example.com/x',
       );
       // 没有链接。
@@ -54,23 +57,20 @@ void main() {
     test('规范化八步：去 www./锚点/追踪参数，参数按名升序', () {
       expect(
         normalizeUrl(
-            'HTTPS://WWW.Example.com/post?id=42&utm_source=share&z=1&a=2#section2'),
+          'HTTPS://WWW.Example.com/post?id=42&utm_source=share&z=1&a=2#section2',
+        ),
         'https://example.com/post?a=2&id=42&z=1',
       );
       // 路径末尾多余的斜杠去掉。
-      expect(normalizeUrl('https://example.com/post/'),
-          'https://example.com/post');
+      expect(
+        normalizeUrl('https://example.com/post/'),
+        'https://example.com/post',
+      );
     });
 
     test('SHA-1 对得上标准向量（书签 nativeId 用它）', () {
-      expect(
-        sha1Hex('abc'),
-        'a9993e364706816aba3e25717850c26c9cd0d89d',
-      );
-      expect(
-        sha1Hex(''),
-        'da39a3ee5e6b4b0d3255bfef95601890afd80709',
-      );
+      expect(sha1Hex('abc'), 'a9993e364706816aba3e25717850c26c9cd0d89d');
+      expect(sha1Hex(''), 'da39a3ee5e6b4b0d3255bfef95601890afd80709');
     });
   });
 
@@ -100,17 +100,21 @@ void main() {
         detectPlatform('https://tieba.baidu.com/p/778899').nativeId,
         '778899',
       );
-      final LinkPlatformMatch other =
-          detectPlatform('https://example.com/post?id=42');
+      final LinkPlatformMatch other = detectPlatform(
+        'https://example.com/post?id=42',
+      );
       expect(other.platform, 'browser');
-      expect(other.nativeId,
-          sha1Hex('https://example.com/post?id=42').substring(0, 16));
+      expect(
+        other.nativeId,
+        sha1Hex('https://example.com/post?id=42').substring(0, 16),
+      );
     });
 
     test('识别结果用户可以改平台，改了按那个平台的 id 规则重算', () async {
       final AppDatabase db = await _openDb();
-      final LinkAddService service =
-          LinkAddService(SqliteLinkAddRepository(db));
+      final LinkAddService service = LinkAddService(
+        SqliteLinkAddRepository(db),
+      );
       final LinkAddDraft? draft = service.parse(
         '这个网站的教程写得不错 https://example.com/post?id=42',
       );
@@ -183,8 +187,9 @@ void main() {
   group('标题降级（#199 §4.1）', () {
     test('分享文本里链接前的文字当标题候选，并标「标题待补」', () async {
       final AppDatabase db = await _openDb();
-      final LinkAddService service =
-          LinkAddService(SqliteLinkAddRepository(db));
+      final LinkAddService service = LinkAddService(
+        SqliteLinkAddRepository(db),
+      );
       final LinkAddDraft? draft = service.parse(
         '【4K】城市夜景延时摄影合集｜光影研究所 https://www.bilibili.com/video/BV1GJ411x7h7 复制此链接',
       );
@@ -202,10 +207,12 @@ void main() {
 
     test('没有标题候选时用占位「（无标题）」，链接本身不丢', () async {
       final AppDatabase db = await _openDb();
-      final LinkAddService service =
-          LinkAddService(SqliteLinkAddRepository(db));
-      final LinkAddDraft? draft =
-          service.parse('https://example.com/post?id=42');
+      final LinkAddService service = LinkAddService(
+        SqliteLinkAddRepository(db),
+      );
+      final LinkAddDraft? draft = service.parse(
+        'https://example.com/post?id=42',
+      );
       expect(draft!.title, isNull);
 
       await service.add(draft);
@@ -223,8 +230,9 @@ void main() {
       final SqliteLinkAddRepository repository = SqliteLinkAddRepository(db);
       final LinkAddService service = LinkAddService(repository);
 
-      final LinkAddDraft? draft =
-          service.parse('笔记 https://www.bilibili.com/video/BV1GJ411x7h7');
+      final LinkAddDraft? draft = service.parse(
+        '笔记 https://www.bilibili.com/video/BV1GJ411x7h7',
+      );
       await service.add(draft!);
 
       final Map<String, Object?> row = (await db.query('items')).first;
@@ -241,8 +249,9 @@ void main() {
       expect(row['note'], isNull);
 
       // 批次 kind=manual。
-      final List<Map<String, Object?>> batches =
-          await db.query('import_batches');
+      final List<Map<String, Object?>> batches = await db.query(
+        'import_batches',
+      );
       expect(batches, hasLength(1));
       expect(batches.single['kind'], 'manual');
       expect(batches.single['added'], 1);
@@ -255,16 +264,18 @@ void main() {
       await db.close();
     });
 
-    testWidgets('去重命中：提示 + 可点的「去看看」，点了能打开那条已有条目、条目数不变',
-        (WidgetTester tester) async {
+    testWidgets('去重命中：提示 + 可点的「去看看」，点了能打开那条已有条目、条目数不变', (
+      WidgetTester tester,
+    ) async {
       // 组件测试里不碰真实数据库（真实 I/O 在假时钟里不会完成，会拖死 pumpAndSettle）；
       // 「写进真实库」由上面那条非组件测试覆盖。
       final _MemoryLinkAddRepository repository = _MemoryLinkAddRepository();
       final LinkAddService service = LinkAddService(repository);
 
       // 先加一条。
-      final LinkAddDraft? first =
-          service.parse('教程 https://www.bilibili.com/video/BV1GJ411x7h7');
+      final LinkAddDraft? first = service.parse(
+        '教程 https://www.bilibili.com/video/BV1GJ411x7h7',
+      );
       await service.add(first!);
       expect(repository.entries, hasLength(1));
 
@@ -272,8 +283,8 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
-        MaterialApp(
-          theme: ThemeData(useMaterial3: true),
+        FluentApp(
+          theme: buildFluentLightTheme(),
           home: CollectHomePage(
             loadEntries: () async => repository.entries,
             linkAddRepository: repository,
@@ -286,8 +297,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(
         find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.byType(TextField),
+          of: find.byType(ContentDialog),
+          matching: find.byType(TextBox),
         ),
         '同一个视频 https://www.bilibili.com/video/BV1GJ411x7h7',
       );
@@ -324,8 +335,8 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
-        MaterialApp(
-          theme: ThemeData(useMaterial3: true),
+        FluentApp(
+          theme: buildFluentLightTheme(),
           home: CollectHomePage(
             loadEntries: () async => repository.entries,
             linkAddRepository: repository,
@@ -333,8 +344,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey<String>('add-link-button')),
-          findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('add-link-button')),
+        findsOneWidget,
+      );
 
       await tester.tap(find.byKey(const ValueKey<String>('add-link-button')));
       await tester.pumpAndSettle();
@@ -343,8 +356,8 @@ void main() {
 
       await tester.enterText(
         find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.byType(TextField),
+          of: find.byType(ContentDialog),
+          matching: find.byType(TextBox),
         ),
         '教程 https://www.bilibili.com/video/BV1GJ411x7h7',
       );

@@ -109,75 +109,77 @@ class AppDatabase extends _$AppDatabase {
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (Migrator m) => m.createAll(),
-        onUpgrade: (Migrator m, int oldVersion, int newVersion) async {
-          if (oldVersion > newVersion) {
-            throw LibraryMigrationException(
-              failDbVersionNewer
-                  .replaceAll('{oldVersion}', '$oldVersion')
-                  .replaceAll('{newVersion}', '$newVersion'),
-            );
-          }
-          // 迁移前先备份由 openLibraryWithBackup 负责；这里只做版本升级。
-          if (oldVersion < 2) {
-            await m.createTable(trashItems);
-            await m.createTable(tags);
-          }
-          if (oldVersion < 3) {
-            final List<QueryRow> info =
-                await customSelect('PRAGMA table_info(items)').get();
-            final Set<String> columns = info
-                .map((QueryRow row) => row.read<String>('name'))
-                .toSet();
-            if (!columns.contains('extra')) {
-              await customStatement('ALTER TABLE items ADD COLUMN extra TEXT');
-            }
-          }
-          if (oldVersion < 4) {
-            await m.createTable(settings);
-          }
-          if (oldVersion < 5) {
-            await m.createTable(platformValueSnapshots);
-          }
-          if (oldVersion < 6) {
-            await m.createTable(importBatches);
-          }
-          if (oldVersion < 7) {
-            await m.createTable(collections);
-            await m.createTable(collectionItems);
-          }
-          if (oldVersion < 8) {
-            await m.createTable(itemContents);
-          }
-          if (oldVersion < 9) {
-            final List<QueryRow> info =
-                await customSelect('PRAGMA table_info(tags)').get();
-            final Set<String> columns = info
-                .map((QueryRow row) => row.read<String>('name'))
-                .toSet();
-            if (!columns.contains('color')) {
-              await customStatement(
-                'ALTER TABLE tags ADD COLUMN color INTEGER NOT NULL '
-                'DEFAULT $defaultTagColorValue',
-              );
-            }
-          }
-          if (onUpgradeHook != null) {
-            await onUpgradeHook!(this, oldVersion);
-          }
-        },
-        beforeOpen: (OpeningDetails details) async {
-          await customStatement('PRAGMA foreign_keys = ON');
-          // 运行期表，不随 schema 版本递增；旧库首次打开时补建。
+    onCreate: (Migrator m) => m.createAll(),
+    onUpgrade: (Migrator m, int oldVersion, int newVersion) async {
+      if (oldVersion > newVersion) {
+        throw LibraryMigrationException(
+          failDbVersionNewer
+              .replaceAll('{oldVersion}', '$oldVersion')
+              .replaceAll('{newVersion}', '$newVersion'),
+        );
+      }
+      // 迁移前先备份由 openLibraryWithBackup 负责；这里只做版本升级。
+      if (oldVersion < 2) {
+        await m.createTable(trashItems);
+        await m.createTable(tags);
+      }
+      if (oldVersion < 3) {
+        final List<QueryRow> info = await customSelect(
+          'PRAGMA table_info(items)',
+        ).get();
+        final Set<String> columns = info
+            .map((QueryRow row) => row.read<String>('name'))
+            .toSet();
+        if (!columns.contains('extra')) {
+          await customStatement('ALTER TABLE items ADD COLUMN extra TEXT');
+        }
+      }
+      if (oldVersion < 4) {
+        await m.createTable(settings);
+      }
+      if (oldVersion < 5) {
+        await m.createTable(platformValueSnapshots);
+      }
+      if (oldVersion < 6) {
+        await m.createTable(importBatches);
+      }
+      if (oldVersion < 7) {
+        await m.createTable(collections);
+        await m.createTable(collectionItems);
+      }
+      if (oldVersion < 8) {
+        await m.createTable(itemContents);
+      }
+      if (oldVersion < 9) {
+        final List<QueryRow> info = await customSelect(
+          'PRAGMA table_info(tags)',
+        ).get();
+        final Set<String> columns = info
+            .map((QueryRow row) => row.read<String>('name'))
+            .toSet();
+        if (!columns.contains('color')) {
           await customStatement(
-            'CREATE TABLE IF NOT EXISTS dismissed_sync_folders ('
-            'platform TEXT NOT NULL, '
-            'folder_id TEXT NOT NULL, '
-            'PRIMARY KEY (platform, folder_id)'
-            ')',
+            'ALTER TABLE tags ADD COLUMN color INTEGER NOT NULL '
+            'DEFAULT $defaultTagColorValue',
           );
-        },
+        }
+      }
+      if (onUpgradeHook != null) {
+        await onUpgradeHook!(this, oldVersion);
+      }
+    },
+    beforeOpen: (OpeningDetails details) async {
+      await customStatement('PRAGMA foreign_keys = ON');
+      // 运行期表，不随 schema 版本递增；旧库首次打开时补建。
+      await customStatement(
+        'CREATE TABLE IF NOT EXISTS dismissed_sync_folders ('
+        'platform TEXT NOT NULL, '
+        'folder_id TEXT NOT NULL, '
+        'PRIMARY KEY (platform, folder_id)'
+        ')',
       );
+    },
+  );
 }
 
 Future<AppDatabase> openLibraryDatabase(

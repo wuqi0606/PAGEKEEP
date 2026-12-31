@@ -30,7 +30,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // Window title uses the product name (docs: "BookmarkHub V2.0.10"); not the page
   // name and not the project name bookmarkhub_android (#182, review round 1).
   // Pure ASCII literal: no \u escape needed, and no C4819 warning on code page 936.
-  if (!window.Create(L"BookmarkHub", origin, size)) {
+  if (!window.Create(L"\u85cf\u9875", origin, size)) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);

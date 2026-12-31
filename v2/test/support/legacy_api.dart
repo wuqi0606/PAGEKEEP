@@ -87,11 +87,13 @@ class ApiClient {
         ((_mapOf(j['data'])['list'] as List<dynamic>?) ?? const <dynamic>[])
             .cast<Map<String, dynamic>>();
     return list
-        .map((Map<String, dynamic> e) => Folder(
-              id: e['id'] as int,
-              title: e['title'] as String,
-              mediaCount: e['media_count'] as int,
-            ))
+        .map(
+          (Map<String, dynamic> e) => Folder(
+            id: e['id'] as int,
+            title: e['title'] as String,
+            mediaCount: e['media_count'] as int,
+          ),
+        )
         .toList();
   }
 
@@ -128,17 +130,19 @@ class ApiClient {
         ((_mapOf(j['data'])['medias'] as List<dynamic>?) ?? const <dynamic>[])
             .cast<Map<String, dynamic>>();
     return medias
-        .map((Map<String, dynamic> e) => UnitVideo(
-              bvid: e['bvid'] as String,
-              title: (e['title'] as String)
-                  .replaceAll('<em class="keyword">', '')
-                  .replaceAll('</em>', ''),
-              cover: e['cover'] as String,
-              upName: (_mapOf(e['upper'])['name'] as String?) ?? '',
-              durationSeconds: e['duration'] as int,
-              summary: (e['intro'] as String?) ?? '',
-              favTime: e['fav_time'] as int?,
-            ))
+        .map(
+          (Map<String, dynamic> e) => UnitVideo(
+            bvid: e['bvid'] as String,
+            title: (e['title'] as String)
+                .replaceAll('<em class="keyword">', '')
+                .replaceAll('</em>', ''),
+            cover: e['cover'] as String,
+            upName: (_mapOf(e['upper'])['name'] as String?) ?? '',
+            durationSeconds: e['duration'] as int,
+            summary: (e['intro'] as String?) ?? '',
+            favTime: e['fav_time'] as int?,
+          ),
+        )
         .toList();
   }
 
@@ -149,18 +153,20 @@ class ApiClient {
     for (final Folder folder in folderList) {
       final List<UnitVideo> videoList = await videos(folderId: folder.id);
       for (final UnitVideo video in videoList) {
-        entries.add(FavEntry(
-          id: video.bvid,
-          title: video.title,
-          platform: 'B站',
-          summary: video.summary,
-          authorName: video.upName,
-          sourceFolderName: folder.title,
-          collectedAt: video.favTime == null
-              ? null
-              : DateTime.fromMillisecondsSinceEpoch(video.favTime! * 1000),
-          coverUrl: video.cover.isEmpty ? null : video.cover,
-        ));
+        entries.add(
+          FavEntry(
+            id: video.bvid,
+            title: video.title,
+            platform: 'B站',
+            summary: video.summary,
+            authorName: video.upName,
+            sourceFolderName: folder.title,
+            collectedAt: video.favTime == null
+                ? null
+                : DateTime.fromMillisecondsSinceEpoch(video.favTime! * 1000),
+            coverUrl: video.cover.isEmpty ? null : video.cover,
+          ),
+        );
       }
     }
     return entries;
@@ -169,12 +175,13 @@ class ApiClient {
   /// playurl（fnval=4048：MP4 + DASH 二选一）。
   Future<PlayUrl?> playUrl(String bvid) async {
     final http.Response r = await _get(
-        'https://api.bilibili.com/x/player/playurl?bvid=$bvid&cid=0&fnval=4048&qn=80');
+      'https://api.bilibili.com/x/player/playurl?bvid=$bvid&cid=0&fnval=4048&qn=80',
+    );
     final Map<String, dynamic> j = jsonDecode(r.body) as Map<String, dynamic>;
     if (j['code'] != 0) return null;
     final Map<String, dynamic> dash =
         (_mapOf(j['data'])['dash'] as Map<String, dynamic>?) ??
-            const <String, dynamic>{};
+        const <String, dynamic>{};
     final List<Map<String, dynamic>> videos =
         (dash['video'] as List<dynamic>? ?? const <dynamic>[])
             .cast<Map<String, dynamic>>();
@@ -193,13 +200,15 @@ class ApiClient {
   }
 
   Future<http.Response> _get(String url) async {
-    return http.get(
-      Uri.parse(url),
-      headers: <String, String>{
-        'Referer': _referer,
-        'User-Agent': _ua,
-        if (_cookie.isNotEmpty) 'Cookie': _cookie,
-      },
-    ).timeout(const Duration(seconds: 20));
+    return http
+        .get(
+          Uri.parse(url),
+          headers: <String, String>{
+            'Referer': _referer,
+            'User-Agent': _ua,
+            if (_cookie.isNotEmpty) 'Cookie': _cookie,
+          },
+        )
+        .timeout(const Duration(seconds: 20));
   }
 }

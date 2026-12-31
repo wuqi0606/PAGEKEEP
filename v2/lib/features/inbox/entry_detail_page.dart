@@ -1,12 +1,13 @@
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart';
 import 'package:bookmarkhub_android/features/inbox/link_add_strings.dart';
-import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
 import 'package:bookmarkhub_android/ui/theme/tokens.dart';
-import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_common.dart';
 import 'package:bookmarkhub_android/features/inbox/detail_strings.dart';
 import 'package:bookmarkhub_android/features/inbox/entry_detail_models.dart';
 import 'package:bookmarkhub_android/features/inbox/open_platform_service.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_icons.dart';
 
 // ── 详情页 ─────────────────────────────────────────────────────────
 
@@ -52,22 +53,21 @@ class _EntryDetailPageState extends State<EntryDetailPage> {
   bool get _showOriginal => entry.hasLink;
 
   List<String> get _tabs => <String>[
-        tabContent,
-        if (_showComments) tabComments,
-        if (_showOriginal) tabOriginal,
-      ];
+    tabContent,
+    if (_showComments) tabComments,
+    if (_showOriginal) tabOriginal,
+  ];
 
   OpenAction get _action => resolveOpenAction(
-        entry,
-        widget.device,
-        offline: widget.offline,
-        appInstalled: widget.appInstalled,
-      );
+    entry,
+    widget.device,
+    offline: widget.offline,
+    appInstalled: widget.appInstalled,
+  );
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    showV2Toast(context, message);
   }
 
   Future<void> _open() async {
@@ -80,9 +80,11 @@ class _EntryDetailPageState extends State<EntryDetailPage> {
     final OpenPlatformService service = OpenPlatformService(
       entry: entry,
       device: widget.device,
-      onOpenBrowser: widget.onOpenBrowser ??
+      onOpenBrowser:
+          widget.onOpenBrowser ??
           (String url) async => throw StateError('没有可用的浏览器打开方式'),
-      onOpenScheme: widget.onOpenScheme ??
+      onOpenScheme:
+          widget.onOpenScheme ??
           (String scheme) async => throw StateError('没有可用的 App 打开方式'),
       onFailed: (String message) {
         setState(() => _openFailure = message);
@@ -109,23 +111,42 @@ class _EntryDetailPageState extends State<EntryDetailPage> {
   @override
   Widget build(BuildContext context) {
     final List<String> tabs = _tabs;
-    final CmpPalette p = cmpPaletteOf(context);
+    final V2Palette p = V2Palette.of(context);
     final Widget tabsBar = tabs.length <= 1
         ? const SizedBox.shrink()
-        : TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            labelColor: p.primary,
-            unselectedLabelColor: p.muted,
-            indicatorColor: p.primary,
-            indicatorSize: TabBarIndicatorSize.label,
-            dividerColor: Colors.transparent,
-            labelStyle: const TextStyle(
-                fontSize: AppTextSize.body, fontWeight: FontWeight.w600),
-            unselectedLabelStyle: const TextStyle(
-                fontSize: AppTextSize.body, fontWeight: FontWeight.w500),
-            onTap: (int index) => setState(() => _tab = index),
-            tabs: tabs.map((String label) => Tab(text: label)).toList(),
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              for (int i = 0; i < tabs.length; i++)
+                V2Pressable(
+                  key: ValueKey<String>('detail-tab-$i'),
+                  onTap: () => setState(() => _tab = i),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(
+                          color: i == _tab ? p.primary : Colors.transparent,
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                    child: Text(
+                      tabs[i],
+                      style: TextStyle(
+                        fontSize: AppTextSize.body,
+                        fontWeight: i == _tab
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: i == _tab ? p.primary : p.muted,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           );
     final Widget stack = IndexedStack(
       index: _tab.clamp(0, tabs.length - 1),
@@ -136,53 +157,48 @@ class _EntryDetailPageState extends State<EntryDetailPage> {
       ],
     );
     if (widget.embedded) {
-      return DefaultTabController(
-        length: tabs.length,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Expanded(child: stack),
-            if (tabs.length > 1)
-              Container(
-                decoration: BoxDecoration(
-                  color: p.surface,
-                  border: Border(top: BorderSide(color: p.line)),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: tabsBar,
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Expanded(child: stack),
+          if (tabs.length > 1)
+            Container(
+              decoration: BoxDecoration(
+                color: p.surface,
+                border: Border(top: BorderSide(color: p.border)),
               ),
-          ],
-        ),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: tabsBar,
+            ),
+        ],
       );
     }
-    return DefaultTabController(
-      length: tabs.length,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(entry.title),
-          bottom: tabs.length <= 1
-              ? null
-              : PreferredSize(
-                  preferredSize: const Size.fromHeight(44),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: tabsBar,
-                    ),
-                  ),
+    return V2Scaffold(
+      backgroundColor: p.bg,
+      appBar: V2AppBar(
+        backgroundColor: p.bg,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        title: Text(entry.title),
+        bottom: tabs.length <= 1
+            ? null
+            : PreferredSize(
+                preferredSize: const Size.fromHeight(44),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Align(alignment: Alignment.centerLeft, child: tabsBar),
                 ),
-        ),
-        body: CmpPageBody(
-          maxWidth: 760,
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          child: stack,
-        ),
+              ),
+      ),
+      body: V2PageBody(
+        maxWidth: 760,
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        child: stack,
       ),
     );
   }
 
-  Widget _metaRow(IconData icon, Widget child, CmpPalette p) {
+  Widget _metaRow(IconData icon, Widget child, V2Palette p) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
@@ -200,7 +216,7 @@ class _EntryDetailPageState extends State<EntryDetailPage> {
   }
 
   Widget _buildContent(BuildContext context) {
-    final CmpPalette p = cmpPaletteOf(context);
+    final V2Palette p = V2Palette.of(context);
     final TextStyle metaStyle = TextStyle(
       fontSize: AppTextSize.bodySm,
       height: 1.5,
@@ -240,19 +256,19 @@ class _EntryDetailPageState extends State<EntryDetailPage> {
           ),
           if (entry.gone) ...<Widget>[
             const SizedBox(width: 4),
-            const CmpStatusChip(label: statusGone, tone: CmpTone.danger),
+            const V2StatusChip(label: statusGone, tone: V2Tone.danger),
           ],
         ],
       ),
       const SizedBox(height: AppSpacing.s3),
-      CmpSurface(
+      V2Card(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             if (entry.author.isNotEmpty)
               _metaRow(
-                Icons.person_outline_rounded,
+                V2Icons.contact,
                 Text(
                   detailAuthorValue.replaceAll('{author}', entry.author),
                   style: metaStyle,
@@ -261,16 +277,18 @@ class _EntryDetailPageState extends State<EntryDetailPage> {
               ),
             if (entry.sourceFolder.isNotEmpty)
               _metaRow(
-                Icons.folder_outlined,
+                V2Icons.folder,
                 Text(
-                  detailFolderValue
-                      .replaceAll('{sourceFolder}', entry.sourceFolder),
+                  detailFolderValue.replaceAll(
+                    '{sourceFolder}',
+                    entry.sourceFolder,
+                  ),
                   style: metaStyle,
                 ),
                 p,
               ),
             _metaRow(
-              Icons.public_rounded,
+              V2Icons.globe,
               Text(
                 detailPlatformValue.replaceAll('{platform}', entry.platform),
                 style: metaStyle,
@@ -278,7 +296,7 @@ class _EntryDetailPageState extends State<EntryDetailPage> {
               p,
             ),
             _metaRow(
-              Icons.schedule_rounded,
+              V2Icons.clock,
               Text(
                 detailCollectedAtValue.replaceAll(
                   '{collectedAt}',
@@ -295,7 +313,7 @@ class _EntryDetailPageState extends State<EntryDetailPage> {
       ),
       if (entry.summary.isNotEmpty) ...<Widget>[
         const SizedBox(height: AppSpacing.s3),
-        CmpSurface(
+        V2Card(
           padding: const EdgeInsets.all(AppSpacing.s3),
           child: Text(
             entry.summary,
@@ -312,22 +330,20 @@ class _EntryDetailPageState extends State<EntryDetailPage> {
         Wrap(
           spacing: 6,
           runSpacing: 6,
-          children: entry.tags
-              .map((String tag) => Chip(label: Text(tag)))
-              .toList(),
+          children: entry.tags.map((String tag) => V2Pill(label: tag)).toList(),
         ),
       ],
       if (entry.note.isNotEmpty) ...<Widget>[
         const SizedBox(height: AppSpacing.s3),
-        CmpBanner(
+        V2Banner(
           message: detailNoteValue.replaceAll('{note}', entry.note),
-          tone: CmpTone.warn,
-          icon: Icons.sticky_note_2_outlined,
+          tone: V2Tone.warn,
+          icon: V2Icons.document,
         ),
       ],
       const SizedBox(height: AppSpacing.s4),
       if (entry.syncUnits.isEmpty)
-        CmpSurface(
+        V2Card(
           padding: const EdgeInsets.all(AppSpacing.s3),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -352,7 +368,7 @@ class _EntryDetailPageState extends State<EntryDetailPage> {
         for (final DetailSyncUnit unit in entry.syncUnits)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.s2),
-            child: CmpSurface(
+            child: V2Card(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Row(
                 children: <Widget>[
@@ -372,16 +388,22 @@ class _EntryDetailPageState extends State<EntryDetailPage> {
                         Text(
                           unit.lastSync,
                           style: TextStyle(
-                              fontSize: AppTextSize.xs, color: p.muted),
+                            fontSize: AppTextSize.xs,
+                            color: p.muted,
+                          ),
                         ),
                       ],
                     ),
                   ),
                   unit.failed
-                      ? const CmpStatusChip(
-                          label: unitStatusFailedChip, tone: CmpTone.danger)
-                      : const CmpStatusChip(
-                          label: statusNormal, tone: CmpTone.success),
+                      ? const V2StatusChip(
+                          label: unitStatusFailedChip,
+                          tone: V2Tone.danger,
+                        )
+                      : const V2StatusChip(
+                          label: statusNormal,
+                          tone: V2Tone.success,
+                        ),
                 ],
               ),
             ),
@@ -389,45 +411,53 @@ class _EntryDetailPageState extends State<EntryDetailPage> {
     ];
     return ListView(
       padding: EdgeInsets.fromLTRB(
-          widget.embedded ? 12 : 0, 12, widget.embedded ? 12 : 0, 24),
+        widget.embedded ? 12 : 0,
+        12,
+        widget.embedded ? 12 : 0,
+        24,
+      ),
       children: rows,
     );
   }
 
-  Widget _coverPlaceholder(CmpPalette p) => Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: <Color>[p.surface2, p.surface],
-          ),
-        ),
-        child: Icon(Icons.image, size: 30, color: p.muted),
-      );
+  Widget _coverPlaceholder(V2Palette p) => Container(
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: <Color>[p.surfaceAlt, p.surface],
+      ),
+    ),
+    child: Icon(V2Icons.photo, size: 30, color: p.muted),
+  );
 
   Widget _buildComments(BuildContext context) {
     if (entry.commentsFailed) {
-      return CmpEmptyState(
-        icon: Icons.error_outline_rounded,
+      return V2EmptyState(
+        icon: V2Icons.errorBadge,
         title: failComments('未知错误'),
         primary: FilledButton(
-            onPressed: () {}, child: const Text(btnRetryComments)),
+          onPressed: () {},
+          child: const Text(btnRetryComments),
+        ),
       );
     }
-    return const CmpEmptyState(
-      icon: Icons.mode_comment_outlined,
-      title: emptyCommentsTitle,
-    );
+    return const V2EmptyState(icon: V2Icons.comment, title: emptyCommentsTitle);
   }
 
   Widget _buildOriginal(BuildContext context) {
-    final CmpPalette p = cmpPaletteOf(context);
+    final V2Palette p = V2Palette.of(context);
     final OpenAction action = _action;
-    final String linkForm =
-        entry.scheme.isNotEmpty ? '${entry.platform} App' : '网页';
+    final String linkForm = entry.scheme.isNotEmpty
+        ? '${entry.platform} App'
+        : '网页';
     return ListView(
       padding: EdgeInsets.fromLTRB(
-          widget.embedded ? 12 : 0, 12, widget.embedded ? 12 : 0, 24),
+        widget.embedded ? 12 : 0,
+        12,
+        widget.embedded ? 12 : 0,
+        24,
+      ),
       children: <Widget>[
         if (action.visible)
           SizedBox(
@@ -461,7 +491,7 @@ class _EntryDetailPageState extends State<EntryDetailPage> {
         ),
         if (_openFailure != null) ...<Widget>[
           const SizedBox(height: AppSpacing.s3),
-          CmpBanner(message: _openFailure!, tone: CmpTone.danger),
+          V2Banner(message: _openFailure!, tone: V2Tone.danger),
         ],
       ],
     );

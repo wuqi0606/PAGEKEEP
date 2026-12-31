@@ -44,19 +44,19 @@ class LinkAddDraft {
 /// 添加结果。
 class LinkAddOutcome {
   const LinkAddOutcome.added(this.entry)
-      : duplicate = false,
-        error = null,
-        existing = null;
+    : duplicate = false,
+      error = null,
+      existing = null;
 
   const LinkAddOutcome.duplicateEntry(this.existing)
-      : duplicate = true,
-        error = null,
-        entry = null;
+    : duplicate = true,
+      error = null,
+      entry = null;
 
   const LinkAddOutcome.failed(this.error)
-      : duplicate = false,
-        entry = null,
-        existing = null;
+    : duplicate = false,
+      entry = null,
+      existing = null;
 
   final FavEntry? entry;
   final FavEntry? existing;

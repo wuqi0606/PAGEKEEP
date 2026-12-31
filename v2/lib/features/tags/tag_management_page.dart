@@ -1,9 +1,10 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
+import 'package:fluent_ui/fluent_ui.dart';
 import 'package:bookmarkhub_android/ui/theme/tokens.dart';
-import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_common.dart';
 import 'package:bookmarkhub_android/features/tags/tag_strings.dart';
 import 'package:bookmarkhub_android/features/tags/tag_models.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_icons.dart';
 
 // ── 标签管理页 ─────────────────────────────────────────────────────
 
@@ -88,69 +89,78 @@ class _TagManagementPageState extends State<TagManagementPage> {
 
   void _toast(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    showV2Toast(context, message);
   }
 
   Future<void> _openNewDialog() async {
     final TextEditingController name = TextEditingController();
-    Color selected = tagPresetColors[_tags.length % tagPresetColors.length];
+    Color selected = v2TagPresetColors[_tags.length % v2TagPresetColors.length];
     String? error;
     await showDialog<void>(
       context: context,
       builder: (BuildContext context) => StatefulBuilder(
         builder: (BuildContext context, StateSetter setDialogState) {
           final bool valid = validateTagName(name.text) == null;
-          return AlertDialog(
+          return ContentDialog(
+            constraints: const BoxConstraints(maxWidth: 460),
+            style: v2DialogStyle(V2Palette.of(context)),
             title: const Text(btnNewTag),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                TextField(
+                TextBox(
                   controller: name,
                   autofocus: true,
-                  decoration: const InputDecoration(labelText: '标签名'),
+                  placeholder: '标签名',
                   onChanged: (String value) =>
                       setDialogState(() => error = null),
                 ),
                 const SizedBox(height: AppSpacing.s3),
                 Wrap(
                   spacing: 8,
-                  children: tagPresetColors
-                      .map((Color color) => GestureDetector(
-                            onTap: () => setDialogState(() => selected = color),
-                            child: Container(
-                              width: 28,
-                              height: 28,
-                              decoration: BoxDecoration(
-                                color: color,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: selected == color
-                                      ? Colors.black54
-                                      : Colors.transparent,
-                                  width: 2,
-                                ),
+                  children: v2TagPresetColors
+                      .map(
+                        (Color color) => GestureDetector(
+                          onTap: () => setDialogState(() => selected = color),
+                          child: Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: color,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: selected == color
+                                    ? const Color(0x8A000000)
+                                    : const Color(0x00000000),
+                                width: 2,
                               ),
                             ),
-                          ))
+                          ),
+                        ),
+                      )
                       .toList(),
                 ),
                 if (error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: AppSpacing.s2),
-                    child: Text(error!,
-                        style: TextStyle(
-                            color: Theme.of(context).colorScheme.error)),
+                    child: Text(
+                      error!,
+                      style: TextStyle(color: V2Palette.of(context).danger),
+                    ),
                   ),
                 const SizedBox(height: AppSpacing.s1),
-                Text(tagNamingRule,
-                    style: Theme.of(context).textTheme.bodySmall),
+                Text(
+                  tagNamingRule,
+                  style: TextStyle(
+                    fontSize: AppTextSize.xs,
+                    color: V2Palette.of(context).muted,
+                  ),
+                ),
               ],
             ),
             actions: <Widget>[
-              TextButton(
+              Button(
                 onPressed: () => Navigator.of(context).pop(),
                 child: const Text(btnCancel),
               ),
@@ -163,8 +173,10 @@ class _TagManagementPageState extends State<TagManagementPage> {
                           return;
                         }
                         try {
-                          final Tag tag = await widget.repository
-                              .createTag(name.text, selected.toARGB32());
+                          final Tag tag = await widget.repository.createTag(
+                            name.text,
+                            selected.toARGB32(),
+                          );
                           if (!context.mounted) return;
                           Navigator.of(context).pop();
                           _toast(toastTagCreated(tag.name));
@@ -191,117 +203,134 @@ class _TagManagementPageState extends State<TagManagementPage> {
       context: context,
       builder: (BuildContext context) => StatefulBuilder(
         builder: (BuildContext context, StateSetter setDialogState) =>
-            AlertDialog(
-          title: const Text(dialogTagRenameTitle),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              TextField(
-                controller: name,
-                autofocus: true,
-                decoration: const InputDecoration(labelText: '标签名'),
-                onChanged: (String value) => setDialogState(() => error = null),
+            ContentDialog(
+              constraints: const BoxConstraints(maxWidth: 460),
+              style: v2DialogStyle(V2Palette.of(context)),
+              title: const Text(dialogTagRenameTitle),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  TextBox(
+                    controller: name,
+                    autofocus: true,
+                    placeholder: '标签名',
+                    onChanged: (String value) =>
+                        setDialogState(() => error = null),
+                  ),
+                  const SizedBox(height: AppSpacing.s2),
+                  const Text(dialogTagRenameBody),
+                  if (error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: AppSpacing.s2),
+                      child: Text(
+                        error!,
+                        style: TextStyle(color: V2Palette.of(context).danger),
+                      ),
+                    ),
+                ],
               ),
-              const SizedBox(height: AppSpacing.s2),
-              const Text(dialogTagRenameBody),
-              if (error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.s2),
-                  child: Text(error!,
-                      style: TextStyle(
-                          color: Theme.of(context).colorScheme.error)),
+              actions: <Widget>[
+                Button(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text(btnCancel),
                 ),
-            ],
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text(btnCancel),
+                FilledButton(
+                  onPressed: () async {
+                    final String? validation = validateTagName(name.text);
+                    if (validation != null) {
+                      setDialogState(() => error = validation);
+                      return;
+                    }
+                    try {
+                      await widget.repository.renameTag(tag.id, name.text);
+                      if (!context.mounted) return;
+                      Navigator.of(context).pop();
+                      _toast(toastTagRenamed);
+                      await _load();
+                    } on TagDuplicateException catch (e) {
+                      setDialogState(() => error = failTagDup(e.name));
+                    }
+                  },
+                  child: const Text(btnSaveTagRename),
+                ),
+              ],
             ),
-            FilledButton(
-              onPressed: () async {
-                final String? validation = validateTagName(name.text);
-                if (validation != null) {
-                  setDialogState(() => error = validation);
-                  return;
-                }
-                try {
-                  await widget.repository.renameTag(tag.id, name.text);
-                  if (!context.mounted) return;
-                  Navigator.of(context).pop();
-                  _toast(toastTagRenamed);
-                  await _load();
-                } on TagDuplicateException catch (e) {
-                  setDialogState(() => error = failTagDup(e.name));
-                }
-              },
-              child: const Text(btnSaveTagRename),
-            ),
-          ],
-        ),
       ),
     );
     // 控制器的生命周期交给弹窗动画结束后再回收；测试里不引入定时器。
   }
 
   Future<void> _openMergeDialog(Tag from) async {
-    final List<Tag> others =
-        _tags.where((Tag tag) => tag.id != from.id).toList();
+    final List<Tag> others = _tags
+        .where((Tag tag) => tag.id != from.id)
+        .toList();
     if (others.isEmpty) return;
     Tag target = others.first;
     await showDialog<void>(
       context: context,
       builder: (BuildContext context) => StatefulBuilder(
         builder: (BuildContext context, StateSetter setDialogState) =>
-            AlertDialog(
-          title: const Text(dialogTagMergeTitle),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              DropdownButton<Tag>(
-                value: target,
-                items: others
-                    .map((Tag tag) => DropdownMenuItem<Tag>(
-                          value: tag,
-                          child: Text(tagRowWithCount
-                              .replaceAll('{name}', tag.name)
-                              .replaceAll('{itemCount}', '${tag.itemCount}')),
-                        ))
-                    .toList(),
-                onChanged: (Tag? value) {
-                  if (value != null) setDialogState(() => target = value);
-                },
+            ContentDialog(
+              constraints: const BoxConstraints(maxWidth: 460),
+              style: v2DialogStyle(V2Palette.of(context)),
+              title: const Text(dialogTagMergeTitle),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  ComboBox<Tag>(
+                    value: target,
+                    isExpanded: true,
+                    items: others
+                        .map(
+                          (Tag tag) => ComboBoxItem<Tag>(
+                            value: tag,
+                            child: Text(
+                              tagRowWithCount
+                                  .replaceAll('{name}', tag.name)
+                                  .replaceAll(
+                                    '{itemCount}',
+                                    '${tag.itemCount}',
+                                  ),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (Tag? value) {
+                      if (value != null) setDialogState(() => target = value);
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.s2),
+                  Text(dialogTagMergeBody(from.name, target.name)),
+                  const SizedBox(height: AppSpacing.s2),
+                  const Text(tagIrreversible),
+                ],
               ),
-              const SizedBox(height: AppSpacing.s2),
-              Text(dialogTagMergeBody(from.name, target.name)),
-              const SizedBox(height: AppSpacing.s2),
-              const Text(tagIrreversible),
-            ],
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text(btnCancel),
+              actions: <Widget>[
+                Button(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text(btnCancel),
+                ),
+                FilledButton(
+                  onPressed: () async {
+                    final TagMergeResult result = await widget.repository
+                        .mergeTag(from.id, target.id);
+                    if (!context.mounted) return;
+                    Navigator.of(context).pop();
+                    _toast(
+                      toastTagMerged(
+                        from.name,
+                        result.target.name,
+                        result.target.itemCount,
+                      ),
+                    );
+                    await _load();
+                  },
+                  child: const Text(btnMergeConfirm),
+                ),
+              ],
             ),
-            FilledButton(
-              onPressed: () async {
-                final TagMergeResult result =
-                    await widget.repository.mergeTag(from.id, target.id);
-                if (!context.mounted) return;
-                Navigator.of(context).pop();
-                _toast(toastTagMerged(
-                  from.name,
-                  result.target.name,
-                  result.target.itemCount,
-                ));
-                await _load();
-              },
-              child: const Text(btnMergeConfirm),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -309,7 +338,9 @@ class _TagManagementPageState extends State<TagManagementPage> {
   Future<void> _openDeleteDialog(Tag tag) async {
     await showDialog<void>(
       context: context,
-      builder: (BuildContext context) => AlertDialog(
+      builder: (BuildContext context) => ContentDialog(
+        constraints: const BoxConstraints(maxWidth: 460),
+        style: v2DialogStyle(V2Palette.of(context)),
         title: const Text(dialogTagDeleteTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -321,7 +352,7 @@ class _TagManagementPageState extends State<TagManagementPage> {
           ],
         ),
         actions: <Widget>[
-          TextButton(
+          Button(
             autofocus: true,
             onPressed: () => Navigator.of(context).pop(),
             child: const Text(btnCancel),
@@ -345,109 +376,118 @@ class _TagManagementPageState extends State<TagManagementPage> {
   Widget build(BuildContext context) {
     final List<Tag> filtered = _filteredTags;
     final List<Tag> visible = filtered.take(_visibleCount).toList();
-    return Scaffold(
-      appBar: AppBar(title: const Text(navTagsManage)),
-      body: CmpPageBody(
-        maxWidth: 860,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            if (widget.offline) ...<Widget>[
-              _buildBanner(context, offlineTags),
-              const SizedBox(height: AppSpacing.s2),
-            ],
-            if (_failure) ...<Widget>[
-              _buildFailure(context),
-              const SizedBox(height: AppSpacing.s2),
-            ],
-            _buildHeader(context, filtered.length),
-            if (_tags.length > 50) _buildSearch(context),
-            Expanded(child: _buildBody(context, filtered, visible)),
-          ],
+    final V2Palette p = V2Palette.of(context);
+    return ensureFluentTheme(
+      context,
+      V2Scaffold(
+        backgroundColor: p.bg,
+        body: SafeArea(
+          bottom: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 960),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    V2PageHeader(
+                      title: navTagsManage,
+                      subtitle: tagHeader(filtered.length),
+                      actions: <Widget>[
+                        FilledButton(
+                          style: v2ButtonStyle(
+                            background: p.primary,
+                            foreground: Colors.white,
+                          ),
+                          onPressed: _openNewDialog,
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Icon(V2Icons.add, size: 18),
+                              SizedBox(width: 6),
+                              Text(btnNewTag),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (widget.offline) ...<Widget>[
+                      _buildBanner(context, offlineTags),
+                      const SizedBox(height: AppSpacing.s2),
+                    ],
+                    if (_failure) ...<Widget>[
+                      _buildFailure(context),
+                      const SizedBox(height: AppSpacing.s2),
+                    ],
+                    if (_tags.length > 50) _buildSearch(context),
+                    Expanded(child: _buildBody(context, filtered, visible)),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
 
   Widget _buildBanner(BuildContext context, String text) {
-    return CmpBanner(message: text, tone: CmpTone.info);
+    return V2Banner(message: text, tone: V2Tone.info);
   }
 
   Widget _buildFailure(BuildContext context) {
-    return CmpBanner(
+    return V2Banner(
       message: failLoadRetry,
-      tone: CmpTone.danger,
+      tone: V2Tone.danger,
       actionLabel: btnRetry,
       onAction: _load,
-    );
-  }
-
-  Widget _buildHeader(BuildContext context, int count) {
-    final CmpPalette p = cmpPaletteOf(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.s3),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Text(
-              tagHeader(count),
-              style: TextStyle(
-                fontSize: AppTextSize.bodySm,
-                fontWeight: FontWeight.w600,
-                color: p.muted,
-              ),
-            ),
-          ),
-          FilledButton.icon(
-            onPressed: _openNewDialog,
-            icon: const Icon(Icons.add_rounded, size: 18),
-            label: const Text(btnNewTag),
-          ),
-        ],
-      ),
     );
   }
 
   Widget _buildSearch(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.s3),
-      child: TextField(
-        controller: _search,
-        decoration: InputDecoration(
-          hintText: tagSearchPlaceholder,
-          prefixIcon: const Icon(Icons.search),
-          suffixIcon: _query.isEmpty
-              ? null
-              : IconButton(
-                  tooltip: btnClearSearch,
-                  icon: const Icon(Icons.close),
-                  onPressed: () {
-                    _search.clear();
-                    setState(() => _query = '');
-                  },
-                ),
-        ),
-        onChanged: (String value) => setState(() {
-          _query = value;
-          _visibleCount = 100;
-        }),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: TextBox(
+              controller: _search,
+              placeholder: tagSearchPlaceholder,
+              onChanged: (String value) => setState(() {
+                _query = value;
+                _visibleCount = 100;
+              }),
+            ),
+          ),
+          if (_query.isNotEmpty)
+            IconButton(
+              icon: const Icon(V2Icons.cancel),
+              onPressed: () {
+                _search.clear();
+                setState(() => _query = '');
+              },
+            ),
+        ],
       ),
     );
   }
 
   Widget _buildBody(
-      BuildContext context, List<Tag> filtered, List<Tag> visible) {
+    BuildContext context,
+    List<Tag> filtered,
+    List<Tag> visible,
+  ) {
     if (_loading) {
       return ListView.builder(
         itemCount: 5,
-        itemBuilder: (BuildContext context, int index) => const ListTile(
-          title: LinearProgressIndicator(),
-        ),
+        itemBuilder: (BuildContext context, int index) =>
+            const ListTile(title: ProgressBar()),
       );
     }
     if (_tags.isEmpty) {
-      return CmpEmptyState(
-        icon: Icons.sell_outlined,
+      return V2EmptyState(
+        icon: V2Icons.tag,
         title: emptyTagsTitle,
         description: emptyTagsDesc,
         primary: FilledButton(
@@ -457,11 +497,11 @@ class _TagManagementPageState extends State<TagManagementPage> {
       );
     }
     if (filtered.isEmpty) {
-      return CmpEmptyState(
-        icon: Icons.search_off_rounded,
+      return V2EmptyState(
+        icon: V2Icons.search,
         title: emptySearchQuery(_query),
         description: emptyTagSearchDesc,
-        primary: TextButton(
+        primary: Button(
           onPressed: () {
             _search.clear();
             setState(() => _query = '');
@@ -490,37 +530,53 @@ class _TagManagementPageState extends State<TagManagementPage> {
   }
 
   Widget _buildRow(BuildContext context, Tag tag) {
+    final V2Palette p = V2Palette.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.s2),
-      child: CmpSurface(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: V2Card(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
         child: ListTile(
           leading: Container(
             width: 14,
             height: 14,
             decoration: BoxDecoration(
-              color: Color(tag.colorValue), shape: BoxShape.circle),
+              color: Color(tag.colorValue),
+              shape: BoxShape.circle,
+              border: Border.all(color: p.border),
+            ),
           ),
-          title: Text(tag.name),
+          title: Text(
+            tag.name,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: p.text,
+            ),
+          ),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Text(tagItemCount.replaceAll('{itemCount}', '${tag.itemCount}')),
-              PopupMenuButton<String>(
-                tooltip: tagMenuHint,
+              V2Pill(
+                label: tagItemCount.replaceAll(
+                  '{itemCount}',
+                  '${tag.itemCount}',
+                ),
+                color: p.textSecondary,
+                background: p.surfaceAlt,
+              ),
+              const SizedBox(width: 4),
+              V2MenuButton<String>(
                 onSelected: (String action) {
                   if (action == 'rename') _openRenameDialog(tag);
                   if (action == 'merge') _openMergeDialog(tag);
                   if (action == 'delete') _openDeleteDialog(tag);
                 },
-                itemBuilder: (BuildContext context) =>
-                    const <PopupMenuEntry<String>>[
-                  PopupMenuItem<String>(
-                      value: 'rename', child: Text(btnRename)),
-                  PopupMenuItem<String>(
-                      value: 'merge', child: Text(btnMergeConfirm)),
-                  PopupMenuItem<String>(
-                      value: 'delete', child: Text(btnDeleteConfirm)),
+                items: const <({String value, Widget child})>[
+                  (value: 'rename', child: Text(btnRename)),
+                  (value: 'merge', child: Text(btnMergeConfirm)),
+                  (value: 'delete', child: Text(btnDeleteConfirm)),
                 ],
+                child: const Icon(V2Icons.more, size: 16),
               ),
             ],
           ),

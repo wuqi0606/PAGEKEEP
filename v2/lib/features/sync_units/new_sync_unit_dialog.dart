@@ -1,13 +1,15 @@
 import 'dart:async';
 import 'dart:io';
-import 'package:material_ui/material_ui.dart';
-import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
+import 'package:fluent_ui/fluent_ui.dart';
 import 'package:bookmarkhub_android/ui/theme/tokens.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_common.dart';
 import 'package:bookmarkhub_android/features/sync_units/sync_unit_strings.dart';
 import 'package:bookmarkhub_android/domain/sync/sync_unit.dart';
 import 'package:bookmarkhub_android/domain/sync/sync_unit_repository.dart';
 import 'package:bookmarkhub_android/features/sync_units/sync_units_page.dart';
 import 'package:bookmarkhub_android/features/sync_units/sync_unit_ui.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_icons.dart';
 
 enum _NewUnitStep { platform, folders, select, name }
 
@@ -62,8 +64,9 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
       _folders = <PlatformFolder>[];
       _selected = <String>{};
     });
-    final FolderLoadResult result =
-        await widget.repository.loadFolders(platform);
+    final FolderLoadResult result = await widget.repository.loadFolders(
+      platform,
+    );
     if (!mounted) return;
     setState(() {
       _loadingFolders = false;
@@ -86,17 +89,21 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
   Future<void> _showTierCard(SyncPlatform platform) async {
     await showDialog<void>(
       context: context,
-      builder: (BuildContext context) => AlertDialog(
-        title: Text(tierCardTitle
-            .replaceAll('{platform}', platform.label)
-            .replaceAll('{condition}', platform.tierCondition)),
+      builder: (BuildContext context) => ContentDialog(
+        style: v2DialogStyle(V2Palette.of(context)),
+        constraints: const BoxConstraints(maxWidth: 480),
+        title: Text(
+          tierCardTitle
+              .replaceAll('{platform}', platform.label)
+              .replaceAll('{condition}', platform.tierCondition),
+        ),
         content: Text(
           platform.tierExplanationOn(
             isAndroid: widget.isAndroid ?? Platform.isAndroid,
           ),
         ),
         actions: <Widget>[
-          TextButton(
+          Button(
             onPressed: () => Navigator.of(context).pop(),
             child: const Text(tierActionGuide),
           ),
@@ -135,9 +142,7 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
   Future<void> _next() async {
     final List<PlatformFolder> selected = _selectedFolders;
     if (selected.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text(unitPickOne)),
-      );
+      showV2Toast(context, unitPickOne);
       return;
     }
     if (selected.length == 1) {
@@ -147,13 +152,15 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
     }
     final bool? confirmed = await showDialog<bool>(
       context: context,
-      builder: (BuildContext context) => AlertDialog(
+      builder: (BuildContext context) => ContentDialog(
+        style: v2DialogStyle(V2Palette.of(context)),
+        constraints: const BoxConstraints(maxWidth: 480),
         title: Text(unitBatchTitle(selected.length)),
-        content: Text(unitBatchBody(
-          selected.map((PlatformFolder f) => f.name).toList(),
-        )),
+        content: Text(
+          unitBatchBody(selected.map((PlatformFolder f) => f.name).toList()),
+        ),
         actions: <Widget>[
-          TextButton(
+          Button(
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text(unitBatchBack),
           ),
@@ -173,12 +180,14 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
     final SyncPlatform platform = _platform!;
     final String singleName = _nameController.text.trim();
     return folders
-        .map((PlatformFolder folder) => UnitDraft(
-              platform: platform,
-              folderId: folder.id,
-              folderName: folder.name,
-              name: folders.length == 1 ? singleName : folder.name,
-            ))
+        .map(
+          (PlatformFolder folder) => UnitDraft(
+            platform: platform,
+            folderId: folder.id,
+            folderName: folder.name,
+            name: folders.length == 1 ? singleName : folder.name,
+          ),
+        )
         .toList();
   }
 
@@ -195,8 +204,10 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
       return;
     }
     setState(() => _saving = true);
-    final SaveUnitsResult result = await widget.repository
-        .saveUnits(drafts, expectedVersion: _expectedVersion);
+    final SaveUnitsResult result = await widget.repository.saveUnits(
+      drafts,
+      expectedVersion: _expectedVersion,
+    );
     if (!mounted) return;
     setState(() => _saving = false);
     if (result.unavailablePlatform != null) {
@@ -219,16 +230,18 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
     final UniqueConflict first = conflicts.first;
     await showDialog<void>(
       context: context,
-      builder: (BuildContext context) => AlertDialog(
+      builder: (BuildContext context) => ContentDialog(
+        style: v2DialogStyle(V2Palette.of(context)),
+        constraints: const BoxConstraints(maxWidth: 480),
         title: const Text(unitBindTaken),
         content: Text(
           conflicts.length == 1
               ? unitBindBody(first.folderName, first.unitName)
               : '${unitBindBody(first.folderName, first.unitName)}\n'
-                  '${unitBoundSummary(conflicts.length)}',
+                    '${unitBoundSummary(conflicts.length)}',
         ),
         actions: <Widget>[
-          TextButton(
+          Button(
             onPressed: () => Navigator.of(context).pop(),
             child: const Text(unitBindKnow),
           ),
@@ -247,11 +260,13 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
   Future<void> _showLockConflict(List<UnitDraft> drafts) async {
     final bool? retry = await showDialog<bool>(
       context: context,
-      builder: (BuildContext context) => AlertDialog(
+      builder: (BuildContext context) => ContentDialog(
+        style: v2DialogStyle(V2Palette.of(context)),
+        constraints: const BoxConstraints(maxWidth: 480),
         title: const Text(unitLockTitle),
         content: Text(unitLockBody('有变动')),
         actions: <Widget>[
-          TextButton(
+          Button(
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text(unitLockCancel),
           ),
@@ -270,33 +285,54 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text(unitEmptyCta),
-      content: SizedBox(
-        width: 420,
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              _buildStepIndicator(context),
-              _buildBlockedBanner(),
-              _buildPlatformStep(),
-              _buildFoldersStep(),
-              _buildSelectStep(),
-              _buildNameStep(),
-            ],
+    final V2Palette p = V2Palette.of(context);
+    return ensureFluentTheme(
+      context,
+      ContentDialog(
+        constraints: const BoxConstraints(maxWidth: 480),
+        style: v2DialogStyle(p),
+        title: Row(
+          children: <Widget>[
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: p.primarySoft,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              alignment: Alignment.center,
+              child: Icon(V2Icons.sync, size: 19, color: p.primary),
+            ),
+            const SizedBox(width: 10),
+            const Expanded(child: Text(unitEmptyCta)),
+          ],
+        ),
+        content: SizedBox(
+          width: 460,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                _buildStepIndicator(context),
+                _buildBlockedBanner(),
+                _buildPlatformStep(),
+                _buildFoldersStep(),
+                _buildSelectStep(),
+                _buildNameStep(),
+              ],
+            ),
           ),
         ),
+        actions: _buildActions(),
       ),
-      actions: _buildActions(),
     );
   }
 
   List<Widget> _buildActions() {
     if (_step == _NewUnitStep.platform) {
       return <Widget>[
-        TextButton(
+        Button(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text(btnCancel),
         ),
@@ -304,11 +340,11 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
     }
     if (_step == _NewUnitStep.folders) {
       return <Widget>[
-        TextButton(
+        Button(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text(btnCancel),
         ),
-        TextButton(
+        Button(
           onPressed: () => setState(() => _step = _NewUnitStep.platform),
           child: const Text(btnBack),
         ),
@@ -316,20 +352,18 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
     }
     if (_step == _NewUnitStep.select) {
       return <Widget>[
-        TextButton(
+        Button(
           onPressed: () => setState(() => _step = _NewUnitStep.platform),
           child: const Text(btnBack),
         ),
-        FilledButton(
-          onPressed: _next,
-          child: const Text(btnNext),
-        ),
+        FilledButton(onPressed: _next, child: const Text(btnNext)),
       ];
     }
-    final bool nameValid = _nameController.text.trim().isNotEmpty &&
+    final bool nameValid =
+        _nameController.text.trim().isNotEmpty &&
         _nameController.text.trim().length <= 24;
     return <Widget>[
-      TextButton(
+      Button(
         onPressed: () => setState(() => _step = _NewUnitStep.select),
         child: const Text(btnBack),
       ),
@@ -341,7 +375,7 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
             ? const SizedBox(
                 width: 16,
                 height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
+                child: ProgressRing(strokeWidth: 2),
               )
             : const Text(unitRenameSave),
       ),
@@ -350,19 +384,21 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
 
   /// 四步进度条：已完成/当前步骤用主色，未到步骤用线色。
   Widget _buildStepIndicator(BuildContext context) {
-    final CmpPalette p = cmpPaletteOf(context);
+    final V2Palette p = V2Palette.of(context);
     final int current = _step.index;
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.s3),
+      padding: const EdgeInsets.only(bottom: 14),
       child: Row(
         children: List<Widget>.generate(_NewUnitStep.values.length, (int i) {
           return Expanded(
             child: Container(
               height: 4,
-              margin: EdgeInsets.only(right: i == _NewUnitStep.values.length - 1 ? 0 : 4),
+              margin: EdgeInsets.only(
+                right: i == _NewUnitStep.values.length - 1 ? 0 : 4,
+              ),
               decoration: BoxDecoration(
-                color: i <= current ? p.primary : p.line,
-                borderRadius: BorderRadius.circular(AppRadius.pill),
+                color: i <= current ? p.primary : p.border,
+                borderRadius: BorderRadius.circular(999),
               ),
             ),
           );
@@ -374,15 +410,15 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
   Widget _buildBlockedBanner() {
     final SyncPlatform? blocked = _blockedPlatform;
     if (blocked == null) return const SizedBox.shrink();
-    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final V2Palette p = V2Palette.of(context);
     return Container(
       key: const ValueKey<String>('tier-blocked-banner'),
-      margin: const EdgeInsets.only(bottom: AppSpacing.s3),
-      padding: const EdgeInsets.all(AppSpacing.s3),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: scheme.tertiaryContainer,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border(left: BorderSide(color: scheme.tertiary, width: 4)),
+        color: p.warningSoft,
+        borderRadius: BorderRadius.circular(12),
+        border: Border(left: BorderSide(color: p.warning, width: 4)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -392,12 +428,11 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
               tierBlockedBatch
                   .replaceAll('{n}', '1')
                   .replaceAll('{list}', blocked.label),
-              style: TextStyle(color: scheme.onTertiaryContainer),
+              style: TextStyle(color: p.warning, fontSize: 13),
             ),
           ),
           IconButton(
-            tooltip: btnClose,
-            icon: const Icon(Icons.close),
+            icon: Icon(V2Icons.cancel, size: 18, color: p.warning),
             onPressed: () => setState(() => _blockedPlatform = null),
           ),
         ],
@@ -407,22 +442,37 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
 
   Widget _buildPlatformStep() {
     if (_step != _NewUnitStep.platform) return const SizedBox.shrink();
-    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final V2Palette p = V2Palette.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: SyncPlatform.values.map((SyncPlatform platform) {
         final bool enabled = platform.selectable;
-        return ListTile(
-          contentPadding: EdgeInsets.zero,
-          // 不可用档仍可点：点了弹说明卡（#202 §3.1「点它会看到说明卡」）。
-          enabled: true,
-          title: Text(
-            platform.label,
-            // 灰显（#195 §4.1）：不可用档标题用弱化色。
-            style: enabled ? null : TextStyle(color: scheme.onSurfaceVariant),
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: V2Card(
+            radius: 12,
+            color: p.surfaceAlt,
+            child: ListTile(
+              // 不可用档仍可点：点了弹说明卡（#202 §3.1「点它会看到说明卡」）。
+              leading: V2PlatformBadge(
+                platformKey: platform.name,
+                platform: platform.label,
+                size: 28,
+              ),
+              title: Text(
+                platform.label,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: enabled ? p.text : p.muted,
+                ),
+              ),
+              trailing: enabled
+                  ? Icon(V2Icons.chevronRight, size: 14, color: p.muted)
+                  : TierBadge(platform.tierBadge),
+              onPressed: () => _choosePlatform(platform),
+            ),
           ),
-          trailing: enabled ? null : TierBadge(platform.tierBadge),
-          onTap: () => _choosePlatform(platform),
         );
       }).toList(),
     );
@@ -433,7 +483,7 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
     if (_loadingFolders) {
       return const Padding(
         padding: EdgeInsets.all(AppSpacing.s6),
-        child: Center(child: CircularProgressIndicator()),
+        child: Center(child: ProgressRing()),
       );
     }
     final FolderLoadFailure? failure = _folderFailure;
@@ -446,12 +496,12 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
         Text(folderFailureMessage(platform, failure)),
         const SizedBox(height: AppSpacing.s3),
         if (failure == FolderLoadFailure.network)
-          TextButton(
+          Button(
             onPressed: () => _choosePlatform(platform),
             child: const Text(btnRetryFolders),
           ),
         if (failure == FolderLoadFailure.loginExpired)
-          TextButton(
+          Button(
             onPressed: () => _choosePlatform(platform),
             child: const Text(btnRelogin),
           ),
@@ -467,21 +517,25 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        CheckboxListTile(
-          contentPadding: EdgeInsets.zero,
-          value: _selected.length == _folders.length,
-          onChanged: (bool? _) => _toggleAll(),
+        ListTile(
+          leading: Checkbox(
+            checked: _selected.length == _folders.length,
+            onChanged: (bool? _) => _toggleAll(),
+          ),
           title: const Text(btnSelectAll),
+          onPressed: _toggleAll,
         ),
         for (final PlatformFolder folder in _folders)
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _selected.contains(folder.id),
-            onChanged: (bool? _) => _toggleFolder(folder),
+          ListTile(
+            leading: Checkbox(
+              checked: _selected.contains(folder.id),
+              onChanged: (bool? _) => _toggleFolder(folder),
+            ),
             title: Text(folder.name),
             subtitle: folder.count > 0
                 ? Text(syncCountItems.replaceAll('{count}', '${folder.count}'))
                 : null,
+            onPressed: () => _toggleFolder(folder),
           ),
       ],
     );
@@ -493,11 +547,10 @@ class _NewSyncUnitDialogState extends State<NewSyncUnitDialog> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        TextField(
+        TextBox(
           controller: _nameController,
           autofocus: true,
-          maxLength: 24,
-          decoration: const InputDecoration(labelText: '单元名称'),
+          placeholder: '单元名称',
           onChanged: (String _) => setState(() {}),
         ),
       ],

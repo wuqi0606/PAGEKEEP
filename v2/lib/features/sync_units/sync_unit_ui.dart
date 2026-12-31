@@ -44,8 +44,7 @@ extension SyncUnitUi on SyncUnit {
       .replaceAll('{itemCount}', '$itemCount');
 }
 
-String folderFailureMessage(
-    SyncPlatform platform, FolderLoadFailure failure) {
+String folderFailureMessage(SyncPlatform platform, FolderLoadFailure failure) {
   switch (failure) {
     case FolderLoadFailure.network:
       return failNetwork(platform.label);

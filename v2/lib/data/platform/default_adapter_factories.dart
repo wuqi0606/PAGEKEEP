@@ -16,7 +16,12 @@ Map<String, AdapterFactory> defaultAdapterFactories(HttpTransport transport) =>
 
 /// 测试替身兼容入口：按 SyncPlatform 取默认适配器。
 PlatformAdapter? defaultAdapterProviderForTest(
-    SyncPlatform platform, String cookie, HttpTransport transport) {
+  SyncPlatform platform,
+  String cookie,
+  HttpTransport transport,
+) {
   return adapterProviderFromFactories(defaultAdapterFactories(transport))(
-      platform, cookie);
+    platform,
+    cookie,
+  );
 }

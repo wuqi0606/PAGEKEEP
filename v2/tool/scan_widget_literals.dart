@@ -110,12 +110,13 @@ void main() {
     exit(2);
   }
 
-  final List<File> files = lib
-      .listSync(recursive: true)
-      .whereType<File>()
-      .where((File f) => f.path.endsWith('.dart'))
-      .toList()
-    ..sort((File a, File b) => a.path.compareTo(b.path));
+  final List<File> files =
+      lib
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((File f) => f.path.endsWith('.dart'))
+          .toList()
+        ..sort((File a, File b) => a.path.compareTo(b.path));
 
   // 文案库：从 v2 往上找到 copy/ui-strings.json（逐级上溯，不写死 ../ 层数）。
   final Set<String> registered = <String>{};
@@ -123,7 +124,8 @@ void main() {
   Directory probe = Directory(v2Dir);
   for (int i = 0; i < 8; i++) {
     final File cand = File(
-        '${probe.path}${Platform.pathSeparator}copy${Platform.pathSeparator}ui-strings.json');
+      '${probe.path}${Platform.pathSeparator}copy${Platform.pathSeparator}ui-strings.json',
+    );
     if (cand.existsSync()) {
       copyFile = cand;
       break;
@@ -170,8 +172,9 @@ void main() {
     }
   }
 
-  final int registeredCount =
-      hits.where((String h) => h.startsWith('REGISTERED')).length;
+  final int registeredCount = hits
+      .where((String h) => h.startsWith('REGISTERED'))
+      .length;
 
   print('WIDGET_SCAN files=${files.length}');
   print('WIDGET_SCAN widget_cjk_literals=${hits.length}');

@@ -60,26 +60,32 @@ class SqliteBackupSnapshot {
 
     final List<TagRow> tagRows = await db.select(db.tags).get();
     final List<Map<String, Object?>> tags = tagRows
-        .map((TagRow row) => <String, Object?>{
-              'name': row.name,
-              'color': row.color,
-            })
+        .map(
+          (TagRow row) => <String, Object?>{
+            'name': row.name,
+            'color': row.color,
+          },
+        )
         .toList();
 
-    final List<CollectionRow> collectionRows =
-        await db.select(db.collections).get();
+    final List<CollectionRow> collectionRows = await db
+        .select(db.collections)
+        .get();
     final List<Map<String, Object?>> collections = collectionRows
-        .map((CollectionRow row) => <String, Object?>{
-              'id': row.id,
-              'name': row.name,
-              'description': row.description,
-              'sortOrder': row.sortOrder,
-            })
+        .map(
+          (CollectionRow row) => <String, Object?>{
+            'id': row.id,
+            'name': row.name,
+            'description': row.description,
+            'sortOrder': row.sortOrder,
+          },
+        )
         .toList();
 
     // 集合关联用集合**名字**引用（#169 §3.4：集合 ID 是本地主键，跨机会撞）。
-    final List<CollectionItemRow> linkRows =
-        await db.select(db.collectionItems).get();
+    final List<CollectionItemRow> linkRows = await db
+        .select(db.collectionItems)
+        .get();
     final Map<String, String> collectionNames = <String, String>{
       for (final CollectionRow row in collectionRows) row.id: row.name,
     };
@@ -98,12 +104,14 @@ class SqliteBackupSnapshot {
 
     final List<SyncUnitRow> unitRows = await db.select(db.syncUnits).get();
     final List<Map<String, Object?>> syncUnits = unitRows
-        .map((SyncUnitRow row) => <String, Object?>{
-              'platform': row.platform,
-              'folderId': row.folderId,
-              'name': row.name,
-              'createdAt': row.createdAt,
-            })
+        .map(
+          (SyncUnitRow row) => <String, Object?>{
+            'platform': row.platform,
+            'folderId': row.folderId,
+            'name': row.name,
+            'createdAt': row.createdAt,
+          },
+        )
         .toList();
 
     final List<SettingRow> settingRows = await db.select(db.settings).get();
@@ -160,15 +168,17 @@ class SqliteImportSink implements ImportSink {
     // （墨渊 2026-12-11 裁：同一份备份导两次要幂等，不能当成两次独立导入）。
     final Map<String, String> localIdByBackupId = <String, String>{};
     final Map<String, String> localIdByName = <String, String>{};
-    final List<CollectionRow> existingCollections =
-        await db.select(db.collections).get();
+    final List<CollectionRow> existingCollections = await db
+        .select(db.collections)
+        .get();
     for (final CollectionRow row in existingCollections) {
       localIdByBackupId[row.id] = row.id;
       localIdByName[row.name] = row.id;
     }
 
     final Map<String, int> backupTagColors = <String, int>{};
-    for (final Object? raw in backup['tags'] as List<dynamic>? ?? const <dynamic>[]) {
+    for (final Object? raw
+        in backup['tags'] as List<dynamic>? ?? const <dynamic>[]) {
       if (raw is Map<String, dynamic>) {
         final String name = '${raw['name']}';
         final Object? color = raw['color'];
@@ -191,11 +201,15 @@ class SqliteImportSink implements ImportSink {
           finalName = dataImportedUnitName.replaceAll('{name}', name);
         }
         final String finalId = id.isEmpty ? finalName : id;
-        await db.into(db.collections).insert(
+        await db
+            .into(db.collections)
+            .insert(
               CollectionsCompanion(
                 id: Value<String>(finalId),
                 name: Value<String>(finalName),
-                description: Value<String?>(collection['description'] as String?),
+                description: Value<String?>(
+                  collection['description'] as String?,
+                ),
                 sortOrder: Value<int>((collection['sortOrder'] as int?) ?? 0),
               ),
               mode: InsertMode.replace,
@@ -210,10 +224,11 @@ class SqliteImportSink implements ImportSink {
       for (final Object? raw in backup['items'] as List<dynamic>) {
         final Map<String, dynamic> item = raw as Map<String, dynamic>;
         final String id = '${item['id']}';
-        final ItemRow? exists = await (db.select(db.items)
-              ..where((Items t) => t.id.equals(id))
-              ..limit(1))
-            .getSingleOrNull();
+        final ItemRow? exists =
+            await (db.select(db.items)
+                  ..where((Items t) => t.id.equals(id))
+                  ..limit(1))
+                .getSingleOrNull();
         if (exists != null) {
           skipped++;
           continue;
@@ -222,7 +237,9 @@ class SqliteImportSink implements ImportSink {
             (item['tags'] as List<dynamic>? ?? const <dynamic>[])
                 .map((Object? tag) => '$tag')
                 .toList();
-        await db.into(db.items).insert(
+        await db
+            .into(db.items)
+            .insert(
               itemCompanion(<String, Object?>{
                 'id': id,
                 'contentKey': item['contentKey'],
@@ -254,10 +271,14 @@ class SqliteImportSink implements ImportSink {
             );
         // 标签表：同名复用，不新建。
         for (final String name in tagNames) {
-          await db.into(db.tags).insert(
+          await db
+              .into(db.tags)
+              .insert(
                 TagsCompanion(
                   name: Value<String>(name),
-                  color: Value<int>(backupTagColors[name] ?? defaultTagColorValue),
+                  color: Value<int>(
+                    backupTagColors[name] ?? defaultTagColorValue,
+                  ),
                 ),
                 mode: InsertMode.insertOrIgnore,
               );
@@ -275,7 +296,9 @@ class SqliteImportSink implements ImportSink {
         final String itemId = '${link['item']}';
         final String? collectionId = localIdByName[collectionName];
         if (collectionId == null) continue;
-        await db.into(db.collectionItems).insert(
+        await db
+            .into(db.collectionItems)
+            .insert(
               CollectionItemsCompanion(
                 collectionId: Value<String>(collectionId),
                 itemId: Value<String>(itemId),
@@ -289,15 +312,21 @@ class SqliteImportSink implements ImportSink {
         final Map<String, dynamic> unit = raw as Map<String, dynamic>;
         final String platform = '${unit['platform']}';
         final String folderId = '${unit['folderId']}';
-        final SyncUnitRow? exists = await (db.select(db.syncUnits)
-              ..where((SyncUnits t) =>
-                  t.platform.equals(platform) & t.folderId.equals(folderId))
-              ..limit(1))
-            .getSingleOrNull();
+        final SyncUnitRow? exists =
+            await (db.select(db.syncUnits)
+                  ..where(
+                    (SyncUnits t) =>
+                        t.platform.equals(platform) &
+                        t.folderId.equals(folderId),
+                  )
+                  ..limit(1))
+                .getSingleOrNull();
         if (exists != null) continue;
         final String createdAt =
             (unit['createdAt'] as String?) ?? DateTime.now().toIso8601String();
-        await db.into(db.syncUnits).insert(
+        await db
+            .into(db.syncUnits)
+            .insert(
               SyncUnitsCompanion(
                 id: Value<String>(
                   (unit['id'] as String?) ??
@@ -319,7 +348,9 @@ class SqliteImportSink implements ImportSink {
       final Map<String, Object?> settings =
           backup['settings'] as Map<String, dynamic>;
       for (final MapEntry<String, Object?> entry in settings.entries) {
-        await db.into(db.settings).insert(
+        await db
+            .into(db.settings)
+            .insert(
               SettingsCompanion(
                 key: Value<String>(entry.key),
                 value: Value<String>('${entry.value}'),
@@ -334,10 +365,7 @@ class SqliteImportSink implements ImportSink {
 }
 
 class BackupService {
-  BackupService({
-    required this.snapshot,
-    this.now,
-  });
+  BackupService({required this.snapshot, this.now});
 
   final Future<BackupSnapshot> Function() snapshot;
   final DateTime Function()? now;
@@ -347,11 +375,13 @@ class BackupService {
     final BackupSnapshot data = await snapshot();
     final DateTime time = now?.call() ?? DateTime.now();
     String two(int v) => v.toString().padLeft(2, '0');
-    final String name = 'backup-${time.year}${two(time.month)}${two(time.day)}-'
+    final String name =
+        'backup-${time.year}${two(time.month)}${two(time.day)}-'
         '${two(time.hour)}${two(time.minute)}${two(time.second)}.json';
     final File file = File('${dir.path}${Platform.pathSeparator}$name');
-    final String content =
-        const JsonEncoder.withIndent('  ').convert(data.toJson(time));
+    final String content = const JsonEncoder.withIndent(
+      '  ',
+    ).convert(data.toJson(time));
     try {
       await file.writeAsString(content, encoding: utf8, flush: true);
     } on FileSystemException catch (error) {
@@ -422,7 +452,7 @@ class BackupService {
       'tags',
       'collections',
       'collectionItems',
-      'syncUnits'
+      'syncUnits',
     ]) {
       final Object? list = doc[key];
       if (list is! List<dynamic>) {
@@ -476,7 +506,8 @@ class BackupService {
       if (item['timeConfidence'] is! String ||
           !itemTimeConfidenceValues.contains(item['timeConfidence'])) {
         throw InvalidBackupException(
-            importItemFormat(index + 1, 'timeConfidence'));
+          importItemFormat(index + 1, 'timeConfidence'),
+        );
       }
       if (item['sourceType'] is! String ||
           !itemSourceTypeValues.contains(item['sourceType'])) {
@@ -484,7 +515,8 @@ class BackupService {
       }
       if (item['collectedAt'] is! String && item['collectedAt'] != null) {
         throw InvalidBackupException(
-            importItemFormat(index + 1, 'collectedAt'));
+          importItemFormat(index + 1, 'collectedAt'),
+        );
       }
       if (item['title'] is! String || '${item['title']}'.isEmpty) {
         throw InvalidBackupException(importItemFormat(index + 1, 'title'));

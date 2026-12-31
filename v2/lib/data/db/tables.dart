@@ -22,8 +22,7 @@ class Items extends Table {
   TextColumn get authorUrl => text().named('authorUrl').nullable()();
   TextColumn get collectedAt => text().named('collectedAt').nullable()();
   TextColumn get timeConfidence => text().named('timeConfidence')();
-  TextColumn get sourceFolderId =>
-      text().named('sourceFolderId').nullable()();
+  TextColumn get sourceFolderId => text().named('sourceFolderId').nullable()();
   TextColumn get sourceFolderName =>
       text().named('sourceFolderName').nullable()();
   TextColumn get tags => text().withDefault(const Constant('[]'))();
@@ -62,8 +61,8 @@ class SyncUnits extends Table {
 
   @override
   List<Set<Column>> get uniqueKeys => <Set<Column>>[
-        <Column>{platform, folderId},
-      ];
+    <Column>{platform, folderId},
+  ];
 }
 
 @DataClassName('TrashItemRow')
@@ -77,9 +76,8 @@ class TrashItems extends Table {
   TextColumn get tags => text().withDefault(const Constant('[]'))();
   TextColumn get note => text().nullable()();
   TextColumn get collectionName => text().named('collection_name').nullable()();
-  IntColumn get collectionAvailable => integer()
-      .named('collection_available')
-      .withDefault(const Constant(1))();
+  IntColumn get collectionAvailable =>
+      integer().named('collection_available').withDefault(const Constant(1))();
   TextColumn get deletedAt => text().named('deleted_at')();
   TextColumn get expiresAt => text().named('expires_at')();
 

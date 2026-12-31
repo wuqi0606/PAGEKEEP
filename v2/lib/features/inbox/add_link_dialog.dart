@@ -1,22 +1,19 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart';
 import 'package:bookmarkhub_android/domain/entries/entry.dart';
-import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
 import 'package:bookmarkhub_android/ui/theme/tokens.dart';
-import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_common.dart';
 import 'package:bookmarkhub_android/features/inbox/link_add_strings.dart';
 import 'package:bookmarkhub_android/domain/link_add/link_add_url_utils.dart';
 import 'package:bookmarkhub_android/domain/link_add/link_add_models.dart';
 import 'package:bookmarkhub_android/domain/link_add/link_add_service.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_icons.dart';
 
 // ── 添加链接对话框 ────────────────────────────────────────────────
 
 /// 收藏箱的「添加链接」对话框。
 class AddLinkDialog extends StatefulWidget {
-  const AddLinkDialog({
-    super.key,
-    required this.service,
-    this.onOpenExisting,
-  });
+  const AddLinkDialog({super.key, required this.service, this.onOpenExisting});
 
   final LinkAddService service;
 
@@ -106,11 +103,12 @@ class _AddLinkDialogState extends State<AddLinkDialog> {
       final FavEntry? existing = outcome.existing;
       await showDialog<void>(
         context: context,
-        builder: (BuildContext context) => AlertDialog(
+        builder: (BuildContext context) => ContentDialog(
+          constraints: const BoxConstraints(maxWidth: 440),
           title: const Text(linkAddDuplicate),
           content: Text(existing?.title ?? ''),
           actions: <Widget>[
-            TextButton(
+            Button(
               onPressed: () {
                 Navigator.of(context).pop();
                 // 跳到那条已有条目的详情页。
@@ -138,96 +136,128 @@ class _AddLinkDialogState extends State<AddLinkDialog> {
   Widget build(BuildContext context) {
     final LinkAddDraft? draft = _draft;
     final bool hasUrl = draft != null;
-    final CmpPalette p = cmpPaletteOf(context);
-    return AlertDialog(
-      title: Row(
-        children: <Widget>[
-          Icon(Icons.link_rounded, size: 22, color: p.primary),
-          const SizedBox(width: AppSpacing.s2),
-          const Expanded(child: Text(linkAddTitle)),
-        ],
-      ),
-      content: SizedBox(
-        width: 460,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              TextField(
-                controller: _controller,
-                maxLines: 4,
-                decoration: const InputDecoration(
-                  hintText: linkAddPlaceholder,
-                ),
-                onChanged: (_) => _recognize(),
+    final V2Palette p = V2Palette.of(context);
+    return ensureFluentTheme(
+      context,
+      ContentDialog(
+        constraints: const BoxConstraints(maxWidth: 500),
+        style: v2DialogStyle(p),
+        title: Row(
+          children: <Widget>[
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: p.primarySoft,
+                borderRadius: BorderRadius.circular(10),
               ),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.s2),
-                  child: CmpBanner(message: _error!, tone: CmpTone.danger),
-                ),
-              if (hasUrl)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.s3),
-                  child: CmpSurface(
-                    padding: const EdgeInsets.all(AppSpacing.s3),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        CmpStatusChip(
-                          label: draft.recognized
-                              ? linkAddRecognized.replaceAll(
-                                  '{平台}', platformLabel(draft.platform))
-                              : linkAddUnrecognized,
-                          tone: draft.recognized
-                              ? CmpTone.success
-                              : CmpTone.neutral,
-                        ),
-                        const SizedBox(height: AppSpacing.s2),
-                        DropdownButton<String>(
-                          value: draft.platform,
-                          isExpanded: true,
-                          items: linkAddPlatforms
-                              .map((String platform) =>
-                                  DropdownMenuItem<String>(
-                                    value: platform,
-                                    child: Text(platformLabel(platform)),
-                                  ))
-                              .toList(),
-                          onChanged: (String? value) {
-                            if (value != null) _changePlatform(value);
-                          },
-                        ),
-                        const SizedBox(height: AppSpacing.s2),
-                        Text(
-                          draft.title == null || draft.title!.isEmpty
-                              ? itemPlaceholderTitle
-                              : draft.title!,
-                          style: TextStyle(
-                            fontSize: AppTextSize.bodySm,
-                            color: p.muted,
-                          ),
-                        ),
-                      ],
+              alignment: Alignment.center,
+              child: Icon(V2Icons.link, size: 19, color: p.primary),
+            ),
+            const SizedBox(width: 10),
+            const Expanded(child: Text(linkAddTitle)),
+          ],
+        ),
+        content: SizedBox(
+          width: 460,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                TextBox(
+                  controller: _controller,
+                  maxLines: 4,
+                  style: const TextStyle(fontSize: 13),
+                  placeholder: linkAddPlaceholder,
+                  unfocusedColor: p.surfaceAlt,
+                  decoration: WidgetStatePropertyAll<BoxDecoration>(
+                    BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: p.border),
                     ),
                   ),
+                  onChanged: (_) => _recognize(),
                 ),
-            ],
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.s2),
+                    child: V2Banner(message: _error!, tone: V2Tone.danger),
+                  ),
+                if (hasUrl)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: V2Card(
+                      color: p.surfaceAlt,
+                      radius: 12,
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          V2Pill(
+                            label: draft.recognized
+                                ? linkAddRecognized.replaceAll(
+                                    '{平台}',
+                                    platformLabel(draft.platform),
+                                  )
+                                : linkAddUnrecognized,
+                            color: draft.recognized
+                                ? p.success
+                                : p.textSecondary,
+                            background: draft.recognized
+                                ? p.successSoft
+                                : p.surface,
+                          ),
+                          const SizedBox(height: 8),
+                          ComboBox<String>(
+                            value: draft.platform,
+                            isExpanded: true,
+                            items: linkAddPlatforms
+                                .map(
+                                  (String platform) => ComboBoxItem<String>(
+                                    value: platform,
+                                    child: Text(platformLabel(platform)),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (String? value) {
+                              if (value != null) _changePlatform(value);
+                            },
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            draft.title == null || draft.title!.isEmpty
+                                ? itemPlaceholderTitle
+                                : draft.title!,
+                            style: TextStyle(
+                              fontSize: AppTextSize.bodySm,
+                              color: p.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
+        actions: <Widget>[
+          Button(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text(btnCancel),
+          ),
+          FilledButton(
+            key: const ValueKey<String>('add-link-confirm'),
+            style: v2ButtonStyle(
+              background: p.primary,
+              foreground: Colors.white,
+            ),
+            onPressed: hasUrl && !_busy ? _confirm : null,
+            child: const Text(linkAddTitle),
+          ),
+        ],
       ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text(btnCancel),
-        ),
-        FilledButton(
-          key: const ValueKey<String>('add-link-confirm'),
-          onPressed: hasUrl && !_busy ? _confirm : null,
-          child: const Text(linkAddTitle),
-        ),
-      ],
     );
   }
 }

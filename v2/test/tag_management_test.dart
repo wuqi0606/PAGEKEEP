@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_common.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
 
 import 'package:bookmarkhub_android/features/tags/tag_strings.dart';
 import 'package:bookmarkhub_android/features/tags/tag_models.dart';
@@ -30,9 +32,9 @@ Future<void> _pump(
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    MaterialApp(
+    FluentApp(
       key: UniqueKey(),
-      theme: ThemeData(useMaterial3: true),
+      theme: buildFluentLightTheme(),
       home: TagManagementPage(repository: repository, offline: offline),
     ),
   );
@@ -80,7 +82,7 @@ void main() {
       isNull,
     );
 
-    await tester.enterText(find.byType(TextField).first, '新标签');
+    await tester.enterText(find.byType(TextBox).first, '新标签');
     await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, btnCreate));
     await tester.pumpAndSettle();
@@ -92,16 +94,14 @@ void main() {
 
   testWidgets('新建重名：显示 fail.tag_dup，不自动合并', (WidgetTester tester) async {
     final InMemoryTagRepository repo = InMemoryTagRepository(
-      tags: <Tag>[
-        const Tag(id: 't1', name: '重复', colorValue: 0xFF2196F3),
-      ],
+      tags: <Tag>[const Tag(id: 't1', name: '重复', colorValue: 0xFF2196F3)],
       links: <String, Set<String>>{'t1': <String>{}},
     );
     await _pump(tester, repo);
 
     await tester.tap(find.text(btnNewTag));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, '重复');
+    await tester.enterText(find.byType(TextBox).first, '重复');
     await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, btnCreate));
     await tester.pumpAndSettle();
@@ -113,18 +113,18 @@ void main() {
   testWidgets('重命名：预填原名，成功后出 toast 并按新名重排', (WidgetTester tester) async {
     await _pump(tester, _repoWithTwoTags());
 
-    await tester.tap(find.byType(PopupMenuButton<String>).first);
+    await tester.tap(find.byType(V2MenuButton<String>).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('重命名').last);
     await tester.pumpAndSettle();
 
     expect(find.text(dialogTagRenameTitle), findsOneWidget);
     expect(
-      tester.widget<TextField>(find.byType(TextField).first).controller?.text,
+      tester.widget<TextBox>(find.byType(TextBox).first).controller?.text,
       'A',
     );
 
-    await tester.enterText(find.byType(TextField).first, 'Z');
+    await tester.enterText(find.byType(TextBox).first, 'Z');
     await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, '保存'));
     await tester.pumpAndSettle();
@@ -142,7 +142,7 @@ void main() {
     await _pump(tester, repo);
 
     // 第一行是 A（升序）。
-    await tester.tap(find.byType(PopupMenuButton<String>).first);
+    await tester.tap(find.byType(V2MenuButton<String>).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('合并').last);
     await tester.pumpAndSettle();
@@ -163,19 +163,15 @@ void main() {
   });
 
   testWidgets('删除：有引用照删只解引用；正文含条数与不可撤销；条目不删', (WidgetTester tester) async {
-    final Set<String> items = <String>{
-      for (int i = 0; i < 50; i++) 'item$i',
-    };
+    final Set<String> items = <String>{for (int i = 0; i < 50; i++) 'item$i'};
     final InMemoryTagRepository repo = InMemoryTagRepository(
-      tags: <Tag>[
-        const Tag(id: 't1', name: '挂了50条', colorValue: 0xFF2196F3),
-      ],
+      tags: <Tag>[const Tag(id: 't1', name: '挂了50条', colorValue: 0xFF2196F3)],
       links: <String, Set<String>>{'t1': Set<String>.of(items)},
       itemIds: items,
     );
     await _pump(tester, repo);
 
-    await tester.tap(find.byType(PopupMenuButton<String>).first);
+    await tester.tap(find.byType(V2MenuButton<String>).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('删除').last);
     await tester.pumpAndSettle();
@@ -215,13 +211,17 @@ void main() {
     expect(find.text(tagSearchPlaceholder), findsOneWidget);
 
     await tester.enterText(
-        find.widgetWithText(TextField, tagSearchPlaceholder).first, 'tag60');
+      find.widgetWithText(TextBox, tagSearchPlaceholder).first,
+      'tag60',
+    );
     await tester.pumpAndSettle();
     // tag60 不存在（编号 00-59），无结果态。
     expect(find.text(emptySearchQuery('tag60')), findsOneWidget);
 
     await tester.enterText(
-        find.widgetWithText(TextField, tagSearchPlaceholder).first, 'tag59');
+      find.widgetWithText(TextBox, tagSearchPlaceholder).first,
+      'tag59',
+    );
     await tester.pumpAndSettle();
     expect(find.text(tagHeader(1)), findsOneWidget);
     expect(find.widgetWithText(ListTile, 'tag59'), findsOneWidget);
@@ -250,9 +250,7 @@ void main() {
 
   testWidgets('加载失败：页顶横幅 + 重试，重试成功后显示列表', (WidgetTester tester) async {
     final _FailsThenWorksRepo repo = _FailsThenWorksRepo(
-      tags: <Tag>[
-        const Tag(id: 't1', name: '条目A', colorValue: 0xFF2196F3),
-      ],
+      tags: <Tag>[const Tag(id: 't1', name: '条目A', colorValue: 0xFF2196F3)],
       links: <String, Set<String>>{'t1': <String>{}},
     );
     await _pump(tester, repo);

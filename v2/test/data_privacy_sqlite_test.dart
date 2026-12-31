@@ -171,10 +171,10 @@ void main() {
       await out.create(recursive: true);
       final SqliteDataPrivacyController controller =
           SqliteDataPrivacyController(
-        db: env.db,
-        backupDirectory: out,
-        dbPath: env.dbPath,
-      );
+            db: env.db,
+            backupDirectory: out,
+            dbPath: env.dbPath,
+          );
       final ExportResult result = await controller.exportBackup();
 
       expect(result.itemCount, 1);
@@ -260,21 +260,22 @@ void main() {
       expect(row['url'], 'https://www.bilibili.com/video/BV1GJ411x7h7');
 
       // ② 条目↔标签关联：条目的 tags 列 + tags 表。
-      expect(
-        jsonDecode(row['tags'] as String),
-        <String>['摄影', '素材'],
-      );
+      expect(jsonDecode(row['tags'] as String), <String>['摄影', '素材']);
       final List<Map<String, Object?>> tagRows = await env.db.query('tags');
-      expect(tagRows.map((Map<String, Object?> r) => r['name']).toSet(),
-          <String>{'摄影', '素材'});
+      expect(
+        tagRows.map((Map<String, Object?> r) => r['name']).toSet(),
+        <String>{'摄影', '素材'},
+      );
 
       // ③ 条目↔集合关联：集合表 + 关联表。
-      final List<Map<String, Object?>> collectionRows =
-          await env.db.query('collections');
+      final List<Map<String, Object?>> collectionRows = await env.db.query(
+        'collections',
+      );
       expect(collectionRows, hasLength(1));
       expect(collectionRows.first['name'], '素材参考');
-      final List<Map<String, Object?>> linkRows =
-          await env.db.query('collection_items');
+      final List<Map<String, Object?>> linkRows = await env.db.query(
+        'collection_items',
+      );
       expect(linkRows, hasLength(1));
       expect(linkRows.first['item_id'], 'bilibili:BV1GJ411x7h7:favorite');
       expect(linkRows.first['collection_id'], collectionRows.first['id']);
@@ -305,8 +306,9 @@ void main() {
       expect(second.added, 0, reason: '第二次不该新增');
       expect(second.skipped, 1, reason: '第二次应全部跳过');
       // 集合数不变（**没有多出「（导入）」副本**）。
-      final List<Map<String, Object?>> collections =
-          await env.db.query('collections');
+      final List<Map<String, Object?>> collections = await env.db.query(
+        'collections',
+      );
       expect(collections, hasLength(1));
       expect(collections.first['name'], '素材参考');
       final List<Map<String, Object?>> items = await env.db.query('items');
@@ -329,11 +331,13 @@ void main() {
         ],
       );
       await SqliteImportSink(env.db).merge(doc);
-      final List<Map<String, Object?>> collections =
-          await env.db.query('collections');
+      final List<Map<String, Object?>> collections = await env.db.query(
+        'collections',
+      );
       expect(collections, hasLength(2));
-      final Set<String> names =
-          collections.map((Map<String, Object?> r) => '${r['name']}').toSet();
+      final Set<String> names = collections
+          .map((Map<String, Object?> r) => '${r['name']}')
+          .toSet();
       expect(names, containsAll(<String>['素材参考', '素材参考（导入）']));
 
       await env.dispose();
@@ -365,13 +369,17 @@ void main() {
     test('E6：条目缺必填字段 → 拒绝', () async {
       final Map<String, Object?> item = _item()..remove('title');
       await expectRejected(
-          _backup(items: <Map<String, Object?>>[item]), '第 1 条缺少「title」');
+        _backup(items: <Map<String, Object?>>[item]),
+        '第 1 条缺少「title」',
+      );
     });
 
     test('E7：字段类型错（枚举越界）→ 拒绝', () async {
       final Map<String, Object?> item = _item()..['status'] = 'maybe';
       await expectRejected(
-          _backup(items: <Map<String, Object?>>[item]), '第 1 条的「status」格式不对');
+        _backup(items: <Map<String, Object?>>[item]),
+        '第 1 条的「status」格式不对',
+      );
     });
 
     test('E9：文件内重复 id → 拒绝', () async {
@@ -383,9 +391,11 @@ void main() {
 
     test('E10：集合关联指向不存在的条目 → 拒绝', () async {
       await expectRejected(
-        _backup(collectionItems: <Map<String, Object?>>[
-          <String, Object?>{'collection': '素材参考', 'item': '不存在的条目'},
-        ]),
+        _backup(
+          collectionItems: <Map<String, Object?>>[
+            <String, Object?>{'collection': '素材参考', 'item': '不存在的条目'},
+          ],
+        ),
         '集合关联里有找不到的条目',
       );
     });
@@ -439,10 +449,10 @@ void main() {
       await out.create(recursive: true);
       final SqliteDataPrivacyController controller =
           SqliteDataPrivacyController(
-        db: env.db,
-        backupDirectory: out,
-        dbPath: env.dbPath,
-      );
+            db: env.db,
+            backupDirectory: out,
+            dbPath: env.dbPath,
+          );
 
       // ① 导出。
       final ExportResult exported = await controller.exportBackup();
@@ -464,9 +474,11 @@ void main() {
       expect(expectedLink['collection'], '素材参考');
 
       // ② 删一条（连带它的关联）。
-      await env.db.rawDelete('items',
-          where: 'id = ?',
-          whereArgs: <Object?>['bilibili:BV1GJ411x7h7:favorite']);
+      await env.db.rawDelete(
+        'items',
+        where: 'id = ?',
+        whereArgs: <Object?>['bilibili:BV1GJ411x7h7:favorite'],
+      );
       await env.db.rawDelete('collection_items');
       expect(await _count(env.db, 'items'), 0);
 
@@ -510,12 +522,14 @@ void main() {
         reason: '条目↔标签关联应与导出侧一致',
       );
       // 集合归属与导出侧一致。
-      final List<Map<String, Object?>> links =
-          await env.db.query('collection_items');
+      final List<Map<String, Object?>> links = await env.db.query(
+        'collection_items',
+      );
       expect(links, hasLength(1));
       expect(links.first['item_id'], expectedLink['item']);
-      final List<Map<String, Object?>> collections =
-          await env.db.query('collections');
+      final List<Map<String, Object?>> collections = await env.db.query(
+        'collections',
+      );
       expect(collections, hasLength(1));
       expect(collections.first['name'], expectedLink['collection']);
 
@@ -563,10 +577,10 @@ void main() {
 
       final SqliteDataPrivacyController controller =
           SqliteDataPrivacyController(
-        db: env.db,
-        backupDirectory: Directory(p.join(env.dir.path, 'backups')),
-        dbPath: env.dbPath,
-      );
+            db: env.db,
+            backupDirectory: Directory(p.join(env.dir.path, 'backups')),
+            dbPath: env.dbPath,
+          );
       final LibraryStats stats = await controller.loadStats();
       expect(stats.items, 1);
       expect(stats.tags, 1);
@@ -585,10 +599,10 @@ void main() {
       final File backupFile = await _writeBackup(out, _backup());
       final SqliteDataPrivacyController controller =
           SqliteDataPrivacyController(
-        db: env.db,
-        backupDirectory: out,
-        dbPath: env.dbPath,
-      );
+            db: env.db,
+            backupDirectory: out,
+            dbPath: env.dbPath,
+          );
       final ImportSummary summary = await controller.importBackup();
       expect(summary.added, 1);
       expect(controller.lastBackupPath, isNotNull);
@@ -664,7 +678,8 @@ class _StringReader implements FileReader {
 }
 
 Future<int> _count(AppDatabase db, String table) async {
-  final List<Map<String, Object?>> rows =
-      await db.rawQuery('SELECT COUNT(*) AS n FROM $table');
+  final List<Map<String, Object?>> rows = await db.rawQuery(
+    'SELECT COUNT(*) AS n FROM $table',
+  );
   return (rows.first['n'] as int?) ?? 0;
 }

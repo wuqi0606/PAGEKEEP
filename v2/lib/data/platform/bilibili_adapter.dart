@@ -24,6 +24,8 @@ class BilibiliAdapter extends PlatformAdapter {
 
   /// 登录用户的 mid（收藏夹列表端点要它）。
   int? _mid;
+  String? _uname;
+  String? _face;
 
   static const String _referer = 'https://www.bilibili.com/';
   static const String _ua =
@@ -40,10 +42,10 @@ class BilibiliAdapter extends PlatformAdapter {
   List<String> get requiredCookieKeys => const <String>['SESSDATA'];
 
   Map<String, String> get _headers => <String, String>{
-        'Referer': _referer,
-        'User-Agent': _ua,
-        if (cookie.isNotEmpty) 'Cookie': cookie,
-      };
+    'Referer': _referer,
+    'User-Agent': _ua,
+    if (cookie.isNotEmpty) 'Cookie': cookie,
+  };
 
   @override
   Future<LoginStatus> checkLogin() async {
@@ -56,6 +58,11 @@ class BilibiliAdapter extends PlatformAdapter {
     if (code is int) {
       if (code == 0) {
         _mid = _midFrom(body);
+        final Object? data = body?['data'];
+        if (data is Map<String, dynamic>) {
+          _uname = nullIfEmpty(asText(data['uname']));
+          _face = nullIfEmpty(asText(data['face']));
+        }
         return LoginStatus.valid;
       }
       if (code == -101) return LoginStatus.notLoggedIn;
@@ -65,6 +72,21 @@ class BilibiliAdapter extends PlatformAdapter {
     if (response.statusCode == 401) return LoginStatus.notLoggedIn;
     if (response.statusCode == 403) return LoginStatus.riskControl;
     return LoginStatus.networkError;
+  }
+
+  @override
+  Future<PlatformProfile?> fetchProfile() async {
+    if (_mid == null || _uname == null) {
+      await checkLogin();
+    }
+    final int? mid = _mid;
+    if (mid == null) return null;
+    return PlatformProfile(
+      platform: platform,
+      displayName: _uname,
+      avatarUrl: _face,
+      profileUrl: 'https://space.bilibili.com/$mid',
+    );
   }
 
   /// nav 响应里的登录用户 mid。
@@ -96,11 +118,13 @@ class BilibiliAdapter extends PlatformAdapter {
       if (raw is! Map<String, dynamic>) continue;
       final String id = asText(raw['id']);
       if (id.isEmpty) continue;
-      folders.add(RemoteFolder(
-        id: id,
-        name: asText(raw['title']),
-        count: (raw['media_count'] as int?) ?? 0,
-      ));
+      folders.add(
+        RemoteFolder(
+          id: id,
+          name: asText(raw['title']),
+          count: (raw['media_count'] as int?) ?? 0,
+        ),
+      );
     }
     return folders;
   }
@@ -162,8 +186,9 @@ class BilibiliAdapter extends PlatformAdapter {
       summary: nullIfEmpty(asText(raw['intro'])),
       coverUrl: nullIfEmpty(asText(raw['cover'])),
       authorName: nullIfEmpty(asText(upper['name'])),
-      authorUrl:
-          mid == null ? null : 'https://space.bilibili.com/${asText(mid)}',
+      authorUrl: mid == null
+          ? null
+          : 'https://space.bilibili.com/${asText(mid)}',
       collectedAt: formatPlatformTime(favTime),
       timeConfidence: favTime == null ? 'unknown' : 'exact',
       sourceFolderId: folder.id,

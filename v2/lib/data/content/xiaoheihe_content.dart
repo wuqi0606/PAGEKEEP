@@ -24,8 +24,8 @@ class XiaoheiheContentClient {
     required this.cookie,
     DateTime Function()? clock,
     String Function()? nonceFactory,
-  })  : _clock = clock ?? DateTime.now,
-        _nonceFactory = nonceFactory ?? XiaoheiheSigner.randomNonce;
+  }) : _clock = clock ?? DateTime.now,
+       _nonceFactory = nonceFactory ?? XiaoheiheSigner.randomNonce;
 
   final HttpTransport transport;
   final String cookie;
@@ -51,11 +51,11 @@ class XiaoheiheContentClient {
   }
 
   Map<String, String> get _headers => <String, String>{
-        'Accept': 'application/json',
-        'Referer': _referer,
-        'User-Agent': _ua,
-        if (cookie.isNotEmpty) 'Cookie': cookie,
-      };
+    'Accept': 'application/json',
+    'Referer': _referer,
+    'User-Agent': _ua,
+    if (cookie.isNotEmpty) 'Cookie': cookie,
+  };
 
   Uri _signedUri(String path, Map<String, String> extra) {
     final int timestamp = _clock().millisecondsSinceEpoch ~/ 1000;
@@ -87,10 +87,9 @@ class XiaoheiheContentClient {
     if (cookie.trim().isEmpty) {
       throw const ContentException(ContentFailureKind.authRequired);
     }
-    final Uri url = _signedUri(
-      '/bbs/app/link/tree',
-      <String, String>{'link_id': target.nativeId},
-    );
+    final Uri url = _signedUri('/bbs/app/link/tree', <String, String>{
+      'link_id': target.nativeId,
+    });
     HttpTextResponse response;
     try {
       response = await transport.get(url, headers: _headers);
@@ -114,7 +113,9 @@ class XiaoheiheContentClient {
       throw const ContentException(ContentFailureKind.empty);
     }
     final String status = asText(body['status']).toLowerCase();
-    final String message = asText(body['msg'] ?? body['message'] ?? body['error']);
+    final String message = asText(
+      body['msg'] ?? body['message'] ?? body['error'],
+    );
     if (status == 'login') {
       throw const ContentException(ContentFailureKind.authRequired);
     }
@@ -148,14 +149,13 @@ class XiaoheiheContentClient {
   }
 
   ContentDocument _parseLink(ContentTarget target, Map<String, dynamic> link) {
-    final String title = firstNonEmptyText(<Object?>[
-          link['title'],
-          target.fallbackTitle,
-        ]) ??
-        '';
+    final String title =
+        firstNonEmptyText(<Object?>[link['title'], target.fallbackTitle]) ?? '';
     final String description = asText(link['description']).trim();
     final List<ContentBlock> blocks = _parseBlocks(link['text']);
-    final String summary = description.isEmpty ? target.fallbackSummary.trim() : description;
+    final String summary = description.isEmpty
+        ? target.fallbackSummary.trim()
+        : description;
     final String status = blocks.isEmpty ? 'summary_only' : 'full';
     final List<ContentBlock> finalBlocks = blocks.isNotEmpty
         ? blocks
@@ -201,10 +201,7 @@ class XiaoheiheContentClient {
         }
         if (decoded is String) {
           if (decoded.trim().isNotEmpty) {
-            rawBlocks.add(<String, dynamic>{
-              'type': 'html',
-              'text': decoded,
-            });
+            rawBlocks.add(<String, dynamic>{'type': 'html', 'text': decoded});
           }
         } else if (decoded is List) {
           for (final Object? item in decoded) {
@@ -234,19 +231,25 @@ class XiaoheiheContentClient {
       } else if (type == 'text') {
         final String text = asText(block['text']).trim();
         if (text.isNotEmpty) {
-          htmlBlocks.add(ParagraphBlock(<ContentSpan>[ContentSpan(text: text)]));
+          htmlBlocks.add(
+            ParagraphBlock(<ContentSpan>[ContentSpan(text: text)]),
+          );
         }
       } else if (type == 'img') {
         final String url = asText(block['url'] ?? block['src']).trim();
         if (url.isEmpty) continue;
-        imageBlocks.add(ImageBlock(
-          url: url,
-          width: _intValue(block['width'])?.toDouble(),
-          height: _intValue(block['height'])?.toDouble(),
-        ));
+        imageBlocks.add(
+          ImageBlock(
+            url: url,
+            width: _intValue(block['width'])?.toDouble(),
+            height: _intValue(block['height'])?.toDouble(),
+          ),
+        );
       }
     }
-    final bool htmlHasImages = htmlBlocks.any((ContentBlock b) => b is ImageBlock);
+    final bool htmlHasImages = htmlBlocks.any(
+      (ContentBlock b) => b is ImageBlock,
+    );
     if (htmlHasImages) return htmlBlocks;
     return <ContentBlock>[...htmlBlocks, ...imageBlocks];
   }
@@ -256,7 +259,8 @@ class XiaoheiheContentClient {
     final Map<String, dynamic> user = rawUser is Map
         ? Map<String, dynamic>.from(rawUser)
         : const <String, dynamic>{};
-    final String name = firstNonEmptyText(<Object?>[
+    final String name =
+        firstNonEmptyText(<Object?>[
           user['username'],
           user['nickname'],
           user['name'],
@@ -270,13 +274,15 @@ class XiaoheiheContentClient {
       user['avatar_url_256'],
       user['avatar_url_template'],
     ]);
-    final String headline = firstNonEmptyText(<Object?>[
+    final String headline =
+        firstNonEmptyText(<Object?>[
           user['description'],
           user['bio'],
           user['sign'],
         ]) ??
         '';
-    final String userId = firstNonEmptyText(<Object?>[
+    final String userId =
+        firstNonEmptyText(<Object?>[
           user['heybox_id'],
           user['userid'],
           link['link_user_id'],
@@ -309,10 +315,10 @@ class XiaoheiheContentService implements ContentSource {
     String? cookieOverride,
     DateTime Function()? clock,
     String Function()? nonceFactory,
-  })  : _transport = transport ?? const RealHttpTransport(),
-        _cookieOverride = cookieOverride,
-        _clock = clock,
-        _nonceFactory = nonceFactory;
+  }) : _transport = transport ?? const RealHttpTransport(),
+       _cookieOverride = cookieOverride,
+       _clock = clock,
+       _nonceFactory = nonceFactory;
 
   final ContentCache cache;
   final CredentialStore? credentials;

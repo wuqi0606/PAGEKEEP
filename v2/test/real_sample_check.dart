@@ -143,11 +143,7 @@ Map<String, Object?> _rawFields(Map<String, dynamic> raw, bool isBilibili) {
 ///
 /// 平台没给标题时，写入层按 #179 §6 补占位标题，所以库里是占位值而不是空串——
 /// 这条要单独说明，不能混进「标题不一致」里。
-String _titleVerdict(
-  Object? rawTitle,
-  Object? mappedTitle,
-  Object? dbTitle,
-) {
+String _titleVerdict(Object? rawTitle, Object? mappedTitle, Object? dbTitle) {
   final String raw = '${rawTitle ?? ''}';
   if (raw.isEmpty) {
     return dbTitle == placeholderTitle
@@ -163,8 +159,9 @@ void main() {
   test('真实凭证抽样核对：B站 + 知乎（平台原始 → 映射 → 库里读回）', () async {
     // ── B 站 ────────────────────────────────────────────────────────
     final String biliCookie = readCookie('bilibili');
-    final RecordingTransport biliRecord =
-        RecordingTransport(const RealHttpTransport());
+    final RecordingTransport biliRecord = RecordingTransport(
+      const RealHttpTransport(),
+    );
     final BilibiliAdapter biliAdapter = BilibiliAdapter(
       transport: biliRecord,
       cookie: biliCookie,
@@ -182,29 +179,34 @@ void main() {
     print('FOLDERS_COUNT  ${folders.length}');
     for (final RemoteFolder folder in folders) {
       print(
-          '  FOLDER id=${folder.id} name=${folder.name} count=${folder.count}');
+        '  FOLDER id=${folder.id} name=${folder.name} count=${folder.count}',
+      );
     }
     final RemoteFolder picked = folders.firstWhere(
       (RemoteFolder f) => f.name == '默认收藏夹',
       orElse: () => folders.first,
     );
     print(
-        'PICK_FOLDER    id=${picked.id} name=${picked.name} count=${picked.count}');
+      'PICK_FOLDER    id=${picked.id} name=${picked.name} count=${picked.count}',
+    );
 
     final FetchPage page1 = await biliAdapter.fetchPage(picked, 1);
     print('PAGE1_ITEMS    ${page1.items.length}');
 
     // 从录到的原始报文里取三条做对照。
     final List<String> biliBodies = biliRecord.captured.entries
-        .where((MapEntry<String, String> e) =>
-            e.key.contains('/x/v3/fav/resource/list'))
+        .where(
+          (MapEntry<String, String> e) =>
+              e.key.contains('/x/v3/fav/resource/list'),
+        )
         .map((MapEntry<String, String> e) => e.value)
         .toList();
     final Map<String, dynamic> biliRawBody =
         jsonDecode(biliBodies.first) as Map<String, dynamic>;
-    final List<Map<String, dynamic>> rawMedias = ((biliRawBody['data']
-            as Map<String, dynamic>)['medias'] as List<dynamic>)
-        .cast<Map<String, dynamic>>();
+    final List<Map<String, dynamic>> rawMedias =
+        ((biliRawBody['data'] as Map<String, dynamic>)['medias']
+                as List<dynamic>)
+            .cast<Map<String, dynamic>>();
 
     // ── 跑真实写入管线（回放已录到的报文，不再打平台）────────────────
     final AppDatabase db = await _openTempDb();
@@ -214,34 +216,33 @@ void main() {
     final SyncBatch batch1 = await SyncPipeline(store: store).run(
       sources: <SyncSource>[
         SyncSource(
-          adapter: BilibiliAdapter(
-            transport: biliReplay,
-            cookie: biliCookie,
-          ),
+          adapter: BilibiliAdapter(transport: biliReplay, cookie: biliCookie),
           folder: picked,
         ),
       ],
     );
-    print('BATCH1         fetched=${batch1.fetched} added=${batch1.added} '
-        'updated=${batch1.updated} skipped=${batch1.skipped} failed=${batch1.failed} '
-        'status=${batch1.status.name}');
+    print(
+      'BATCH1         fetched=${batch1.fetched} added=${batch1.added} '
+      'updated=${batch1.updated} skipped=${batch1.skipped} failed=${batch1.failed} '
+      'status=${batch1.status.name}',
+    );
 
-    final SyncBatch batch2 = await SyncPipeline(
-      store: store,
-      incrementalStopPages: 999,
-    ).run(
-      sources: <SyncSource>[
-        SyncSource(
-          adapter: BilibiliAdapter(
-            transport: biliReplay,
-            cookie: biliCookie,
-          ),
-          folder: picked,
-        ),
-      ],
+    final SyncBatch batch2 =
+        await SyncPipeline(store: store, incrementalStopPages: 999).run(
+          sources: <SyncSource>[
+            SyncSource(
+              adapter: BilibiliAdapter(
+                transport: biliReplay,
+                cookie: biliCookie,
+              ),
+              folder: picked,
+            ),
+          ],
+        );
+    print(
+      'BATCH2         fetched=${batch2.fetched} added=${batch2.added} '
+      'updated=${batch2.updated} skipped=${batch2.skipped} failed=${batch2.failed}',
     );
-    print('BATCH2         fetched=${batch2.fetched} added=${batch2.added} '
-        'updated=${batch2.updated} skipped=${batch2.skipped} failed=${batch2.failed}');
 
     final List<Map<String, Object?>> dbRows = await db.query(
       'items',
@@ -271,16 +272,18 @@ void main() {
       print('  DB_AUTHOR      ${row?['authorName']}');
       print('  DB_COLLECTED   ${row?['collectedAt']}');
       print(
-          '  MATCH title=${_titleVerdict(rawFields['title'], mapped.title, row?['title'])} '
-          'author=${row?['authorName'] == mapped.authorName} '
-          'collectedAt=${row?['collectedAt'] == mapped.collectedAt}');
+        '  MATCH title=${_titleVerdict(rawFields['title'], mapped.title, row?['title'])} '
+        'author=${row?['authorName'] == mapped.authorName} '
+        'collectedAt=${row?['collectedAt'] == mapped.collectedAt}',
+      );
     }
     await db.close();
 
     // ── 知乎 ────────────────────────────────────────────────────────
     final String zhihuCookie = readCookie('zhihu');
-    final RecordingTransport zhihuRecord =
-        RecordingTransport(const RealHttpTransport());
+    final RecordingTransport zhihuRecord = RecordingTransport(
+      const RealHttpTransport(),
+    );
     final ZhihuAdapter zhihuAdapter = ZhihuAdapter(
       transport: zhihuRecord,
       cookie: zhihuCookie,
@@ -296,22 +299,26 @@ void main() {
     print('FOLDERS_COUNT  ${zhihuFolders.length}');
     for (final RemoteFolder folder in zhihuFolders) {
       print(
-          '  FOLDER id=${folder.id} name=${folder.name} count=${folder.count}');
+        '  FOLDER id=${folder.id} name=${folder.name} count=${folder.count}',
+      );
     }
     final RemoteFolder zhihuPicked = zhihuFolders.first;
     final FetchPage zhihuPage = await zhihuAdapter.fetchPage(zhihuPicked, 1);
     print('PAGE1_ITEMS    ${zhihuPage.items.length}');
 
     final List<String> zhihuBodies = zhihuRecord.captured.entries
-        .where((MapEntry<String, String> e) =>
-            e.key.contains('/api/v4/collections/') && e.key.contains('/items'))
+        .where(
+          (MapEntry<String, String> e) =>
+              e.key.contains('/api/v4/collections/') &&
+              e.key.contains('/items'),
+        )
         .map((MapEntry<String, String> e) => e.value)
         .toList();
     final List<Map<String, dynamic>> zhihuRawItems = zhihuBodies.isEmpty
         ? <Map<String, dynamic>>[]
         : ((jsonDecode(zhihuBodies.first) as Map<String, dynamic>)['data']
-                as List<dynamic>)
-            .cast<Map<String, dynamic>>();
+                  as List<dynamic>)
+              .cast<Map<String, dynamic>>();
 
     final AppDatabase zhihuDb = await _openTempDb();
     final SqliteSyncItemStore zhihuStore = SqliteSyncItemStore(zhihuDb);
@@ -319,18 +326,16 @@ void main() {
     final SyncBatch zhihuBatch = await SyncPipeline(store: zhihuStore).run(
       sources: <SyncSource>[
         SyncSource(
-          adapter: ZhihuAdapter(
-            transport: zhihuReplay,
-            cookie: zhihuCookie,
-          ),
+          adapter: ZhihuAdapter(transport: zhihuReplay, cookie: zhihuCookie),
           folder: zhihuPicked,
         ),
       ],
     );
     print(
-        'BATCH1         fetched=${zhihuBatch.fetched} added=${zhihuBatch.added} '
-        'updated=${zhihuBatch.updated} skipped=${zhihuBatch.skipped} '
-        'failed=${zhihuBatch.failed} status=${zhihuBatch.status.name}');
+      'BATCH1         fetched=${zhihuBatch.fetched} added=${zhihuBatch.added} '
+      'updated=${zhihuBatch.updated} skipped=${zhihuBatch.skipped} '
+      'failed=${zhihuBatch.failed} status=${zhihuBatch.status.name}',
+    );
 
     final List<Map<String, Object?>> zhihuRows = await zhihuDb.query(
       'items',
@@ -358,9 +363,10 @@ void main() {
       print('  DB_AUTHOR      ${row?['authorName']}');
       print('  DB_COLLECTED   ${row?['collectedAt']}');
       print(
-          '  MATCH title=${_titleVerdict(rawFields['title'], mapped.title, row?['title'])} '
-          'author=${row?['authorName'] == mapped.authorName} '
-          'collectedAt=${row?['collectedAt'] == mapped.collectedAt}');
+        '  MATCH title=${_titleVerdict(rawFields['title'], mapped.title, row?['title'])} '
+        'author=${row?['authorName'] == mapped.authorName} '
+        'collectedAt=${row?['collectedAt'] == mapped.collectedAt}',
+      );
     }
     await zhihuDb.close();
 

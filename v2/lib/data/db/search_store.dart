@@ -66,11 +66,15 @@ Future<SearchOutcome> searchItems(AppDatabase db, String rawKeyword) async {
       if (source == 'tags') {
         // 标签：逐个元素比，而不是比 `["甲","乙"]` 这整串 JSON。
         // 整串比会让「甲」「乙」这种跨引号边界的词误命中。
-        parts.add('EXISTS (SELECT 1 FROM json_each(s.tags) AS t '
-            "WHERE t.value LIKE ? COLLATE NOCASE ESCAPE '\\')");
+        parts.add(
+          'EXISTS (SELECT 1 FROM json_each(s.tags) AS t '
+          "WHERE t.value LIKE ? COLLATE NOCASE ESCAPE '\\')",
+        );
       } else if (source.startsWith('platform')) {
-        parts.add("${_platformLabelCase('platform')} "
-            "LIKE ? COLLATE NOCASE ESCAPE '\\'");
+        parts.add(
+          "${_platformLabelCase('platform')} "
+          "LIKE ? COLLATE NOCASE ESCAPE '\\'",
+        );
       } else {
         parts.add("$source LIKE ? COLLATE NOCASE ESCAPE '\\'");
       }
@@ -90,40 +94,47 @@ Future<SearchOutcome> searchItems(AppDatabase db, String rawKeyword) async {
   const String wholeTable = '(SELECT *, rowid AS _seq FROM items) AS s';
 
   // ① 扫描上限内的命中数（前 searchScanLimit 行里数出来）。
-  final List<QueryRow> countRows = await db.customSelect(
-    'SELECT COUNT(*) AS n FROM $scanned WHERE $where',
-    variables: <Variable<Object>>[
-      const Variable<int>(searchScanLimit),
-      ...likeArgs,
-    ],
-  ).get();
+  final List<QueryRow> countRows = await db
+      .customSelect(
+        'SELECT COUNT(*) AS n FROM $scanned WHERE $where',
+        variables: <Variable<Object>>[
+          const Variable<int>(searchScanLimit),
+          ...likeArgs,
+        ],
+      )
+      .get();
   final int totalCount = countRows.first.read<int>('n');
 
   // 外层按 `_seq` 排序再取前 searchResultLimit 行：内层排序不保证透到外层。
-  final List<QueryRow> rows = await db.customSelect(
-    'SELECT * FROM $scanned WHERE $where ORDER BY _seq LIMIT ?',
-    variables: <Variable<Object>>[
-      const Variable<int>(searchScanLimit),
-      ...likeArgs,
-      const Variable<int>(searchResultLimit),
-    ],
-  ).get();
+  final List<QueryRow> rows = await db
+      .customSelect(
+        'SELECT * FROM $scanned WHERE $where ORDER BY _seq LIMIT ?',
+        variables: <Variable<Object>>[
+          const Variable<int>(searchScanLimit),
+          ...likeArgs,
+          const Variable<int>(searchResultLimit),
+        ],
+      )
+      .get();
 
   // ② 全表命中数（**不设扫描上限**）——用来判断「扫描有没有真的漏掉命中」。
   //
   // 扫描上限真正生效 ⇔ 有命中被挡在扫描上限之外，即「全表命中数 > 前 N 行内
   // 命中数」。**不能判「库里总行数 > 扫描上限」**：那样库里条目一多、结果其实
   // 是完整的，也会冒出「结果可能不完整」（#230 的口径是「只在真触到上限时出现」）。
-  final List<QueryRow> fullRows = await db.customSelect(
-    'SELECT COUNT(*) AS n FROM $wholeTable WHERE $where',
-    variables: likeArgs,
-  ).get();
+  final List<QueryRow> fullRows = await db
+      .customSelect(
+        'SELECT COUNT(*) AS n FROM $wholeTable WHERE $where',
+        variables: likeArgs,
+      )
+      .get();
   final int fullCount = fullRows.first.read<int>('n');
   final bool truncatedByScanLimit = fullCount > totalCount;
 
   final List<FavEntry> entries = rows
-      .map((QueryRow row) =>
-          favEntryFromRow(Map<String, Object?>.from(row.data)))
+      .map(
+        (QueryRow row) => favEntryFromRow(Map<String, Object?>.from(row.data)),
+      )
       .toList();
   return SearchOutcome(
     entries: entries,
@@ -170,9 +181,7 @@ String _platformLabelCase(String column) {
   String quoted(String value) => "'${value.replaceAll("'", "''")}'";
   final StringBuffer buffer = StringBuffer('CASE $column');
   for (final MapEntry<String, String> entry in platformLabels.entries) {
-    buffer.write(
-      ' WHEN ${quoted(entry.key)} THEN ${quoted(entry.value)}',
-    );
+    buffer.write(' WHEN ${quoted(entry.key)} THEN ${quoted(entry.value)}');
   }
   buffer.write(' ELSE $column END');
   return buffer.toString();

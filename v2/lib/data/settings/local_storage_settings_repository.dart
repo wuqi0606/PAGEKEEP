@@ -1,11 +1,14 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
 import 'package:bookmarkhub_android/domain/settings/storage_settings.dart';
 
 /// 本机存储位置设置：当前只支持固定位置（D5：不提供迁移），
 /// 重新检测时真实检查目录是否可写。
 class LocalStorageSettingsRepository implements StorageSettingsRepository {
-  LocalStorageSettingsRepository(this.currentPath);
+  /// 传入数据库文件路径；对外展示与检测的是其所在目录。
+  LocalStorageSettingsRepository(String databasePath)
+    : currentPath = p.dirname(databasePath);
 
   @override
   final String currentPath;

@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 主题偏好的本机存储键（《V2.0.10-暗色模式与主题切换规格》§1.3）。

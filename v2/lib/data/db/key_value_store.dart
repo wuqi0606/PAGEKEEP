@@ -16,16 +16,19 @@ class SqliteKeyValueStore implements KeyValueStore {
 
   @override
   Future<String?> read(String key) async {
-    final SettingRow? row = await (db.select(db.settings)
-          ..where((Settings t) => t.key.equals(key))
-          ..limit(1))
-        .getSingleOrNull();
+    final SettingRow? row =
+        await (db.select(db.settings)
+              ..where((Settings t) => t.key.equals(key))
+              ..limit(1))
+            .getSingleOrNull();
     return row?.value;
   }
 
   @override
   Future<void> write(String key, String value) async {
-    await db.into(db.settings).insert(
+    await db
+        .into(db.settings)
+        .insert(
           SettingsCompanion(
             key: Value<String>(key),
             value: Value<String>(value),

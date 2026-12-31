@@ -25,9 +25,9 @@ class XiaoheiheAdapter extends PlatformAdapter {
     bool? isAndroid,
     DateTime Function()? clock,
     String Function()? nonceFactory,
-  })  : isAndroid = isAndroid ?? Platform.isAndroid,
-        _clock = clock ?? DateTime.now,
-        _nonceFactory = nonceFactory ?? XiaoheiheSigner.randomNonce;
+  }) : isAndroid = isAndroid ?? Platform.isAndroid,
+       _clock = clock ?? DateTime.now,
+       _nonceFactory = nonceFactory ?? XiaoheiheSigner.randomNonce;
 
   final HttpTransport transport;
   final String cookie;
@@ -78,11 +78,11 @@ class XiaoheiheAdapter extends PlatformAdapter {
   }
 
   Map<String, String> get _headers => <String, String>{
-        'Accept': 'application/json',
-        'Referer': _referer,
-        'User-Agent': _ua,
-        if (cookie.isNotEmpty) 'Cookie': cookie,
-      };
+    'Accept': 'application/json',
+    'Referer': _referer,
+    'User-Agent': _ua,
+    if (cookie.isNotEmpty) 'Cookie': cookie,
+  };
 
   /// 组装带基础环境参数与现算签名的小黑盒接口 URL。
   Uri signedUri(String path, Map<String, String> extra) {
@@ -123,16 +123,63 @@ class XiaoheiheAdapter extends PlatformAdapter {
   }
 
   @override
+  Future<PlatformProfile?> fetchProfile() async {
+    final String heyboxId = _heyboxId;
+    if (heyboxId.isEmpty) return null;
+    String? displayName;
+    String? avatarUrl;
+
+    Map<String, dynamic>? detail;
+    final HttpTextResponse? profileResponse = await _getSigned(
+      '/bbs/app/profile/user/profile',
+      <String, String>{'userid': heyboxId},
+    );
+    if (profileResponse != null) {
+      final Map<String, dynamic>? body = decodeObject(profileResponse.body);
+      final Object? result = body?['result'];
+      if (result is Map<String, dynamic>) {
+        final Object? detailRaw = result['account_detail'];
+        if (detailRaw is Map<String, dynamic>) detail = detailRaw;
+      }
+    }
+    if (detail == null) {
+      final HttpTextResponse? accountResponse = await _getSigned(
+        '/account/info/',
+        const <String, String>{},
+      );
+      if (accountResponse != null) {
+        final Map<String, dynamic>? body = decodeObject(accountResponse.body);
+        final Object? result = body?['result'];
+        if (result is Map<String, dynamic>) {
+          final Object? detailRaw = result['account_detail'];
+          detail = detailRaw is Map<String, dynamic> ? detailRaw : result;
+        }
+      }
+    }
+    if (detail != null) {
+      displayName =
+          nullIfEmpty(asText(detail['username'])) ??
+          nullIfEmpty(asText(detail['name']));
+      avatarUrl =
+          nullIfEmpty(asText(detail['avatar'])) ??
+          nullIfEmpty(asText(detail['avartar']));
+    }
+    return PlatformProfile(
+      platform: platform,
+      displayName: displayName,
+      avatarUrl: avatarUrl,
+      profileUrl:
+          'https://www.xiaoheihe.cn/bbs/user_profile_share?user_id=$heyboxId',
+    );
+  }
+
+  @override
   Future<LoginStatus> checkLogin() async {
     final String heyboxId = _heyboxId;
     if (heyboxId.isEmpty) return LoginStatus.notLoggedIn;
     final HttpTextResponse? response = await _getSigned(
       '/bbs/web/profile/favours',
-      <String, String>{
-        'userid': heyboxId,
-        'limit': '1',
-        'offset': '0',
-      },
+      <String, String>{'userid': heyboxId, 'limit': '1', 'offset': '0'},
     );
     if (response == null) return LoginStatus.networkError;
     if (response.statusCode == 401) return LoginStatus.notLoggedIn;
@@ -140,11 +187,15 @@ class XiaoheiheAdapter extends PlatformAdapter {
     final Map<String, dynamic>? body = decodeObject(response.body);
     if (body == null) return LoginStatus.networkError;
     final String status = asText(body['status']).toLowerCase();
-    final String message = asText(body['msg'] ?? body['message'] ?? body['error']);
+    final String message = asText(
+      body['msg'] ?? body['message'] ?? body['error'],
+    );
     if (status == 'ok') return LoginStatus.valid;
     if (status == 'login') return LoginStatus.notLoggedIn;
-    if (status == 'show_captcha' || status == 'captcha' ||
-        message.contains('验证码') || message.contains('人机')) {
+    if (status == 'show_captcha' ||
+        status == 'captcha' ||
+        message.contains('验证码') ||
+        message.contains('人机')) {
       return LoginStatus.riskControl;
     }
     if (message.contains('登录')) return LoginStatus.notLoggedIn;
@@ -159,11 +210,7 @@ class XiaoheiheAdapter extends PlatformAdapter {
     if (heyboxId.isEmpty) return const <RemoteFolder>[];
     final HttpTextResponse? response = await _getSigned(
       '/bbs/web/profile/favours',
-      <String, String>{
-        'userid': heyboxId,
-        'limit': '1',
-        'offset': '0',
-      },
+      <String, String>{'userid': heyboxId, 'limit': '1', 'offset': '0'},
     );
     if (response == null) return const <RemoteFolder>[];
     final Map<String, dynamic>? body = decodeObject(response.body);
@@ -202,12 +249,16 @@ class XiaoheiheAdapter extends PlatformAdapter {
       return const FetchPage(items: <PlatformItem>[]);
     }
     final Object? rawResult = body['result'];
-    final Map<String, dynamic> result =
-        rawResult is Map<String, dynamic> ? rawResult : const <String, dynamic>{};
+    final Map<String, dynamic> result = rawResult is Map<String, dynamic>
+        ? rawResult
+        : const <String, dynamic>{};
     final List<Object?> rawList = rawResult is List<Object?>
         ? rawResult
         : decodeList(
-            result['links'] ?? result['list'] ?? result['items'] ?? result['moments'],
+            result['links'] ??
+                result['list'] ??
+                result['items'] ??
+                result['moments'],
           );
     final List<PlatformItem> items = <PlatformItem>[];
     for (final Object? raw in rawList) {
@@ -216,8 +267,9 @@ class XiaoheiheAdapter extends PlatformAdapter {
       if (item != null) items.add(item);
     }
     final int totalPage = _readTotalPage(body);
-    final bool hasMore =
-        totalPage > 0 ? page < totalPage : rawList.length >= pageSize;
+    final bool hasMore = totalPage > 0
+        ? page < totalPage
+        : rawList.length >= pageSize;
     return FetchPage(items: items, hasMore: hasMore);
   }
 
@@ -235,14 +287,16 @@ class XiaoheiheAdapter extends PlatformAdapter {
     ]);
     if (linkId.isEmpty) return null;
 
-    final String description = _plainText(_firstText(<Object?>[
-      raw['description'],
-      raw['desc'],
-      link['description'],
-      link['desc'],
-      raw['text'],
-      link['text'],
-    ]));
+    final String description = _plainText(
+      _firstText(<Object?>[
+        raw['description'],
+        raw['desc'],
+        link['description'],
+        link['desc'],
+        raw['text'],
+        link['text'],
+      ]),
+    );
     final String rawTitle = _firstText(<Object?>[raw['title'], link['title']]);
     final String title = _truncate(
       rawTitle.isNotEmpty ? rawTitle : description,
@@ -331,7 +385,8 @@ class XiaoheiheAdapter extends PlatformAdapter {
       collectedAt: formatPlatformTime(
         raw['create_at'] ?? raw['created_at'] ?? raw['time'],
       ),
-      timeConfidence: (raw['create_at'] ?? raw['created_at'] ?? raw['time']) == null
+      timeConfidence:
+          (raw['create_at'] ?? raw['created_at'] ?? raw['time']) == null
           ? 'unknown'
           : 'exact',
       sourceFolderId: folder.id,
@@ -345,8 +400,7 @@ class XiaoheiheAdapter extends PlatformAdapter {
         'publishTime': raw['create_at'] ?? raw['created_at'] ?? raw['time'],
         'awardCount': raw['link_award_num'] ?? raw['up'] ?? raw['support_num'],
         'commentCount': raw['comment_num'] ?? raw['reply_num'],
-        'imageCount':
-            thumbs.length > imgs.length ? thumbs.length : imgs.length,
+        'imageCount': thumbs.length > imgs.length ? thumbs.length : imgs.length,
       },
     );
   }
@@ -408,7 +462,10 @@ class XiaoheiheAdapter extends PlatformAdapter {
       final String text = html_parser.parseFragment(raw).text ?? '';
       return text.replaceAll(RegExp(r'\s+'), ' ').trim();
     } catch (_) {
-      return raw.replaceAll(RegExp(r'<[^>]+>'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+      return raw
+          .replaceAll(RegExp(r'<[^>]+>'), ' ')
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
     }
   }
 

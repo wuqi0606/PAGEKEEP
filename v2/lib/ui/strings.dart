@@ -21,7 +21,8 @@ const String searchPlaceholder = '搜索标题、正文、作者、备注、标�
 const String navInbox = '收藏箱';
 
 /// 应用英文名（侧栏主标、关于页使用）。
-const String appName = 'BookmarkHub';
+const String appName = '藏页';
+const String appNameEn = 'PAGEKEEP';
 
 /// 侧栏品牌副标。
 const String brandTagline = '收藏聚合工具';
@@ -240,12 +241,14 @@ const String themeModeDarkLabel = '深色';
 
 const String aboutVersionLine = '版本 2.0.10（工程批）';
 
-const String guideBody = '1. 到「同步单元」新建单元，选择平台与收藏夹。\n'
+const String guideBody =
+    '1. 到「同步单元」新建单元，选择平台与收藏夹。\n'
     '2. 回到「收藏箱」，点同步状态或下拉等待同步完成。\n'
     '3. 点击任意条目查看详情；标题不准可点「重命名」。\n'
     '4. 其他平台用「添加链接」手动收进收藏箱。';
 
-const String faqBody = '问：为什么有些平台不能自动同步？\n'
+const String faqBody =
+    '问：为什么有些平台不能自动同步？\n'
     '答：本轮只接入了 B 站与知乎的登录态；其余平台用「添加链接」手动收藏。\n\n'
     '问：删除的收藏还能找回吗？\n'
     '答：会先进入回收站，保留 30 天，可在「设置 → 回收站」恢复。\n\n'

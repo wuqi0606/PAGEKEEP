@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_icons.dart';
 
 import 'package:bookmarkhub_android/domain/entries/entry.dart';
 import 'package:bookmarkhub_android/domain/sync/sync_unit.dart';
@@ -14,9 +16,10 @@ class _FakeRepo implements SyncUnitRepository {
     List<SyncUnit>? units,
     this.folderResults = const <SyncPlatform, FolderLoadResult>{},
     List<SaveUnitsResult>? saveResults,
-  })  : units = List<SyncUnit>.of(units ?? <SyncUnit>[]),
-        saveResults =
-            List<SaveUnitsResult>.of(saveResults ?? <SaveUnitsResult>[]);
+  }) : units = List<SyncUnit>.of(units ?? <SyncUnit>[]),
+       saveResults = List<SaveUnitsResult>.of(
+         saveResults ?? <SaveUnitsResult>[],
+       );
 
   List<SyncUnit> units;
   final Map<SyncPlatform, FolderLoadResult> folderResults;
@@ -50,13 +53,15 @@ class _FakeRepo implements SyncUnitRepository {
       return saveResults.removeAt(0);
     }
     final List<SyncUnit> created = drafts
-        .map((UnitDraft draft) => SyncUnit(
-              id: 'u${_nextId++}',
-              platform: draft.platform,
-              folderId: draft.folderId,
-              folderName: draft.folderName,
-              name: draft.name,
-            ))
+        .map(
+          (UnitDraft draft) => SyncUnit(
+            id: 'u${_nextId++}',
+            platform: draft.platform,
+            folderId: draft.folderId,
+            folderName: draft.folderName,
+            name: draft.name,
+          ),
+        )
         .toList();
     units.addAll(created);
     _version++;
@@ -106,22 +111,17 @@ Future<void> _pumpPage(WidgetTester tester, _FakeRepo repo) async {
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    MaterialApp(
+    FluentApp(
       key: UniqueKey(),
-      theme: ThemeData(useMaterial3: true),
-      home: SyncUnitsPage(
-        key: ValueKey<Object>(repo),
-        repository: repo,
-      ),
+      theme: buildFluentLightTheme(),
+      home: SyncUnitsPage(key: ValueKey<Object>(repo), repository: repo),
     ),
   );
   await tester.pumpAndSettle();
 }
 
-Finder _dialogText(String text) => find.descendant(
-      of: find.byType(AlertDialog),
-      matching: find.text(text),
-    );
+Finder _dialogText(String text) =>
+    find.descendant(of: find.byType(ContentDialog), matching: find.text(text));
 
 Future<void> _openNew(WidgetTester tester) async {
   await tester.tap(find.text(unitEmptyCta));
@@ -134,17 +134,18 @@ Future<void> _choosePlatform(WidgetTester tester, String label) async {
 }
 
 void main() {
-  testWidgets('单元行同步：进行中显示状态与进度条，完成后刷新条目数',
-      (WidgetTester tester) async {
+  testWidgets('单元行同步：进行中显示状态与进度条，完成后刷新条目数', (WidgetTester tester) async {
     final _FakeRepo repo = _FakeRepo();
-    repo.units.add(const SyncUnit(
-      id: 'u1',
-      platform: SyncPlatform.bilibili,
-      folderId: 'f1',
-      folderName: '学习夹',
-      name: '学习夹',
-      itemCount: 0,
-    ));
+    repo.units.add(
+      const SyncUnit(
+        id: 'u1',
+        platform: SyncPlatform.bilibili,
+        folderId: 'f1',
+        folderName: '学习夹',
+        name: '学习夹',
+        itemCount: 0,
+      ),
+    );
     repo.syncGate = Completer<void>();
     await _pumpPage(tester, repo);
 
@@ -152,7 +153,7 @@ void main() {
     await tester.pump();
     expect(repo.syncCalls, 1);
     expect(find.text(statusSyncingNow), findsOneWidget);
-    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.byType(ProgressBar), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('sync-unit-u1')), findsNothing);
 
     repo.syncGate!.complete();
@@ -162,37 +163,41 @@ void main() {
     expect(find.byKey(const ValueKey<String>('sync-unit-u1')), findsOneWidget);
   });
 
-  testWidgets('空态显示 CTA，列表行显示「平台 · 收藏夹名 · N 条」与编辑/删除',
-      (WidgetTester tester) async {
+  testWidgets('空态显示 CTA，列表行显示「平台 · 收藏夹名 · N 条」与编辑/删除', (
+    WidgetTester tester,
+  ) async {
     final _FakeRepo empty = _FakeRepo();
     await _pumpPage(tester, empty);
     expect(find.text(unitEmptyTitle), findsOneWidget);
     expect(find.widgetWithText(FilledButton, unitEmptyCta), findsOneWidget);
 
-    final _FakeRepo repo = _FakeRepo(units: <SyncUnit>[
-      const SyncUnit(
-        id: 'u1',
-        platform: SyncPlatform.bilibili,
-        folderId: '101',
-        folderName: '学习夹',
-        name: '学习单元',
-        itemCount: 12,
-      ),
-    ]);
+    final _FakeRepo repo = _FakeRepo(
+      units: <SyncUnit>[
+        const SyncUnit(
+          id: 'u1',
+          platform: SyncPlatform.bilibili,
+          folderId: '101',
+          folderName: '学习夹',
+          name: '学习单元',
+          itemCount: 12,
+        ),
+      ],
+    );
     await _pumpPage(tester, repo);
     expect(find.text('学习单元'), findsOneWidget);
     expect(find.text('B站 · 学习夹 · 12 条'), findsOneWidget);
-    expect(find.byIcon(Icons.edit), findsOneWidget);
-    expect(find.byIcon(Icons.delete), findsOneWidget);
+    expect(find.byIcon(V2Icons.edit), findsOneWidget);
+    expect(find.byIcon(V2Icons.delete), findsOneWidget);
   });
 
   testWidgets('新建五步：单选带命名，保存后立即同步并出现列表行', (WidgetTester tester) async {
-    final _FakeRepo repo =
-        _FakeRepo(folderResults: <SyncPlatform, FolderLoadResult>{
-      SyncPlatform.bilibili: const FolderLoadResult.folders(<PlatformFolder>[
-        PlatformFolder(id: '101', name: '学习夹', count: 5),
-      ]),
-    });
+    final _FakeRepo repo = _FakeRepo(
+      folderResults: <SyncPlatform, FolderLoadResult>{
+        SyncPlatform.bilibili: const FolderLoadResult.folders(<PlatformFolder>[
+          PlatformFolder(id: '101', name: '学习夹', count: 5),
+        ]),
+      },
+    );
     await _pumpPage(tester, repo);
     await _openNew(tester);
     expect(_dialogText('新建同步单元'), findsOneWidget);
@@ -210,8 +215,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 第四步：仅单选时出现命名，默认名为收藏夹名。
-    final TextField nameField =
-        tester.widget<TextField>(find.byType(TextField));
+    final TextBox nameField = tester.widget<TextBox>(find.byType(TextBox));
     expect(nameField.controller?.text, '学习夹');
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
@@ -224,13 +228,14 @@ void main() {
   });
 
   testWidgets('多选时不进命名步，先出现「将创建 N 个单元」确认并列出夹名', (WidgetTester tester) async {
-    final _FakeRepo repo =
-        _FakeRepo(folderResults: <SyncPlatform, FolderLoadResult>{
-      SyncPlatform.bilibili: const FolderLoadResult.folders(<PlatformFolder>[
-        PlatformFolder(id: '101', name: '夹A'),
-        PlatformFolder(id: '102', name: '夹B'),
-      ]),
-    });
+    final _FakeRepo repo = _FakeRepo(
+      folderResults: <SyncPlatform, FolderLoadResult>{
+        SyncPlatform.bilibili: const FolderLoadResult.folders(<PlatformFolder>[
+          PlatformFolder(id: '101', name: '夹A'),
+          PlatformFolder(id: '102', name: '夹B'),
+        ]),
+      },
+    );
     await _pumpPage(tester, repo);
     await _openNew(tester);
     await _choosePlatform(tester, 'B站');
@@ -306,27 +311,26 @@ void main() {
   });
 
   testWidgets('删除二次确认：正文写明条目仍留在收藏箱，删除后条目仍在', (WidgetTester tester) async {
-    final _FakeRepo repo = _FakeRepo(units: <SyncUnit>[
-      const SyncUnit(
-        id: 'u1',
-        platform: SyncPlatform.bilibili,
-        folderId: '101',
-        folderName: '学习夹',
-        name: '学习单元',
-        itemCount: 12,
-      ),
-    ]);
+    final _FakeRepo repo = _FakeRepo(
+      units: <SyncUnit>[
+        const SyncUnit(
+          id: 'u1',
+          platform: SyncPlatform.bilibili,
+          folderId: '101',
+          folderName: '学习夹',
+          name: '学习单元',
+          itemCount: 12,
+        ),
+      ],
+    );
     await _pumpPage(tester, repo);
     final List<FavEntry> before = List<FavEntry>.of(repo.items);
 
-    await tester.tap(find.byIcon(Icons.delete));
+    await tester.tap(find.byIcon(V2Icons.delete));
     await tester.pumpAndSettle();
 
     expect(_dialogText(unitDelTitle), findsOneWidget);
-    expect(
-      find.text(unitDelBody('学习单元', 'B站', '学习夹', 12)),
-      findsOneWidget,
-    );
+    expect(find.text(unitDelBody('学习单元', 'B站', '学习夹', 12)), findsOneWidget);
     await tester.tap(find.text(unitDelConfirm));
     await tester.pumpAndSettle();
 
@@ -357,14 +361,16 @@ void main() {
     await tester.pumpAndSettle();
 
     await openWith(
-        const FolderLoadResult.failed(FolderLoadFailure.loginExpired));
+      const FolderLoadResult.failed(FolderLoadFailure.loginExpired),
+    );
     expect(find.text(failLoginExpired('B站')), findsOneWidget);
     expect(find.text('重新登录'), findsOneWidget);
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
 
     await openWith(
-        const FolderLoadResult.failed(FolderLoadFailure.rateLimited));
+      const FolderLoadResult.failed(FolderLoadFailure.rateLimited),
+    );
     expect(find.text(failRateLimited('B站')), findsOneWidget);
     // 限流档：等待，不提供立刻重试/重新登录。
     expect(find.text('重试'), findsNothing);

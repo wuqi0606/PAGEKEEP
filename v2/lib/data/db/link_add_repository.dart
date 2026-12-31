@@ -18,19 +18,21 @@ class SqliteLinkAddRepository implements LinkAddRepository {
 
   @override
   Future<FavEntry?> findByContentKey(String contentKey) async {
-    final ItemRow? row = await (db.select(db.items)
-          ..where((Items t) => t.contentKey.equals(contentKey))
-          ..limit(1))
-        .getSingleOrNull();
+    final ItemRow? row =
+        await (db.select(db.items)
+              ..where((Items t) => t.contentKey.equals(contentKey))
+              ..limit(1))
+            .getSingleOrNull();
     return row == null ? null : favEntryFromRow(row.toJson());
   }
 
   @override
   Future<FavEntry?> findByUrl(String url) async {
-    final ItemRow? row = await (db.select(db.items)
-          ..where((Items t) => t.url.equals(url))
-          ..limit(1))
-        .getSingleOrNull();
+    final ItemRow? row =
+        await (db.select(db.items)
+              ..where((Items t) => t.url.equals(url))
+              ..limit(1))
+            .getSingleOrNull();
     return row == null ? null : favEntryFromRow(row.toJson());
   }
 
@@ -62,48 +64,50 @@ class SqliteLinkAddRepository implements LinkAddRepository {
     );
 
     await db.transaction(() async {
-      await db.into(db.items).insert(
-        itemCompanion(<String, Object?>{
-          'id': draft.id,
-          'contentKey': draft.contentKey,
-          'sourceType': 'bookmark',
-          'platform': draft.platform,
-          'nativeId': draft.nativeId,
-          'title': title,
-          'summary': null,
-          'url': draft.url,
-          'jumpUrl': draft.url,
-          'coverUrl': null,
-          'authorName': null,
-          'authorUrl': null,
-          // 用户没说收藏时间，不编一个（#199 §4.4）。
-          'collectedAt': null,
-          'timeConfidence': 'unknown',
-          'sourceFolderId': null,
-          'sourceFolderName': null,
-          'tags': '[]',
-          'note': null,
-          'status': 'available',
-          // 平台侧状态未验证，不能假设「已收藏」。
-          'favoriteState': 'unknown',
-          'likeState': 'unknown',
-          'importedAt': now.toIso8601String(),
-          'lastSeenAt': now.toIso8601String(),
-          'importBatchId': batchId,
-          'extra': extra,
-        }),
-      );
-      // 批次 kind=manual（#199 §7 的扩充）。
-      await db.into(db.importBatches).insert(
-            importBatchCompanion(batch),
-            mode: InsertMode.replace,
+      await db
+          .into(db.items)
+          .insert(
+            itemCompanion(<String, Object?>{
+              'id': draft.id,
+              'contentKey': draft.contentKey,
+              'sourceType': 'bookmark',
+              'platform': draft.platform,
+              'nativeId': draft.nativeId,
+              'title': title,
+              'summary': null,
+              'url': draft.url,
+              'jumpUrl': draft.url,
+              'coverUrl': null,
+              'authorName': null,
+              'authorUrl': null,
+              // 用户没说收藏时间，不编一个（#199 §4.4）。
+              'collectedAt': null,
+              'timeConfidence': 'unknown',
+              'sourceFolderId': null,
+              'sourceFolderName': null,
+              'tags': '[]',
+              'note': null,
+              'status': 'available',
+              // 平台侧状态未验证，不能假设「已收藏」。
+              'favoriteState': 'unknown',
+              'likeState': 'unknown',
+              'importedAt': now.toIso8601String(),
+              'lastSeenAt': now.toIso8601String(),
+              'importBatchId': batchId,
+              'extra': extra,
+            }),
           );
+      // 批次 kind=manual（#199 §7 的扩充）。
+      await db
+          .into(db.importBatches)
+          .insert(importBatchCompanion(batch), mode: InsertMode.replace);
     });
 
-    final ItemRow row = await (db.select(db.items)
-          ..where((Items t) => t.id.equals(draft.id))
-          ..limit(1))
-        .getSingle();
+    final ItemRow row =
+        await (db.select(db.items)
+              ..where((Items t) => t.id.equals(draft.id))
+              ..limit(1))
+            .getSingle();
     return favEntryFromRow(row.toJson());
   }
 }

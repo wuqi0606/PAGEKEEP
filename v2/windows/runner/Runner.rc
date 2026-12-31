@@ -89,6 +89,9 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
+            // Keep CompanyName \ ProductName unchanged: path_provider derives
+            // %APPDATA%\com.bookmarkhub\BookmarkHub from them, and both the
+            // SQLite database and flutter_secure_storage credentials live there.
             VALUE "CompanyName", "com.bookmarkhub" "\0"
             VALUE "FileDescription", "BookmarkHub" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"

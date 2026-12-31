@@ -1,4 +1,3 @@
-
 // ── 文案（逐字照 #145《同步单元业务口径与失败文案》）────────────────
 
 const String unitEmptyTitle = '还没有同步单元';
@@ -44,8 +43,9 @@ const String statusSyncingNow = '正在同步…';
 /// `unit.sync_progress`：批量同步时的进度文案。
 const String unitSyncProgress = '正在同步 {done}/{total} 个单元…';
 
-String unitSyncProgressText(int done, int total) =>
-    unitSyncProgress.replaceAll('{done}', '$done').replaceAll('{total}', '$total');
+String unitSyncProgressText(int done, int total) => unitSyncProgress
+    .replaceAll('{done}', '$done')
+    .replaceAll('{total}', '$total');
 
 // ── 本文件界面用到的通用文案键（#241 收口：界面中文一律按名引用）──────────
 
@@ -176,7 +176,11 @@ const String unitDeleteBody =
 const String unitDeletedKeepItems = '已经导入收藏箱的 {count} 条内容仍留在收藏箱，不会跟着删除。';
 
 String unitDelBody(
-        String unitName, String platform, String folderName, int count) =>
+  String unitName,
+  String platform,
+  String folderName,
+  int count,
+) =>
     unitDeleteBody
         .replaceAll('{unitName}', unitName)
         .replaceAll('{platform}', platform)

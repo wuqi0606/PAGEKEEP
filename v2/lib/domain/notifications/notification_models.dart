@@ -109,12 +109,14 @@ class MergeLimiter {
     required int count,
     String platform = 'B站',
   }) {
-    _pending.add(_UnitDone(
-      batchId: batchId,
-      success: success,
-      count: count,
-      platform: platform,
-    ));
+    _pending.add(
+      _UnitDone(
+        batchId: batchId,
+        success: success,
+        count: count,
+        platform: platform,
+      ),
+    );
     if (!_windowScheduled) {
       _windowScheduled = true;
       scheduler.schedule(mergeWindow, _flushWindow);
@@ -139,33 +141,42 @@ class MergeLimiter {
     }
     final List<_UnitDone> batch = List<_UnitDone>.of(_pending);
     _pending.clear();
-    final List<_UnitDone> failures =
-        batch.where((_UnitDone e) => !e.success).toList();
+    final List<_UnitDone> failures = batch
+        .where((_UnitDone e) => !e.success)
+        .toList();
     if (failures.isNotEmpty) {
       // 失败优先：只发失败通知，成功不并入，避免「共 N 条」掩盖失败。
-      final int count =
-          failures.fold<int>(0, (int sum, _UnitDone e) => sum + e.count);
-      gateway.send(NotificationRequest(
-        batchId: failures.first.batchId,
-        text: failures.length == 1
-            ? notifFail(failures.first.platform)
-            : notifFailMerged(failures.length),
-        isFailure: true,
-        units: failures.length,
-        count: count,
-      ));
+      final int count = failures.fold<int>(
+        0,
+        (int sum, _UnitDone e) => sum + e.count,
+      );
+      gateway.send(
+        NotificationRequest(
+          batchId: failures.first.batchId,
+          text: failures.length == 1
+              ? notifFail(failures.first.platform)
+              : notifFailMerged(failures.length),
+          isFailure: true,
+          units: failures.length,
+          count: count,
+        ),
+      );
     } else {
-      final int count =
-          batch.fold<int>(0, (int sum, _UnitDone e) => sum + e.count);
-      gateway.send(NotificationRequest(
-        batchId: batch.first.batchId,
-        text: batch.length == 1
-            ? notifDone(batch.first.platform, count)
-            : notifDoneMerged(batch.length, count),
-        isFailure: false,
-        units: batch.length,
-        count: count,
-      ));
+      final int count = batch.fold<int>(
+        0,
+        (int sum, _UnitDone e) => sum + e.count,
+      );
+      gateway.send(
+        NotificationRequest(
+          batchId: batch.first.batchId,
+          text: batch.length == 1
+              ? notifDone(batch.first.platform, count)
+              : notifDoneMerged(batch.length, count),
+          isFailure: false,
+          units: batch.length,
+          count: count,
+        ),
+      );
     }
     _lastSentAt = current;
   }

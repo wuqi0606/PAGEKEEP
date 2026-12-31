@@ -13,18 +13,16 @@ String resolveZhihuTitle({
   Map<String, dynamic>? object,
   String? summary,
 }) {
-  final Map<String, dynamic>? contentQuestion =
-      content['question'] is Map
-          ? Map<String, dynamic>.from(content['question'] as Map)
-          : null;
+  final Map<String, dynamic>? contentQuestion = content['question'] is Map
+      ? Map<String, dynamic>.from(content['question'] as Map)
+      : null;
   final Object? rawObject = object;
   final Map<String, dynamic>? objectMap = rawObject is Map
       ? Map<String, dynamic>.from(rawObject)
       : null;
-  final Map<String, dynamic>? objectQuestion =
-      objectMap?['question'] is Map
-          ? Map<String, dynamic>.from(objectMap!['question'] as Map)
-          : null;
+  final Map<String, dynamic>? objectQuestion = objectMap?['question'] is Map
+      ? Map<String, dynamic>.from(objectMap!['question'] as Map)
+      : null;
   return firstNonEmptyText(<Object?>[
         content['title'],
         contentQuestion?['title'],

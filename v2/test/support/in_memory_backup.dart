@@ -10,11 +10,11 @@ class InMemoryImportSink implements ImportSink {
     Set<String>? collectionNames,
     Map<String, Object?>? settings,
     Set<String>? unitKeys,
-  })  : itemIds = itemIds ?? <String>{},
-        tagNames = tagNames ?? <String>{},
-        collectionNames = collectionNames ?? <String>{},
-        settings = settings ?? <String, Object?>{},
-        unitKeys = unitKeys ?? <String>{};
+  }) : itemIds = itemIds ?? <String>{},
+       tagNames = tagNames ?? <String>{},
+       collectionNames = collectionNames ?? <String>{},
+       settings = settings ?? <String, Object?>{},
+       unitKeys = unitKeys ?? <String>{};
 
   final Set<String> itemIds;
   final Set<String> tagNames;
@@ -53,15 +53,15 @@ class InMemoryImportSink implements ImportSink {
       final Map<String, dynamic> unit = raw as Map<String, dynamic>;
       unitKeys.add('${unit['platform']}:${unit['folderId']}');
     }
-    (backup['settings'] as Map<String, dynamic>).forEach(
-      (String key, dynamic value) {
-        if (!settings.containsKey(key)) settings[key] = value;
-      },
-    );
+    (backup['settings'] as Map<String, dynamic>).forEach((
+      String key,
+      dynamic value,
+    ) {
+      if (!settings.containsKey(key)) settings[key] = value;
+    });
     return ImportSummary(added: added, skipped: skipped);
   }
 }
-
 
 class InMemoryDataPrivacyController implements DataPrivacyController {
   InMemoryDataPrivacyController({
@@ -70,8 +70,9 @@ class InMemoryDataPrivacyController implements DataPrivacyController {
     this.importResult,
     this.exportError,
     this.importError,
-  }) : stats = stats ??
-            const LibraryStats(items: 0, tags: 0, collections: 0, trash: 0);
+  }) : stats =
+           stats ??
+           const LibraryStats(items: 0, tags: 0, collections: 0, trash: 0);
 
   LibraryStats stats;
   ExportResult? exportResult;

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart';
 
 import 'package:bookmarkhub_android/data/db/key_value_store.dart';
 import 'package:bookmarkhub_android/domain/notifications/notification_models.dart';
@@ -33,10 +33,9 @@ class _ManualScheduler implements LimiterScheduler {
     bool ran = true;
     while (ran) {
       ran = false;
-      final List<_Scheduled> due = _tasks
-          .where((_Scheduled task) => !task.time.isAfter(_now))
-          .toList()
-        ..sort((_Scheduled a, _Scheduled b) => a.time.compareTo(b.time));
+      final List<_Scheduled> due =
+          _tasks.where((_Scheduled task) => !task.time.isAfter(_now)).toList()
+            ..sort((_Scheduled a, _Scheduled b) => a.time.compareTo(b.time));
       for (final _Scheduled task in due) {
         _tasks.remove(task);
         task.callback();
@@ -68,8 +67,10 @@ void main() {
       final RecordingNotificationGateway gateway =
           RecordingNotificationGateway();
       final _ManualScheduler scheduler = _ManualScheduler();
-      final MergeLimiter limiter =
-          MergeLimiter(gateway: gateway, scheduler: scheduler);
+      final MergeLimiter limiter = MergeLimiter(
+        gateway: gateway,
+        scheduler: scheduler,
+      );
 
       limiter.recordUnit(batchId: 'b1', success: true, count: 200);
       scheduler.advance(const Duration(seconds: 3));
@@ -83,8 +84,10 @@ void main() {
       final RecordingNotificationGateway gateway =
           RecordingNotificationGateway();
       final _ManualScheduler scheduler = _ManualScheduler();
-      final MergeLimiter limiter =
-          MergeLimiter(gateway: gateway, scheduler: scheduler);
+      final MergeLimiter limiter = MergeLimiter(
+        gateway: gateway,
+        scheduler: scheduler,
+      );
 
       limiter.recordUnit(batchId: 'b1', success: true, count: 10);
       limiter.recordUnit(batchId: 'b2', success: true, count: 20);
@@ -99,8 +102,10 @@ void main() {
       final RecordingNotificationGateway gateway =
           RecordingNotificationGateway();
       final _ManualScheduler scheduler = _ManualScheduler();
-      final MergeLimiter limiter =
-          MergeLimiter(gateway: gateway, scheduler: scheduler);
+      final MergeLimiter limiter = MergeLimiter(
+        gateway: gateway,
+        scheduler: scheduler,
+      );
 
       limiter.recordUnit(batchId: 'b1', success: true, count: 5);
       scheduler.advance(const Duration(seconds: 3));
@@ -119,8 +124,10 @@ void main() {
       final RecordingNotificationGateway gateway =
           RecordingNotificationGateway();
       final _ManualScheduler scheduler = _ManualScheduler();
-      final MergeLimiter limiter =
-          MergeLimiter(gateway: gateway, scheduler: scheduler);
+      final MergeLimiter limiter = MergeLimiter(
+        gateway: gateway,
+        scheduler: scheduler,
+      );
 
       limiter.recordUnit(batchId: 'b1', success: true, count: 100);
       limiter.recordUnit(batchId: 'b2', success: false, count: 2);
@@ -135,8 +142,9 @@ void main() {
 
   group('点击通知跳转', () {
     test('前台与后台：push 结果页，不清栈', () async {
-      final NotificationRouter router =
-          NotificationRouter(resultExists: (String _) async => true);
+      final NotificationRouter router = NotificationRouter(
+        resultExists: (String _) async => true,
+      );
       expect(
         await router.onTap(batchId: 'b1', lifecycle: AppLifecycle.foreground),
         NotificationTapAction.pushResult,
@@ -148,8 +156,9 @@ void main() {
     });
 
     test('冷启动：直接以结果页启动', () async {
-      final NotificationRouter router =
-          NotificationRouter(resultExists: (String _) async => true);
+      final NotificationRouter router = NotificationRouter(
+        resultExists: (String _) async => true,
+      );
       expect(
         await router.onTap(batchId: 'b1', lifecycle: AppLifecycle.terminated),
         NotificationTapAction.startAtResult,
@@ -157,8 +166,9 @@ void main() {
     });
 
     test('结果已过期：回收藏箱并提示', () async {
-      final NotificationRouter router =
-          NotificationRouter(resultExists: (String _) async => false);
+      final NotificationRouter router = NotificationRouter(
+        resultExists: (String _) async => false,
+      );
       expect(
         await router.onTap(batchId: 'b1', lifecycle: AppLifecycle.foreground),
         NotificationTapAction.homeWithExpiredToast,
@@ -172,13 +182,14 @@ void main() {
           InMemoryNotificationSettingsRepository();
       final FakeNotificationPermissionGateway permission =
           FakeNotificationPermissionGateway(
-              NotificationPermission.notDetermined,
-              requestResult: NotificationPermission.granted);
+            NotificationPermission.notDetermined,
+            requestResult: NotificationPermission.granted,
+          );
       final NotificationPermissionCoordinator coordinator =
           NotificationPermissionCoordinator(
-        settings: settings,
-        permission: permission,
-      );
+            settings: settings,
+            permission: permission,
+          );
 
       await coordinator.onSyncFinished(SyncOutcomeTier.partial);
       expect(permission.requestCount, 0);
@@ -208,16 +219,21 @@ void main() {
       final FakeNotificationPermissionGateway permission =
           FakeNotificationPermissionGateway(NotificationPermission.denied);
 
-      await tester.pumpWidget(MaterialApp(
-        home: NotificationSettingsPage(
-          settings: settings,
-          permission: permission,
-          onOpenSystemSettings: () {},
+      await tester.pumpWidget(
+        FluentApp(
+          home: NotificationSettingsPage(
+            settings: settings,
+            permission: permission,
+            onOpenSystemSettings: () {},
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
 
-      expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNull);
+      expect(
+        tester.widget<ToggleSwitch>(find.byType(ToggleSwitch)).onChanged,
+        isNull,
+      );
       expect(find.text(notifPermissionOff), findsOneWidget);
       expect(find.text(btnOpenSystemSettings), findsOneWidget);
       expect(find.text(notifDesc), findsNothing);
@@ -228,18 +244,21 @@ void main() {
           InMemoryNotificationSettingsRepository();
       final FakeNotificationPermissionGateway permission =
           FakeNotificationPermissionGateway(
-              NotificationPermission.notDetermined,
-              requestResult: NotificationPermission.granted);
+            NotificationPermission.notDetermined,
+            requestResult: NotificationPermission.granted,
+          );
 
-      await tester.pumpWidget(MaterialApp(
-        home: NotificationSettingsPage(
-          settings: settings,
-          permission: permission,
+      await tester.pumpWidget(
+        FluentApp(
+          home: NotificationSettingsPage(
+            settings: settings,
+            permission: permission,
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byType(ToggleSwitch));
       await tester.pumpAndSettle();
 
       expect(permission.requestCount, 1);

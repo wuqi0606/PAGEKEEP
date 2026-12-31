@@ -1,38 +1,38 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:bookmarkhub_android/app/app_container.dart';
-import 'package:bookmarkhub_android/ui/theme/app_theme.dart';
-import 'package:bookmarkhub_android/ui/theme/tokens.dart';
-import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
-import 'package:bookmarkhub_android/ui/strings.dart';
-import 'package:bookmarkhub_android/features/sync_units/sync_unit_strings.dart';
-import 'package:bookmarkhub_android/features/inbox/collect_home_page.dart';
-import 'package:bookmarkhub_android/features/settings/settings_page.dart';
-import 'package:bookmarkhub_android/features/more/more_page.dart';
-import 'package:bookmarkhub_android/features/sync_units/sync_units_page.dart';
+import 'package:fluent_ui/fluent_ui.dart';
 
-/// 首页导航项：标签与图标只在这里定义一次，左侧栏与底部栏共用。
+import 'package:bookmarkhub_android/app/app_container.dart';
+import 'package:bookmarkhub_android/domain/auth/account_session.dart';
+import 'package:bookmarkhub_android/features/account/account_panel.dart';
+import 'package:bookmarkhub_android/features/account/external_profile_launcher.dart';
+import 'package:bookmarkhub_android/features/auth/login_page.dart';
+import 'package:bookmarkhub_android/features/inbox/collect_home_page.dart';
+import 'package:bookmarkhub_android/features/more/more_page.dart';
+import 'package:bookmarkhub_android/features/settings/settings_page.dart';
+import 'package:bookmarkhub_android/features/sync_units/sync_unit_strings.dart';
+import 'package:bookmarkhub_android/features/sync_units/sync_units_page.dart';
+import 'package:bookmarkhub_android/ui/strings.dart';
+import 'package:bookmarkhub_android/ui/theme/tokens.dart';
+import 'package:bookmarkhub_android/ui/v2_strings.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_common.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_icons.dart';
+
+/// 首页导航项：顶部导航（Windows / 宽屏）与底部导航（Android / 窄屏）共用。
 class _NavItem {
-  const _NavItem({
-    required this.label,
-    required this.icon,
-    required this.selectedIcon,
-  });
+  const _NavItem({required this.label, required this.icon});
 
   final String label;
   final IconData icon;
-  final IconData selectedIcon;
 }
 
 const List<_NavItem> _navItems = <_NavItem>[
-  _NavItem(label: navInbox, icon: Icons.inbox, selectedIcon: Icons.inbox),
-  _NavItem(label: navSyncUnits, icon: Icons.repeat, selectedIcon: Icons.repeat),
-  _NavItem(
-      label: navSettings, icon: Icons.settings, selectedIcon: Icons.settings),
-  _NavItem(
-      label: navMore, icon: Icons.more_horiz, selectedIcon: Icons.more_horiz),
+  _NavItem(label: navInbox, icon: V2Icons.bookmarks),
+  _NavItem(label: navSyncUnits, icon: V2Icons.sync),
+  _NavItem(label: navSettings, icon: V2Icons.settings),
+  _NavItem(label: navMore, icon: V2Icons.moreVertical),
 ];
 
-/// 首页外壳：宽度 ≥600dp 用左侧栏，<600dp 用底部栏，两套共用同一份导航项。
+/// 首页外壳：宽屏顶部导航，窄屏底部导航；两套共用同一份导航项与页面栈。
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
@@ -58,66 +58,22 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-/// focus 环：2px 外环 + 2px 偏移（规格 §4.2）。
-///
-/// 偏移的实现方式：外环画在一个容器上，子控件内缩 `ringOffset`，
-/// 环与内容之间就空出 `ringOffset`。
-///
-/// **不聚焦时直接返回子控件**——零布局影响。否则常态下多一层 Padding，
-/// `NavigationRail` 的宽度会从 240 变成 236，`home_shell_test` 会红。
-///
-/// **`ringKey` 落在最外层 `Container` 上**（不是本组件本身）：
-/// 验收测试用 `tester.widget<Container>(find.byKey(...))` 取环，
-/// key 若挂在本组件上会类型转换失败。
-class _FocusRing extends StatelessWidget {
-  const _FocusRing({
-    required this.focused,
-    required this.ringKey,
-    required this.borderRadius,
-    required this.child,
-  });
-
-  final bool focused;
-  final Key ringKey;
-  final BorderRadius borderRadius;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!focused) return child;
-    return Container(
-      key: ringKey,
-      decoration: BoxDecoration(
-        borderRadius: borderRadius,
-        border: Border.all(
-          color: Theme.of(context).focusColor,
-          width: AppFocus.ringWidth,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppFocus.ringOffset),
-        child: child,
-      ),
-    );
-  }
-}
-
 class _HomePageState extends State<HomePage> {
   int _tab = 0;
-
-  /// 左栏 / 底部栏是否处于键盘聚焦态（规格 §4.2 的 focus 环）。
-  bool _railFocused = false;
-  bool _barFocused = false;
 
   // 页面只建一次：切宽度、切 tab 都复用同一批子树，不重建整棵树。
   late final List<Widget> _pages;
   final GlobalKey _pagesKey = GlobalKey(debugLabel: 'home-pages');
   final ValueNotifier<int> _syncUnitsTick = ValueNotifier<int>(0);
+  List<SavedPlatformAccount> _accounts = const <SavedPlatformAccount>[];
+  late int _totalPlatforms;
 
   @override
   void initState() {
     super.initState();
     final AppContainer c = widget.container;
+    _totalPlatforms = c.registry.platforms.length;
+    _loadAccounts();
     _pages = <Widget>[
       CollectHomePage(
         loadEntries: c.loadEntries,
@@ -140,20 +96,81 @@ class _HomePageState extends State<HomePage> {
           dataPrivacyController: c.dataPrivacyController,
           notificationSettings: c.notificationSettings,
           permissionGateway: c.permissionGateway,
-          syncUnitRepository: c.syncUnitRepository,
         ),
         onLoggedOut: widget.onLoggedOut,
         themeMode: widget.themeMode,
         onThemeModeChange: widget.onThemeModeChange,
-        onOpenSyncUnits: () => _selectTab(1),
+        onAccountsChanged: _loadAccounts,
       ),
-      const MorePage(),
+      MorePage(onOpenAccounts: _openAccountPanel),
     ];
+  }
+
+  Future<void> _loadAccounts() async {
+    List<SavedPlatformAccount> accounts;
+    try {
+      accounts = await widget.container.session.savedAccounts();
+    } catch (_) {
+      accounts = const <SavedPlatformAccount>[];
+    }
+    if (!mounted) return;
+    setState(() => _accounts = accounts);
   }
 
   void _selectTab(int index) {
     if (index == 1) _syncUnitsTick.value++;
+    if (_tab == index) return;
     setState(() => _tab = index);
+  }
+
+  Future<void> _openAccountPanel() async {
+    await _loadAccounts();
+    if (!mounted) return;
+    await showAccountPanel(
+      context,
+      session: widget.container.session,
+      accounts: _accounts,
+      totalPlatforms: _totalPlatforms,
+      onOpenProfile: _openProfile,
+      onLoginOther: _openLoginOther,
+      onAccountUpdated: (SavedPlatformAccount updated) {
+        if (!mounted) return;
+        setState(() {
+          final List<SavedPlatformAccount> next = List<SavedPlatformAccount>.of(
+            _accounts,
+          );
+          final int i = next.indexWhere(
+            (SavedPlatformAccount a) => a.platform == updated.platform,
+          );
+          if (i >= 0) next[i] = updated;
+          _accounts = next;
+        });
+      },
+    );
+  }
+
+  Future<void> _openLoginOther() async {
+    if (!mounted) return;
+    await Navigator.of(context).push<void>(
+      FluentPageRoute<void>(
+        builder: (BuildContext context) => LoginPage(
+          session: widget.container.session,
+          onLoggedIn: () {
+            Navigator.of(context).pop();
+            _loadAccounts();
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openProfile(SavedPlatformAccount account) async {
+    final String? url = account.profileUrl;
+    if (!mounted || url == null || url.trim().isEmpty) return;
+    final bool opened = await openProfileInExternalBrowser(url);
+    if (!opened && mounted) {
+      showV2Toast(context, v2ProfileOpenFailed, tone: V2Tone.danger);
+    }
   }
 
   @override
@@ -164,127 +181,301 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final CmpPalette p = cmpPaletteOf(context);
+    return ensureFluentTheme(
+      context,
+      _HomeShell(
+        tab: _tab,
+        pages: _pages,
+        pagesKey: _pagesKey,
+        accounts: _accounts,
+        onTabSelected: _selectTab,
+        onOpenAccounts: _openAccountPanel,
+      ),
+    );
+  }
+}
+
+class _HomeShell extends StatelessWidget {
+  const _HomeShell({
+    required this.tab,
+    required this.pages,
+    required this.pagesKey,
+    required this.accounts,
+    required this.onTabSelected,
+    required this.onOpenAccounts,
+  });
+
+  final int tab;
+  final List<Widget> pages;
+  final GlobalKey pagesKey;
+  final List<SavedPlatformAccount> accounts;
+  final ValueChanged<int> onTabSelected;
+  final VoidCallback onOpenAccounts;
+
+  @override
+  Widget build(BuildContext context) {
+    final V2Palette p = V2Palette.of(context);
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final bool wide = constraints.maxWidth >= kCmpRailBreakpoint;
-        return Scaffold(
-          body: Row(
-            children: <Widget>[
-              if (wide)
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: p.surface,
-                    border: Border(right: BorderSide(color: p.line)),
+        // Windows 桌面与平板走顶部导航；手机竖屏走底部导航。
+        final bool wide = constraints.maxWidth >= 900;
+        final Widget stack = IndexedStack(
+          key: pagesKey,
+          index: tab,
+          children: pages,
+        );
+        if (wide) {
+          return V2Scaffold(
+            key: const ValueKey<String>('home-shell-wide'),
+            backgroundColor: p.bg,
+            body: SafeArea(
+              bottom: false,
+              child: Column(
+                children: <Widget>[
+                  _TopNav(
+                    tab: tab,
+                    accounts: accounts,
+                    onTabSelected: onTabSelected,
+                    onOpenAccounts: onOpenAccounts,
                   ),
-                  child: FocusableActionDetector(
-                    onShowFocusHighlight: (bool show) =>
-                        setState(() => _railFocused = show),
-                    child: _FocusRing(
-                      focused: _railFocused,
-                      ringKey: const ValueKey<String>('rail-focus-ring'),
-                      borderRadius: BorderRadius.circular(AppRadius.lg),
-                      child: NavigationRail(
-                        extended: true,
-                        minExtendedWidth: 240,
-                        groupAlignment: -1,
-                        backgroundColor: p.surface,
-                        leading: const _RailBrand(),
-                        selectedIndex: _tab,
-                        onDestinationSelected: _selectTab,
-                        destinations: _navItems
-                            .map((_NavItem item) => NavigationRailDestination(
-                                  icon: Icon(item.icon),
-                                  selectedIcon: Icon(item.selectedIcon),
-                                  label: Text(item.label),
-                                ))
-                            .toList(),
-                      ),
-                    ),
-                  ),
-                ),
-              Expanded(
-                child: IndexedStack(
-                  key: _pagesKey,
-                  index: _tab,
-                  children: _pages,
-                ),
+                  Expanded(child: stack),
+                ],
               ),
-            ],
+            ),
+          );
+        }
+        return V2Scaffold(
+          key: const ValueKey<String>('home-shell-narrow'),
+          backgroundColor: p.bg,
+          body: SafeArea(bottom: false, child: stack),
+          bottomNavigationBar: _BottomNav(
+            tab: tab,
+            onTabSelected: onTabSelected,
           ),
-          bottomNavigationBar: wide
-              ? null
-              : DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: p.surface,
-                    border: Border(top: BorderSide(color: p.line)),
-                  ),
-                  child: FocusableActionDetector(
-                    onShowFocusHighlight: (bool show) =>
-                        setState(() => _barFocused = show),
-                    child: _FocusRing(
-                      focused: _barFocused,
-                      ringKey: const ValueKey<String>('bar-focus-ring'),
-                      borderRadius: BorderRadius.circular(AppRadius.lg),
-                      child: NavigationBar(
-                        backgroundColor: p.surface,
-                        selectedIndex: _tab,
-                        onDestinationSelected: _selectTab,
-                        destinations: _navItems
-                            .map((_NavItem item) => NavigationDestination(
-                                  icon: Icon(item.icon),
-                                  selectedIcon: Icon(item.selectedIcon),
-                                  label: item.label,
-                                ))
-                            .toList(),
-                      ),
-                    ),
-                  ),
-                ),
         );
       },
     );
   }
 }
 
-/// 左侧栏品牌区：红色书签标 + 「收藏箱」+ 英文副标。
-class _RailBrand extends StatelessWidget {
-  const _RailBrand();
+class _TopNav extends StatelessWidget {
+  const _TopNav({
+    required this.tab,
+    required this.accounts,
+    required this.onTabSelected,
+    required this.onOpenAccounts,
+  });
+
+  final int tab;
+  final List<SavedPlatformAccount> accounts;
+  final ValueChanged<int> onTabSelected;
+  final VoidCallback onOpenAccounts;
 
   @override
   Widget build(BuildContext context) {
-    final CmpPalette p = cmpPaletteOf(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 18, 16, 22),
-      child: SizedBox(
-        width: 204,
-        child: Row(
+    final V2Palette p = V2Palette.of(context);
+    return Container(
+      key: const ValueKey<String>('home-top-nav'),
+      height: 66,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      decoration: BoxDecoration(
+        color: p.bg,
+        border: Border(bottom: BorderSide(color: p.border)),
+      ),
+      child: Row(
+        children: <Widget>[
+          const V2Logo(size: 30),
+          const SizedBox(width: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: <Widget>[
+              Text(
+                appName,
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.4,
+                  color: p.text,
+                ),
+              ),
+              const SizedBox(width: 7),
+              Text(
+                appNameEn,
+                style: TextStyle(
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.4,
+                  color: p.muted,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(width: 18),
+          for (int i = 0; i < _navItems.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(right: 2),
+              child: _TopNavItem(
+                item: _navItems[i],
+                selected: tab == i,
+                onTap: () => onTabSelected(i),
+              ),
+            ),
+          const Spacer(),
+          V2AccountChip(
+            key: const ValueKey<String>('top-account'),
+            accounts: accounts,
+            onTap: onOpenAccounts,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TopNavItem extends StatefulWidget {
+  const _TopNavItem({
+    required this.item,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final _NavItem item;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  State<_TopNavItem> createState() => _TopNavItemState();
+}
+
+class _TopNavItemState extends State<_TopNavItem> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final V2Palette p = V2Palette.of(context);
+    final Color fg = widget.selected
+        ? p.primary
+        : (_hover ? p.text : p.textSecondary);
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        key: ValueKey<String>('nav-item-${widget.item.label}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          height: 34,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: widget.selected
+                ? p.primarySoft
+                : (_hover ? p.hover : p.hover.withValues(alpha: 0)),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            widget.item.label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: widget.selected ? FontWeight.w600 : FontWeight.w500,
+              color: fg,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BottomNav extends StatelessWidget {
+  const _BottomNav({required this.tab, required this.onTabSelected});
+
+  final int tab;
+  final ValueChanged<int> onTabSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final V2Palette p = V2Palette.of(context);
+    return Container(
+      key: const ValueKey<String>('home-bottom-nav'),
+      decoration: BoxDecoration(
+        color: p.surface,
+        border: Border(top: BorderSide(color: p.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 62,
+          child: Row(
+            children: <Widget>[
+              for (int i = 0; i < _navItems.length; i++)
+                Expanded(
+                  child: _BottomNavItem(
+                    item: _navItems[i],
+                    selected: tab == i,
+                    onTap: () => onTabSelected(i),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BottomNavItem extends StatelessWidget {
+  const _BottomNavItem({
+    required this.item,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final _NavItem item;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final V2Palette p = V2Palette.of(context);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: item.label,
+      child: V2Pressable(
+        key: ValueKey<String>('bottom-nav-${item.label}'),
+        onTap: onTap,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            const CmpLogoMark(size: 30),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Text(
-                    appName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: AppTextSize.body,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.1,
-                      color: p.text,
-                    ),
-                  ),
-                  Text(
-                    brandTagline,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: AppTextSize.xs, color: p.muted),
-                  ),
-                ],
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              width: 48,
+              height: 28,
+              decoration: BoxDecoration(
+                color: selected
+                    ? p.primarySoft
+                    : p.primarySoft.withValues(alpha: 0),
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                item.icon,
+                size: 18,
+                color: selected ? p.primary : p.muted,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              item.label,
+              style: TextStyle(
+                fontSize: 11,
+                height: 1.2,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: selected ? p.primary : p.muted,
               ),
             ),
           ],

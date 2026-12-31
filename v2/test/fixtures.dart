@@ -47,16 +47,15 @@ FakeResponse biliFolders(List<Map<String, Object?>> folders) =>
 FakeResponse biliPage(
   List<Map<String, Object?>> medias, {
   bool hasMore = false,
-}) =>
-    FakeResponse.json(<String, Object?>{
-      'code': 0,
-      'message': '0',
-      'data': <String, Object?>{
-        'medias': medias,
-        'has_more': hasMore,
-        'info': <String, Object?>{'media_count': medias.length},
-      },
-    });
+}) => FakeResponse.json(<String, Object?>{
+  'code': 0,
+  'message': '0',
+  'data': <String, Object?>{
+    'medias': medias,
+    'has_more': hasMore,
+    'info': <String, Object?>{'media_count': medias.length},
+  },
+});
 
 /// 知乎一条夹内条目。
 ///

@@ -13,10 +13,11 @@ class SqliteContentCache implements ContentCache {
 
   @override
   Future<ContentDocument?> read(String itemId) async {
-    final ItemContentRow? row = await (db.select(db.itemContents)
-          ..where((ItemContents t) => t.itemId.equals(itemId))
-          ..limit(1))
-        .getSingleOrNull();
+    final ItemContentRow? row =
+        await (db.select(db.itemContents)
+              ..where((ItemContents t) => t.itemId.equals(itemId))
+              ..limit(1))
+            .getSingleOrNull();
     if (row == null) return null;
     final String raw = row.payloadJson;
     if (raw.isEmpty) return null;
@@ -37,7 +38,9 @@ class SqliteContentCache implements ContentCache {
     final String fetchedAt =
         document.fetchedAt ?? DateTime.now().toUtc().toIso8601String();
     final ContentDocument stored = document.copyWith(fetchedAt: fetchedAt);
-    await db.into(db.itemContents).insert(
+    await db
+        .into(db.itemContents)
+        .insert(
           ItemContentsCompanion(
             itemId: Value<String>(itemId),
             platform: Value<String>(stored.platform),
@@ -53,8 +56,8 @@ class SqliteContentCache implements ContentCache {
 
   @override
   Future<void> delete(String itemId) async {
-    await (db.delete(db.itemContents)
-          ..where((ItemContents t) => t.itemId.equals(itemId)))
-        .go();
+    await (db.delete(
+      db.itemContents,
+    )..where((ItemContents t) => t.itemId.equals(itemId))).go();
   }
 }

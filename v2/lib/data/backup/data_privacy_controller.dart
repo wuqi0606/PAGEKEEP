@@ -40,18 +40,18 @@ class SqliteDataPrivacyController implements DataPrivacyController {
     final Expression<int> tagExpr = db.tags.id.count();
     final Expression<int> collectionExpr = db.collections.id.count();
     final Expression<int> trashExpr = db.trashItems.id.count();
-    final TypedResult itemsRow = await (db.selectOnly(db.items)
-          ..addColumns(<Expression<Object>>[itemExpr]))
-        .getSingle();
-    final TypedResult tagsRow = await (db.selectOnly(db.tags)
-          ..addColumns(<Expression<Object>>[tagExpr]))
-        .getSingle();
-    final TypedResult collectionsRow = await (db.selectOnly(db.collections)
-          ..addColumns(<Expression<Object>>[collectionExpr]))
-        .getSingle();
-    final TypedResult trashRow = await (db.selectOnly(db.trashItems)
-          ..addColumns(<Expression<Object>>[trashExpr]))
-        .getSingle();
+    final TypedResult itemsRow = await (db.selectOnly(
+      db.items,
+    )..addColumns(<Expression<Object>>[itemExpr])).getSingle();
+    final TypedResult tagsRow = await (db.selectOnly(
+      db.tags,
+    )..addColumns(<Expression<Object>>[tagExpr])).getSingle();
+    final TypedResult collectionsRow = await (db.selectOnly(
+      db.collections,
+    )..addColumns(<Expression<Object>>[collectionExpr])).getSingle();
+    final TypedResult trashRow = await (db.selectOnly(
+      db.trashItems,
+    )..addColumns(<Expression<Object>>[trashExpr])).getSingle();
     return LibraryStats(
       items: itemsRow.read(itemExpr) ?? 0,
       tags: tagsRow.read(tagExpr) ?? 0,
@@ -91,8 +91,9 @@ class SqliteDataPrivacyController implements DataPrivacyController {
     if (path == null) return;
     final File source = File(path);
     if (!await source.exists()) return;
-    final File backup =
-        File('$path.bak-${DateTime.now().millisecondsSinceEpoch}');
+    final File backup = File(
+      '$path.bak-${DateTime.now().millisecondsSinceEpoch}',
+    );
     await source.copy(backup.path);
     lastBackupPath = backup.path;
   }
@@ -105,13 +106,15 @@ class SqliteDataPrivacyController implements DataPrivacyController {
   /// [backupFileNamePattern] 断言文件名形状：规则变了当场红，而不是悄悄失效。
   Future<File?> _pickBackupFile() async {
     if (!await backupDirectory.exists()) return null;
-    final List<FileSystemEntity> entries =
-        await backupDirectory.list().toList();
-    final List<File> files = entries
-        .whereType<File>()
-        .where((File file) => file.path.endsWith('.json'))
-        .toList()
-      ..sort((File a, File b) => b.path.compareTo(a.path));
+    final List<FileSystemEntity> entries = await backupDirectory
+        .list()
+        .toList();
+    final List<File> files =
+        entries
+            .whereType<File>()
+            .where((File file) => file.path.endsWith('.json'))
+            .toList()
+          ..sort((File a, File b) => b.path.compareTo(a.path));
     if (files.isEmpty) return null;
     final File newest = files.first;
     // 断言：文件名必须匹配 backup-YYYYMMDD-HHmmss.json ——「取最新」依赖这个形状。

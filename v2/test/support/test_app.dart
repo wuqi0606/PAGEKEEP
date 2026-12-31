@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart';
 
 import 'legacy_api.dart';
 import 'package:bookmarkhub_android/app/app_container.dart';
@@ -75,11 +75,12 @@ class _ClientBilibiliAdapter extends PlatformAdapter {
 }
 
 PlatformRegistry _testRegistry({ApiClient? client, HttpTransport? transport}) {
-  final Map<String, AdapterFactory> factories =
-      defaultAdapterFactories(transport ?? const RealHttpTransport());
+  final Map<String, AdapterFactory> factories = defaultAdapterFactories(
+    transport ?? const RealHttpTransport(),
+  );
   if (client != null) {
-    factories[platformBilibili] =
-        (String cookie) => _ClientBilibiliAdapter(client, cookie);
+    factories[platformBilibili] = (String cookie) =>
+        _ClientBilibiliAdapter(client, cookie);
   }
   return PlatformRegistry(factories: factories);
 }
@@ -88,11 +89,10 @@ AccountSession testAccountSession({
   required AccountStorage storage,
   ApiClient? client,
   HttpTransport? transport,
-}) =>
-    AccountSession(
-      store: storage,
-      registry: _testRegistry(client: client, transport: transport),
-    );
+}) => AccountSession(
+  store: storage,
+  registry: _testRegistry(client: client, transport: transport),
+);
 
 /// 测试壳：构造完整组合根，默认用显式测试替身，不在生产代码里兜底。
 AppContainer testContainer({
@@ -114,18 +114,21 @@ AppContainer testContainer({
 }) {
   final AccountStorage accountStorage = storage ?? AccountStorage();
   final HttpTransport http = transport ?? const RealHttpTransport();
-  final PlatformRegistry registry =
-      _testRegistry(client: client, transport: http);
-  final AccountSession session =
-      AccountSession(store: accountStorage, registry: registry);
+  final PlatformRegistry registry = _testRegistry(
+    client: client,
+    transport: http,
+  );
+  final AccountSession session = AccountSession(
+    store: accountStorage,
+    registry: registry,
+  );
   final Future<List<FavEntry>> Function() loader =
       loadEntries ?? () async => const <FavEntry>[];
   return AppContainer(
     registry: registry,
     session: session,
     trashRepository: trashRepository ?? InMemoryTrashRepository(),
-    storageSettings:
-        storageSettings ?? InMemoryStorageSettingsRepository(),
+    storageSettings: storageSettings ?? InMemoryStorageSettingsRepository(),
     notificationSettings:
         notificationSettings ?? InMemoryNotificationSettingsRepository(),
     permissionGateway:
@@ -133,7 +136,8 @@ AppContainer testContainer({
     tagRepository: tagRepository ?? InMemoryTagRepository(),
     dataPrivacyController:
         dataPrivacyController ?? InMemoryDataPrivacyController(),
-    syncUnitRepository: syncRepository ??
+    syncUnitRepository:
+        syncRepository ??
         InMemorySyncUnitRepository(
           credentials: accountStorage,
           adapterProvider: (SyncPlatform platform, String cookie) =>
@@ -141,7 +145,8 @@ AppContainer testContainer({
         ),
     linkAddRepository: linkAddRepository,
     loadEntries: loader,
-    searchEntries: searchEntries ??
+    searchEntries:
+        searchEntries ??
         (String keyword) async {
           final List<FavEntry> entries = await loader();
           return SearchOutcome(
@@ -192,12 +197,14 @@ Widget testStartupGate({
 Widget testHomePage({
   AccountStorage? storage,
   ApiClient? client,
+  HttpTransport? transport,
   Future<List<FavEntry>> Function()? loadEntries,
 }) {
   return HomePage(
     container: testContainer(
       storage: storage,
       client: client,
+      transport: transport,
       loadEntries: loadEntries,
     ),
   );
@@ -229,7 +236,6 @@ Widget testSettingsPage({
       dataPrivacyController: c.dataPrivacyController,
       notificationSettings: c.notificationSettings,
       permissionGateway: c.permissionGateway,
-      syncUnitRepository: c.syncUnitRepository,
     ),
     onLoggedOut: onLoggedOut,
   );

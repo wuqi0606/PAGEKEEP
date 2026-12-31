@@ -12,3 +12,18 @@ abstract class AccountSessionStore implements CredentialStore {
 
   Future<void> clearAll();
 }
+
+/// 可选能力：账号公开资料的本地缓存（真实存储实现，测试替身可不实现）。
+abstract class AccountProfileStore {
+  Future<String?> loadDisplayName(String platform);
+
+  Future<String?> loadAvatarUrl(String platform);
+
+  Future<String?> loadProfileUrl(String platform);
+
+  Future<void> saveDisplayName(String platform, String name);
+
+  Future<void> saveAvatarUrl(String platform, String url);
+
+  Future<void> saveProfileUrl(String platform, String url);
+}

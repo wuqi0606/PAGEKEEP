@@ -1,7 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -88,7 +89,10 @@ Map<String, Object?> _row({
 }
 
 /// 批量插入（**一个事务里插完**——逐条 insert 会慢到跑不动）。
-Future<void> _insertMany(AppDatabase db, List<Map<String, Object?>> rows) async {
+Future<void> _insertMany(
+  AppDatabase db,
+  List<Map<String, Object?>> rows,
+) async {
   await db.transaction(() async {
     for (final Map<String, Object?> row in rows) {
       await db.insert('items', row);
@@ -106,10 +110,13 @@ void main() {
     test('纯空白等于未输入；最多取前 5 个词', () {
       expect(splitSearchKeywords('   '), isEmpty);
       expect(splitSearchKeywords(''), isEmpty);
-      expect(
-        splitSearchKeywords('a b c d e f g'),
-        <String>['a', 'b', 'c', 'd', 'e'],
-      );
+      expect(splitSearchKeywords('a b c d e f g'), <String>[
+        'a',
+        'b',
+        'c',
+        'd',
+        'e',
+      ]);
     });
 
     test('长度上限 64（超出即为过长）', () {
@@ -349,17 +356,16 @@ void main() {
         List<String> tags = const <String>[],
         String sourceFolderName = '',
         String platform = 'B站',
-      }) =>
-          FavEntry(
-            id: 'x',
-            title: title,
-            platform: platform,
-            summary: summary,
-            authorName: authorName,
-            note: note,
-            tags: tags,
-            sourceFolderName: sourceFolderName,
-          );
+      }) => FavEntry(
+        id: 'x',
+        title: title,
+        platform: platform,
+        summary: summary,
+        authorName: authorName,
+        note: note,
+        tags: tags,
+        sourceFolderName: sourceFolderName,
+      );
 
       expect(entry(title: '标题甲').matches('标题甲'), isTrue);
       expect(entry(summary: '摘要乙').matches('摘要乙'), isTrue);
@@ -371,8 +377,11 @@ void main() {
     });
 
     test('FavEntry.matches 与库层同口径：多词 AND，不是整串子串匹配', () {
-      const FavEntry entry =
-          FavEntry(id: 'x', title: '城市 夜景 摄影', platform: 'B站');
+      const FavEntry entry = FavEntry(
+        id: 'x',
+        title: '城市 夜景 摄影',
+        platform: 'B站',
+      );
       // 旧实现是整串 contains('城市 夜景')，这里两词分开写在中间 → 旧实现 false。
       expect(entry.matches('城市 夜景'), isTrue);
       // 只含一个词的那条不该被 AND 带出来。
@@ -453,8 +462,8 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
-        MaterialApp(
-          theme: ThemeData(useMaterial3: true),
+        FluentApp(
+          theme: buildFluentLightTheme(),
           home: CollectHomePage(
             loadEntries: () async => <FavEntry>[
               const FavEntry(id: 'a', title: '夜景 教程', platform: 'B站'),
@@ -466,7 +475,10 @@ void main() {
       await tester.pumpAndSettle();
 
       // 正常搜索（没截断）→ 两句提示都不出现。
-      await tester.enterText(find.byType(TextField), '夜景');
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('inbox-search-box')),
+        '夜景',
+      );
       await tester.pumpAndSettle();
       expect(find.text(searchLimitNote), findsNothing);
       expect(find.text(searchLikeFallbackNote), findsNothing);
@@ -483,7 +495,10 @@ void main() {
         truncatedByResultLimit: true,
         truncatedByScanLimit: false,
       );
-      await tester.enterText(find.byType(TextField), '夜景 ');
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('inbox-search-box')),
+        '夜景 ',
+      );
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey<String>('search-limit-notice')),
@@ -499,7 +514,10 @@ void main() {
         truncatedByResultLimit: false,
         truncatedByScanLimit: true,
       );
-      await tester.enterText(find.byType(TextField), '夜景  ');
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('inbox-search-box')),
+        '夜景  ',
+      );
       await tester.pumpAndSettle();
       expect(find.text(searchLikeFallbackNote), findsOneWidget);
       expect(find.text(searchLimitNote), findsNothing);
@@ -519,8 +537,8 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
-        MaterialApp(
-          theme: ThemeData(useMaterial3: true),
+        FluentApp(
+          theme: buildFluentLightTheme(),
           home: CollectHomePage(
             loadEntries: () async => <FavEntry>[
               const FavEntry(id: 'a', title: '夜景 教程', platform: 'B站'),
@@ -532,7 +550,10 @@ void main() {
       await tester.pumpAndSettle();
 
       // ① 截断后提示出现。
-      await tester.enterText(find.byType(TextField), '夜景');
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('inbox-search-box')),
+        '夜景',
+      );
       await tester.pumpAndSettle();
       expect(find.text(searchLimitNote), findsOneWidget);
 
@@ -550,10 +571,15 @@ void main() {
       );
 
       // ③ 再截断一次，这次用搜索框的「清除」——提示也要一起消失。
-      await tester.enterText(find.byType(TextField), '夜景 ');
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('inbox-search-box')),
+        '夜景 ',
+      );
       await tester.pumpAndSettle();
       expect(find.text(searchLimitNote), findsOneWidget);
-      await tester.tap(find.byTooltip('清除'));
+      await tester.tap(
+        find.byKey(const ValueKey<String>('inbox-search-clear')),
+      );
       await tester.pumpAndSettle();
       expect(find.text(searchLimitNote), findsNothing);
       // 清除后关键词也没了（两条状态一起回到初始）。

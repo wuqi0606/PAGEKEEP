@@ -83,10 +83,7 @@ void main() {
     await _insertItem(db, 'i3', <String>['素材']);
 
     List<Tag> tags = await repo.loadTags();
-    expect(
-      tags.firstWhere((Tag t) => t.name == '摄影').itemCount,
-      2,
-    );
+    expect(tags.firstWhere((Tag t) => t.name == '摄影').itemCount, 2);
 
     final Tag renamed = await repo.renameTag(tag.id, '拍照');
     expect(renamed.name, '拍照');
@@ -160,8 +157,9 @@ void main() {
     await legacy.close();
 
     final AppDatabase db = await _open(path);
-    final List<Map<String, Object?>> info =
-        await db.rawQuery('PRAGMA table_info(tags)');
+    final List<Map<String, Object?>> info = await db.rawQuery(
+      'PRAGMA table_info(tags)',
+    );
     expect(
       info.map((Map<String, Object?> row) => row['name']),
       contains('color'),

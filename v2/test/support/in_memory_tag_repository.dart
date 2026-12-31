@@ -5,15 +5,15 @@ class InMemoryTagRepository implements TagRepository {
     List<Tag>? tags,
     Map<String, Set<String>>? links,
     Set<String>? itemIds,
-  })  : _tags = <String, Tag>{
-          for (final Tag tag in tags ?? <Tag>[]) tag.id: tag,
-        },
-        _links = <String, Set<String>>{
-          for (final MapEntry<String, Set<String>> entry
-              in (links ?? <String, Set<String>>{}).entries)
-            entry.key: Set<String>.of(entry.value),
-        },
-        _itemIds = Set<String>.of(itemIds ?? <String>{});
+  }) : _tags = <String, Tag>{
+         for (final Tag tag in tags ?? <Tag>[]) tag.id: tag,
+       },
+       _links = <String, Set<String>>{
+         for (final MapEntry<String, Set<String>> entry
+             in (links ?? <String, Set<String>>{}).entries)
+           entry.key: Set<String>.of(entry.value),
+       },
+       _itemIds = Set<String>.of(itemIds ?? <String>{});
 
   final Map<String, Tag> _tags;
   final Map<String, Set<String>> _links;
@@ -24,11 +24,16 @@ class InMemoryTagRepository implements TagRepository {
 
   @override
   Future<List<Tag>> loadTags() async {
-    final List<Tag> tags = _tags.values
-        .map((Tag tag) => tag.copyWith(itemCount: _links[tag.id]?.length ?? 0))
-        .toList()
-      ..sort((Tag a, Tag b) =>
-          a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    final List<Tag> tags =
+        _tags.values
+            .map(
+              (Tag tag) => tag.copyWith(itemCount: _links[tag.id]?.length ?? 0),
+            )
+            .toList()
+          ..sort(
+            (Tag a, Tag b) =>
+                a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+          );
     return tags;
   }
 
@@ -69,10 +74,7 @@ class InMemoryTagRepository implements TagRepository {
   @override
   Future<TagMergeResult> mergeTag(String fromId, String toId) async {
     final Tag to = _tags[toId]!;
-    final Set<String> merged = <String>{
-      ...?_links[toId],
-      ...?_links[fromId],
-    };
+    final Set<String> merged = <String>{...?_links[toId], ...?_links[fromId]};
     _links[toId] = merged;
     _links.remove(fromId);
     _tags.remove(fromId);

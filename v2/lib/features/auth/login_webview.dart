@@ -7,11 +7,13 @@ library;
 import 'dart:async';
 
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_common.dart';
 
 import 'package:bookmarkhub_android/domain/platform/platform.dart';
 import 'package:bookmarkhub_android/ui/theme/tokens.dart';
-import 'package:bookmarkhub_android/ui/widgets/cmp.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_icons.dart';
 
 /// 登录页顶部加载提示。
 const String loginWebLoadingText = '正在加载登录页面…';
@@ -65,11 +67,11 @@ const Map<String, List<String>> loginWebAuthCookies = <String, List<String>>{
 /// 跳转时过早截获。其它平台未登记时沿用 [loginWebAuthCookies] 的任一口径。
 const Map<String, List<List<String>>> loginWebAuthCookieGroups =
     <String, List<List<String>>>{
-  platformXiaoheihe: <List<String>>[
-    <String>['heybox_id', 'user_heybox_id'],
-    <String>['user_pkey', 'pkey', 'x_xhh_tokenid'],
-  ],
-};
+      platformXiaoheihe: <List<String>>[
+        <String>['heybox_id', 'user_heybox_id'],
+        <String>['user_pkey', 'pkey', 'x_xhh_tokenid'],
+      ],
+    };
 
 /// Cookie 列表 → `name=value; name=value` 请求头；同名保留最后一个。
 String buildCookieHeader(Iterable<Cookie> cookies) {
@@ -87,18 +89,19 @@ String buildCookieHeader(Iterable<Cookie> cookies) {
 
 /// 是否已经拿到该平台的登录态 Cookie（只读 Cookie 名，不看值）。
 bool hasLoginAuthCookie(String platform, Iterable<Cookie> cookies) {
-  final Set<String> names =
-      cookies.map((Cookie cookie) => cookie.name.toLowerCase()).toSet();
+  final Set<String> names = cookies
+      .map((Cookie cookie) => cookie.name.toLowerCase())
+      .toSet();
   final List<List<String>>? groups = loginWebAuthCookieGroups[platform];
   if (groups != null) {
-    return groups.every((List<String> group) => group
-        .map((String name) => name.toLowerCase())
-        .any(names.contains));
+    return groups.every(
+      (List<String> group) =>
+          group.map((String name) => name.toLowerCase()).any(names.contains),
+    );
   }
-  final Set<String> wanted =
-      (loginWebAuthCookies[platform] ?? const <String>[])
-          .map((String name) => name.toLowerCase())
-          .toSet();
+  final Set<String> wanted = (loginWebAuthCookies[platform] ?? const <String>[])
+      .map((String name) => name.toLowerCase())
+      .toSet();
   if (wanted.isEmpty) return false;
   return wanted.any(names.contains);
 }
@@ -121,7 +124,7 @@ Future<String?> openLoginWebView(
   required String label,
 }) {
   return Navigator.of(context).push<String>(
-    MaterialPageRoute<String>(
+    FluentPageRoute<String>(
       builder: (BuildContext context) =>
           LoginWebViewPage(platform: platform, label: label),
     ),
@@ -171,8 +174,9 @@ class _LoginWebViewPageState extends State<LoginWebViewPage> {
         loginWebCookieHosts[widget.platform] ?? const <String>[];
     for (final String host in hosts) {
       try {
-        final List<Cookie> list = await CookieManager.instance()
-            .getCookies(url: WebUri(host));
+        final List<Cookie> list = await CookieManager.instance().getCookies(
+          url: WebUri(host),
+        );
         for (final Cookie cookie in list) {
           byName[cookie.name] = cookie;
         }
@@ -209,20 +213,17 @@ class _LoginWebViewPageState extends State<LoginWebViewPage> {
   @override
   Widget build(BuildContext context) {
     final String? url = loginWebUrls[widget.platform];
-    return Scaffold(
-      appBar: AppBar(
+    return V2Scaffold(
+      appBar: V2AppBar(
         title: Text(widget.label),
         leading: IconButton(
-          tooltip: loginWebCloseText,
-          icon: const Icon(Icons.close_rounded,
-              semanticLabel: loginWebCloseText),
+          icon: const Icon(V2Icons.cancel, semanticLabel: loginWebCloseText),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
       ),
       body: Column(
         children: <Widget>[
-          if (_capturing || _loading)
-            const LinearProgressIndicator(minHeight: 2),
+          if (_capturing || _loading) const ProgressBar(strokeWidth: 2),
           if (_capturing)
             Padding(
               padding: const EdgeInsets.symmetric(
@@ -233,14 +234,14 @@ class _LoginWebViewPageState extends State<LoginWebViewPage> {
                 loginWebDetectedText,
                 style: TextStyle(
                   fontSize: AppTextSize.bodySm,
-                  color: Theme.of(context).colorScheme.primary,
+                  color: V2Palette.of(context).primary,
                 ),
               ),
             ),
           Expanded(
             child: _failed || url == null
-                ? CmpEmptyState(
-                    icon: Icons.language_rounded,
+                ? V2EmptyState(
+                    icon: V2Icons.localeLanguage,
                     title: loginWebFailedText,
                     primary: FilledButton(
                       onPressed: _reload,
@@ -254,37 +255,42 @@ class _LoginWebViewPageState extends State<LoginWebViewPage> {
                       javaScriptEnabled: true,
                       mediaPlaybackRequiresUserGesture: true,
                     ),
-                    onLoadStart: (InAppWebViewController controller,
-                        WebUri? uri) {
-                      if (!mounted) return;
-                      setState(() {
-                        _loading = true;
-                        _failed = false;
-                      });
-                    },
-                    onLoadStop: (InAppWebViewController controller,
-                        WebUri? uri) async {
-                      if (!mounted) return;
-                      setState(() => _loading = false);
-                      await _checkCookies();
-                    },
-                    onUpdateVisitedHistory: (InAppWebViewController controller,
-                        WebUri? uri, bool? isReload) {
-                      _checkCookies();
-                    },
-                    onReceivedError: (
-                      InAppWebViewController controller,
-                      WebResourceRequest request,
-                      WebResourceError error,
-                    ) {
-                      if (!mounted) return;
-                      if (request.isForMainFrame == true) {
-                        setState(() {
-                          _loading = false;
-                          _failed = true;
-                        });
-                      }
-                    },
+                    onLoadStart:
+                        (InAppWebViewController controller, WebUri? uri) {
+                          if (!mounted) return;
+                          setState(() {
+                            _loading = true;
+                            _failed = false;
+                          });
+                        },
+                    onLoadStop:
+                        (InAppWebViewController controller, WebUri? uri) async {
+                          if (!mounted) return;
+                          setState(() => _loading = false);
+                          await _checkCookies();
+                        },
+                    onUpdateVisitedHistory:
+                        (
+                          InAppWebViewController controller,
+                          WebUri? uri,
+                          bool? isReload,
+                        ) {
+                          _checkCookies();
+                        },
+                    onReceivedError:
+                        (
+                          InAppWebViewController controller,
+                          WebResourceRequest request,
+                          WebResourceError error,
+                        ) {
+                          if (!mounted) return;
+                          if (request.isForMainFrame == true) {
+                            setState(() {
+                              _loading = false;
+                              _failed = true;
+                            });
+                          }
+                        },
                   ),
           ),
           Container(
@@ -298,7 +304,7 @@ class _LoginWebViewPageState extends State<LoginWebViewPage> {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: AppTextSize.sm,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                color: V2Palette.of(context).muted,
               ),
             ),
           ),

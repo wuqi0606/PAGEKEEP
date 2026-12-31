@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
 
 import 'package:bookmarkhub_android/data/platform/adapters.dart';
 import 'package:bookmarkhub_android/domain/sync/sync_unit.dart';
@@ -69,9 +70,9 @@ Future<void> _pumpDialog(
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    MaterialApp(
+    FluentApp(
       key: UniqueKey(),
-      theme: ThemeData(useMaterial3: true),
+      theme: buildFluentLightTheme(),
       home: SyncUnitsPage(
         key: ValueKey<Object>(repo),
         repository: repo,
@@ -229,8 +230,9 @@ void main() {
         ],
       );
       final SyncUnitRepository repo = InMemorySyncUnitRepository(
-        credentials:
-            _FakeCredentials(<String, String>{platformZhihu: 'z_c0=x'}),
+        credentials: _FakeCredentials(<String, String>{
+          platformZhihu: 'z_c0=x',
+        }),
         adapterProvider: (SyncPlatform p, String c) => adapter,
       );
       await _pumpDialog(tester, repo);
@@ -255,8 +257,9 @@ void main() {
         ],
       );
       final SyncUnitRepository repo = InMemorySyncUnitRepository(
-        credentials: _FakeCredentials(
-            <String, String>{platformXiaoheihe: 'heybox_id=123'}),
+        credentials: _FakeCredentials(<String, String>{
+          platformXiaoheihe: 'heybox_id=123',
+        }),
         adapterProvider: (SyncPlatform p, String c) => adapter,
       );
       await _pumpDialog(tester, repo);
@@ -274,11 +277,14 @@ void main() {
         for (int i = 0; i < 16; i++)
           RemoteFolder(id: '$i', name: '夹$i', count: i),
       ];
-      final _FakeAdapter adapter =
-          _FakeAdapter(platform: platformBilibili, folders: folders);
+      final _FakeAdapter adapter = _FakeAdapter(
+        platform: platformBilibili,
+        folders: folders,
+      );
       final SyncUnitRepository repo = InMemorySyncUnitRepository(
-        credentials:
-            _FakeCredentials(<String, String>{platformBilibili: 'SESSDATA=x'}),
+        credentials: _FakeCredentials(<String, String>{
+          platformBilibili: 'SESSDATA=x',
+        }),
         adapterProvider: (SyncPlatform p, String c) => adapter,
       );
       await _pumpDialog(tester, repo);
@@ -296,8 +302,9 @@ void main() {
         credentials: _FakeCredentials(<String, String>{}),
         adapterProvider: (SyncPlatform p, String c) => _FakeAdapter(),
       );
-      final FolderLoadResult result =
-          await repo.loadFolders(SyncPlatform.zhihu);
+      final FolderLoadResult result = await repo.loadFolders(
+        SyncPlatform.zhihu,
+      );
       expect(result.failure, FolderLoadFailure.loginExpired);
       expect(
         folderFailureMessage(SyncPlatform.zhihu, result.failure!),
@@ -311,13 +318,15 @@ void main() {
 
     test('登录有效但没有收藏夹 → 中性提示（与登录提示分开）', () async {
       final SyncUnitRepository repo = InMemorySyncUnitRepository(
-        credentials:
-            _FakeCredentials(<String, String>{platformZhihu: 'z_c0=x'}),
+        credentials: _FakeCredentials(<String, String>{
+          platformZhihu: 'z_c0=x',
+        }),
         adapterProvider: (SyncPlatform p, String c) =>
             _FakeAdapter(platform: platformZhihu),
       );
-      final FolderLoadResult result =
-          await repo.loadFolders(SyncPlatform.zhihu);
+      final FolderLoadResult result = await repo.loadFolders(
+        SyncPlatform.zhihu,
+      );
       expect(result.failure, FolderLoadFailure.noFolders);
       expect(
         folderFailureMessage(SyncPlatform.zhihu, result.failure!),
@@ -332,19 +341,23 @@ void main() {
     test('适配器判未登录 → 登录提示；判限流 → 限流提示', () async {
       SyncUnitRepository repoWith(LoginStatus status) =>
           InMemorySyncUnitRepository(
-            credentials:
-                _FakeCredentials(<String, String>{platformZhihu: 'z_c0=x'}),
+            credentials: _FakeCredentials(<String, String>{
+              platformZhihu: 'z_c0=x',
+            }),
             adapterProvider: (SyncPlatform p, String c) =>
                 _FakeAdapter(platform: platformZhihu, login: status),
           );
-      final FolderLoadResult expired = await repoWith(LoginStatus.notLoggedIn)
-          .loadFolders(SyncPlatform.zhihu);
+      final FolderLoadResult expired = await repoWith(
+        LoginStatus.notLoggedIn,
+      ).loadFolders(SyncPlatform.zhihu);
       expect(expired.failure, FolderLoadFailure.loginExpired);
-      final FolderLoadResult limited = await repoWith(LoginStatus.riskControl)
-          .loadFolders(SyncPlatform.zhihu);
+      final FolderLoadResult limited = await repoWith(
+        LoginStatus.riskControl,
+      ).loadFolders(SyncPlatform.zhihu);
       expect(limited.failure, FolderLoadFailure.rateLimited);
-      final FolderLoadResult offline = await repoWith(LoginStatus.networkError)
-          .loadFolders(SyncPlatform.zhihu);
+      final FolderLoadResult offline = await repoWith(
+        LoginStatus.networkError,
+      ).loadFolders(SyncPlatform.zhihu);
       expect(offline.failure, FolderLoadFailure.network);
     });
   });
@@ -355,17 +368,14 @@ void main() {
         credentials: _FakeCredentials(<String, String>{}),
         adapterProvider: (SyncPlatform p, String c) => null,
       );
-      final SaveUnitsResult result = await repo.saveUnits(
-        <UnitDraft>[
-          const UnitDraft(
-            platform: SyncPlatform.xiaohongshu,
-            folderId: '1',
-            folderName: '全部收藏',
-            name: '小红书单元',
-          ),
-        ],
-        expectedVersion: repo.version,
-      );
+      final SaveUnitsResult result = await repo.saveUnits(<UnitDraft>[
+        const UnitDraft(
+          platform: SyncPlatform.xiaohongshu,
+          folderId: '1',
+          folderName: '全部收藏',
+          name: '小红书单元',
+        ),
+      ], expectedVersion: repo.version);
       expect(result.unavailablePlatform, SyncPlatform.xiaohongshu);
       expect(result.units, isEmpty);
       expect(await repo.loadUnits(), isEmpty, reason: '库里不该有单元');
@@ -379,17 +389,14 @@ void main() {
       await _pumpDialog(tester, repo);
 
       // 走仓库侧的拦截（界面本身在选平台时就拦住了）。
-      final SaveUnitsResult result = await repo.saveUnits(
-        <UnitDraft>[
-          const UnitDraft(
-            platform: SyncPlatform.tieba,
-            folderId: '1',
-            folderName: '贴吧',
-            name: '贴吧单元',
-          ),
-        ],
-        expectedVersion: repo.version,
-      );
+      final SaveUnitsResult result = await repo.saveUnits(<UnitDraft>[
+        const UnitDraft(
+          platform: SyncPlatform.tieba,
+          folderId: '1',
+          folderName: '贴吧',
+          name: '贴吧单元',
+        ),
+      ], expectedVersion: repo.version);
       expect(result.unavailablePlatform, SyncPlatform.tieba);
       expect(await repo.loadUnits(), isEmpty);
     });

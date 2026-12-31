@@ -22,7 +22,8 @@ String? platformIdOf(SyncPlatform platform) {
 
 /// 用平台适配器工厂表构造同步单元所需 provider。
 PlatformAdapterProvider adapterProviderFromFactories(
-    Map<String, AdapterFactory> factories) {
+  Map<String, AdapterFactory> factories,
+) {
   return (SyncPlatform platform, String cookie) {
     final String? id = platformIdOf(platform);
     if (id == null) return null;
@@ -66,13 +67,14 @@ Future<FolderLoadResult> loadFoldersWithAdapters(
   if (folders.isEmpty) {
     return const FolderLoadResult.failed(FolderLoadFailure.noFolders);
   }
-  return FolderLoadResult.folders(folders
-      .map((RemoteFolder folder) => PlatformFolder(
-            id: folder.id,
-            name: folder.name,
-            count: 0,
-          ))
-      .toList());
+  return FolderLoadResult.folders(
+    folders
+        .map(
+          (RemoteFolder folder) =>
+              PlatformFolder(id: folder.id, name: folder.name, count: 0),
+        )
+        .toList(),
+  );
 }
 
 /// 同步单元应用服务：编排收藏夹读取、同步和仓储写入，
@@ -109,9 +111,10 @@ class SyncUnitService implements SyncUnitRepository {
       );
 
   @override
-  Future<SaveUnitsResult> saveUnits(List<UnitDraft> drafts,
-          {required int expectedVersion}) =>
-      store.saveUnits(drafts, expectedVersion: expectedVersion);
+  Future<SaveUnitsResult> saveUnits(
+    List<UnitDraft> drafts, {
+    required int expectedVersion,
+  }) => store.saveUnits(drafts, expectedVersion: expectedVersion);
 
   @override
   Future<void> deleteUnit(String unitId) => store.deleteUnit(unitId);
@@ -127,7 +130,8 @@ class SyncUnitService implements SyncUnitRepository {
     try {
       final String? cookie = await credentials.loadCookie(unit.platform.name);
       final String? platformId = platformIdOf(unit.platform);
-      final PlatformAdapter? adapter = cookie == null || cookie.isEmpty || platformId == null
+      final PlatformAdapter? adapter =
+          cookie == null || cookie.isEmpty || platformId == null
           ? null
           : adapterFactories[platformId]?.call(cookie);
       if (adapter == null) {
@@ -138,10 +142,7 @@ class SyncUnitService implements SyncUnitRepository {
           sources: <SyncSource>[
             SyncSource(
               adapter: adapter,
-              folder: RemoteFolder(
-                id: unit.folderId,
-                name: unit.folderName,
-              ),
+              folder: RemoteFolder(id: unit.folderId, name: unit.folderName),
             ),
           ],
           accountId: unit.platform.name,
@@ -151,14 +152,18 @@ class SyncUnitService implements SyncUnitRepository {
     } catch (_) {
       failed = true;
     }
-    final int count =
-        await store.countFolderItems(unit.platform.name, unit.folderId);
+    final int count = await store.countFolderItems(
+      unit.platform.name,
+      unit.folderId,
+    );
     await store.markSyncStatus(
       unit.id,
       failed ? SyncUnitStatus.failed : SyncUnitStatus.normal,
       itemCount: count,
     );
     return await store.findUnit(unit.id) ??
-        unit.copyWith(status: failed ? SyncUnitStatus.failed : SyncUnitStatus.normal);
+        unit.copyWith(
+          status: failed ? SyncUnitStatus.failed : SyncUnitStatus.normal,
+        );
   }
 }

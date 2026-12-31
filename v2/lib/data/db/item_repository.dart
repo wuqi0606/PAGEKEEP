@@ -42,9 +42,7 @@ class SqliteItemRepository implements ItemRepository {
   @override
   Future<List<FavEntry>> loadAll() async {
     final List<ItemRow> rows = await db.select(db.items).get();
-    return rows
-        .map((ItemRow row) => favEntryFromRow(row.toJson()))
-        .toList();
+    return rows.map((ItemRow row) => favEntryFromRow(row.toJson())).toList();
   }
 
   @override
@@ -60,7 +58,9 @@ class SqliteItemRepository implements ItemRepository {
         final String url = platformKey == 'bilibili'
             ? 'https://www.bilibili.com/video/$nativeId'
             : '';
-        await db.into(db.items).insert(
+        await db
+            .into(db.items)
+            .insert(
               ItemsCompanion(
                 id: Value<String>(id),
                 contentKey: Value<String>(contentKey),
@@ -68,23 +68,25 @@ class SqliteItemRepository implements ItemRepository {
                 platform: Value<String>(platformKey),
                 nativeId: Value<String>(nativeId),
                 title: Value<String>(
-                    entry.title.isEmpty ? itemPlaceholderTitle : entry.title),
+                  entry.title.isEmpty ? itemPlaceholderTitle : entry.title,
+                ),
                 summary: Value<String?>(entry.summary),
                 url: Value<String>(url),
                 jumpUrl: Value<String>(url),
                 coverUrl: Value<String?>(entry.coverUrl),
                 authorName: Value<String?>(entry.authorName),
                 authorUrl: const Value<String?>(null),
-                collectedAt:
-                    Value<String?>(entry.collectedAt?.toIso8601String()),
+                collectedAt: Value<String?>(
+                  entry.collectedAt?.toIso8601String(),
+                ),
                 timeConfidence: Value<String>(
-                    entry.collectedAt == null ? 'unknown' : 'exact'),
+                  entry.collectedAt == null ? 'unknown' : 'exact',
+                ),
                 sourceFolderId: const Value<String?>(null),
                 sourceFolderName: Value<String?>(entry.sourceFolderName),
                 tags: const Value<String>('[]'),
                 note: const Value<String?>(null),
-                status: Value<String>(
-                    entry.available ? 'available' : 'gone'),
+                status: Value<String>(entry.available ? 'available' : 'gone'),
                 favoriteState: const Value<String>('on'),
                 likeState: const Value<String>('unknown'),
                 importedAt: Value<String>(now),
@@ -112,19 +114,20 @@ class SqliteItemRepository implements ItemRepository {
   Future<int> updateItemTitle(String rowId, String newTitle) async {
     final String now = DateTime.now().toIso8601String();
     return db.transaction(() async {
-      final ItemRow? row = await (db.select(db.items)
-            ..where((Items t) => t.id.equals(rowId))
-            ..limit(1))
-          .getSingleOrNull();
+      final ItemRow? row =
+          await (db.select(db.items)
+                ..where((Items t) => t.id.equals(rowId))
+                ..limit(1))
+              .getSingleOrNull();
       if (row == null) return 0;
       // 改标题是「标题待补」这个标记的出口（#231 §2.1 第 3 条）：把该行的
       // extra.titleMissing 清掉，**extra 里其余字段原样保留**（如手动添加的
       // `manual: true`）。清完为空就写 null。
       final Map<String, Object?> extra = decodeExtraMap(row.extra)
         ..remove('titleMissing');
-      return (db.update(db.items)
-            ..where((Items t) => t.id.equals(rowId)))
-          .write(
+      return (db.update(
+        db.items,
+      )..where((Items t) => t.id.equals(rowId))).write(
         ItemsCompanion(
           title: Value<String>(newTitle),
           extra: Value<String?>(extra.isEmpty ? null : jsonEncode(extra)),

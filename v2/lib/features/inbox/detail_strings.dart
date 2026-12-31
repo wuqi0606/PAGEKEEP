@@ -1,4 +1,3 @@
-
 // ── 文案（逐字照 #155《条目详情三tab与内容浏览业务口径》）────────
 
 const String btnOpenPlatform = '打开原平台';

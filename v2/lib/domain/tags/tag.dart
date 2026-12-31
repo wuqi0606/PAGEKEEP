@@ -16,11 +16,11 @@ class Tag {
   final int itemCount;
 
   Tag copyWith({String? name, int? colorValue, int? itemCount}) => Tag(
-        id: id,
-        name: name ?? this.name,
-        colorValue: colorValue ?? this.colorValue,
-        itemCount: itemCount ?? this.itemCount,
-      );
+    id: id,
+    name: name ?? this.name,
+    colorValue: colorValue ?? this.colorValue,
+    itemCount: itemCount ?? this.itemCount,
+  );
 }
 
 class TagDuplicateException implements Exception {
@@ -30,10 +30,7 @@ class TagDuplicateException implements Exception {
 }
 
 class TagMergeResult {
-  const TagMergeResult({
-    required this.target,
-    required this.movedItems,
-  });
+  const TagMergeResult({required this.target, required this.movedItems});
 
   final Tag target;
   final int movedItems;

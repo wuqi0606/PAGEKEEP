@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fluent_ui/fluent_ui.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
+import 'package:bookmarkhub_android/ui/widgets/v2_icons.dart';
 
 import 'package:bookmarkhub_android/features/inbox/detail_strings.dart';
 import 'package:bookmarkhub_android/features/inbox/entry_detail_models.dart';
@@ -52,9 +54,9 @@ Future<void> _pump(
   Future<void> Function(String)? copy,
 }) async {
   await tester.pumpWidget(
-    MaterialApp(
+    FluentApp(
       key: UniqueKey(),
-      theme: ThemeData(useMaterial3: true),
+      theme: buildFluentLightTheme(),
       home: EntryDetailPage(
         entry: entry,
         device: device,
@@ -155,11 +157,7 @@ void main() {
 
   testWidgets('已失效：主按钮换成「打开平台搜索页」并说明', (WidgetTester tester) async {
     bool search = false;
-    await _pump(
-      tester,
-      _entry(gone: true),
-      openSearch: () => search = true,
-    );
+    await _pump(tester, _entry(gone: true), openSearch: () => search = true);
     await tester.tap(find.text(tabOriginal));
     await tester.pumpAndSettle();
 
@@ -168,11 +166,13 @@ void main() {
     expect(find.text(btnOpenPlatform), findsNothing);
 
     await tester.tap(find.text(detailOpenSearch));
+    await tester.pump(const Duration(milliseconds: 200));
     expect(search, isTrue);
   });
 
-  testWidgets('只有 scheme 没有网页链接：PC 主按钮禁用并说明无可用打开方式',
-      (WidgetTester tester) async {
+  testWidgets('只有 scheme 没有网页链接：PC 主按钮禁用并说明无可用打开方式', (
+    WidgetTester tester,
+  ) async {
     await _pump(
       tester,
       _entry(url: '', scheme: 'bilibili://video/1'),
@@ -184,6 +184,7 @@ void main() {
     final FilledButton button = tester.widget<FilledButton>(
       find.widgetWithText(FilledButton, btnOpenPlatform),
     );
+    await tester.pump(const Duration(milliseconds: 200));
     expect(button.onPressed, isNull);
     expect(find.text(failOpenPlatformUnsupported), findsOneWidget);
   });
@@ -204,16 +205,14 @@ void main() {
     expect(find.text(toastLinkCopied('某条目')), findsOneWidget);
   });
 
-  testWidgets('内容 tab 降级：缺作者/摘要不显示该行，时间未知显示「平台未提供」',
-      (WidgetTester tester) async {
-    await _pump(
-      tester,
-      _entry(author: '', summary: '', timeUnknown: true),
-    );
+  testWidgets('内容 tab 降级：缺作者/摘要不显示该行，时间未知显示「平台未提供」', (
+    WidgetTester tester,
+  ) async {
+    await _pump(tester, _entry(author: '', summary: '', timeUnknown: true));
     expect(find.textContaining('作者：'), findsNothing);
     expect(find.text('摘要'), findsNothing);
     expect(find.textContaining(timeUnknown), findsOneWidget);
-    expect(find.byIcon(Icons.image), findsOneWidget);
+    expect(find.byIcon(V2Icons.photo), findsOneWidget);
     expect(find.text(emptySyncUnitsTitle), findsOneWidget);
     expect(find.text(emptySyncUnitsDesc), findsOneWidget);
   });

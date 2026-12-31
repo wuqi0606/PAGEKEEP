@@ -16,24 +16,24 @@ class PlatformRegistry {
   PlatformRegistry({
     required Map<String, AdapterFactory> factories,
     List<PlatformDescriptor>? platforms,
-  })  : factories = Map<String, AdapterFactory>.unmodifiable(factories),
-        platforms = List<PlatformDescriptor>.unmodifiable(
-          platforms ??
-              const <PlatformDescriptor>[
-                PlatformDescriptor(
-                  id: platformBilibili,
-                  requiredCookieKeys: <String>['SESSDATA'],
-                ),
-                PlatformDescriptor(
-                  id: platformZhihu,
-                  requiredCookieKeys: <String>['z_c0'],
-                ),
-                PlatformDescriptor(
-                  id: platformXiaoheihe,
-                  requiredCookieKeys: <String>['heybox_id'],
-                ),
-              ],
-        );
+  }) : factories = Map<String, AdapterFactory>.unmodifiable(factories),
+       platforms = List<PlatformDescriptor>.unmodifiable(
+         platforms ??
+             const <PlatformDescriptor>[
+               PlatformDescriptor(
+                 id: platformBilibili,
+                 requiredCookieKeys: <String>['SESSDATA'],
+               ),
+               PlatformDescriptor(
+                 id: platformZhihu,
+                 requiredCookieKeys: <String>['z_c0'],
+               ),
+               PlatformDescriptor(
+                 id: platformXiaoheihe,
+                 requiredCookieKeys: <String>['heybox_id'],
+               ),
+             ],
+       );
 
   final Map<String, AdapterFactory> factories;
   final List<PlatformDescriptor> platforms;

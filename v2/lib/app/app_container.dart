@@ -64,11 +64,14 @@ class AppContainer {
   }) async {
     final AccountStorage storage = AccountStorage();
     final Library library = await Library.openDefault();
-    final Map<String, AdapterFactory> factories =
-        defaultAdapterFactories(transport);
+    final Map<String, AdapterFactory> factories = defaultAdapterFactories(
+      transport,
+    );
     final PlatformRegistry registry = PlatformRegistry(factories: factories);
-    final AccountSession session =
-        AccountSession(store: storage, registry: registry);
+    final AccountSession session = AccountSession(
+      store: storage,
+      registry: registry,
+    );
     final LibraryEntryService entries = LibraryEntryService(
       library: library,
       credentials: storage,
@@ -79,8 +82,9 @@ class AppContainer {
       session: session,
       trashRepository: library.trash,
       storageSettings: LocalStorageSettingsRepository(library.path),
-      notificationSettings:
-          KeyValueNotificationSettingsRepository(library.settings),
+      notificationSettings: KeyValueNotificationSettingsRepository(
+        library.settings,
+      ),
       permissionGateway: const NoopNotificationPermissionGateway(),
       tagRepository: library.tagRepository,
       dataPrivacyController: library.dataPrivacy,

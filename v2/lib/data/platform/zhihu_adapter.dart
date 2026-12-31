@@ -13,17 +13,16 @@ import 'package:bookmarkhub_android/domain/platform/identity.dart';
 /// - 夹内条目 `answer` 类的 `title` 来自 `question.title`，文章类取 `title`，
 ///   两者都缺失时退回摘要，避免把平台正常条目当「无标题」。
 class ZhihuAdapter extends PlatformAdapter {
-  ZhihuAdapter({
-    required this.transport,
-    required this.cookie,
-    bool? isAndroid,
-  }) : isAndroid = isAndroid ?? Platform.isAndroid;
+  ZhihuAdapter({required this.transport, required this.cookie, bool? isAndroid})
+    : isAndroid = isAndroid ?? Platform.isAndroid;
 
   final HttpTransport transport;
   final String cookie;
   final bool isAndroid;
 
   String? _urlToken;
+  String? _displayName;
+  String? _avatarUrl;
 
   @override
   String get platform => 'zhihu';
@@ -35,11 +34,11 @@ class ZhihuAdapter extends PlatformAdapter {
   List<String> get requiredCookieKeys => const <String>['z_c0'];
 
   Map<String, String> get _headers => <String, String>{
-        'User-Agent':
-            'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) '
-                'Chrome/128.0.0.0 Mobile Safari/537.36',
-        if (cookie.isNotEmpty) 'Cookie': cookie,
-      };
+    'User-Agent':
+        'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) '
+        'Chrome/128.0.0.0 Mobile Safari/537.36',
+    if (cookie.isNotEmpty) 'Cookie': cookie,
+  };
 
   @override
   Future<LoginStatus> checkLogin() async {
@@ -53,7 +52,50 @@ class ZhihuAdapter extends PlatformAdapter {
     if (response.statusCode != 200) return LoginStatus.networkError;
     final Map<String, dynamic>? body = decodeObject(response.body);
     _urlToken = nullIfEmpty(asText(body?['url_token']));
+    _displayName = nullIfEmpty(asText(body?['name']));
+    _avatarUrl = _readAvatar(body);
+    if (_urlToken == null) {
+      final String id = asText(body?['id']);
+      if (id.isNotEmpty && id != '0') _urlToken = id;
+    }
     return LoginStatus.valid;
+  }
+
+  static String? _readAvatar(Map<String, dynamic>? body) {
+    if (body == null) return null;
+    final Object? rawAvatar = body['avatar'];
+    String? value;
+    if (rawAvatar is Map<String, dynamic>) {
+      value =
+          nullIfEmpty(asText(rawAvatar['url'])) ??
+          nullIfEmpty(asText(rawAvatar['avatar_url'])) ??
+          nullIfEmpty(asText(rawAvatar['template']));
+    } else if (rawAvatar is String) {
+      value = nullIfEmpty(rawAvatar);
+    }
+    value ??= nullIfEmpty(asText(body['avatar_url']));
+    if (value == null) return null;
+    if (value.contains('{size}')) {
+      return value.replaceAll('{size}', 'l');
+    }
+    return value;
+  }
+
+  @override
+  Future<PlatformProfile?> fetchProfile() async {
+    if (_urlToken == null && _displayName == null) {
+      await checkLogin();
+    }
+    if (_urlToken == null && _displayName == null) return null;
+    final String profileUrl = _urlToken == null
+        ? 'https://www.zhihu.com/'
+        : 'https://www.zhihu.com/people/$_urlToken';
+    return PlatformProfile(
+      platform: platform,
+      displayName: _displayName,
+      avatarUrl: _avatarUrl,
+      profileUrl: profileUrl,
+    );
   }
 
   @override
@@ -74,12 +116,14 @@ class ZhihuAdapter extends PlatformAdapter {
       if (raw is! Map<String, dynamic>) continue;
       final String id = asText(raw['id']);
       if (id.isEmpty) continue;
-      folders.add(RemoteFolder(
-        id: id,
-        name: asText(raw['title']),
-        count: (raw['item_count'] as int?) ?? 0,
-        isPublic: raw['is_public'] as bool?,
-      ));
+      folders.add(
+        RemoteFolder(
+          id: id,
+          name: asText(raw['title']),
+          count: (raw['item_count'] as int?) ?? 0,
+          isPublic: raw['is_public'] as bool?,
+        ),
+      );
     }
     return folders;
   }
@@ -116,7 +160,7 @@ class ZhihuAdapter extends PlatformAdapter {
         (raw['content'] as Map<String, dynamic>?) ?? raw;
     final Map<String, dynamic> object =
         (content['object'] as Map<String, dynamic>?) ??
-            const <String, dynamic>{};
+        const <String, dynamic>{};
     final String nativeId = asText(content['id'] ?? object['id']);
     final String? questionId = _questionId(content, object);
     final String type = _firstNonEmpty(<Object?>[
@@ -135,9 +179,10 @@ class ZhihuAdapter extends PlatformAdapter {
     }
     final Map<String, dynamic> author =
         (content['author'] as Map<String, dynamic>?) ??
-            (object['author'] as Map<String, dynamic>?) ??
-            const <String, dynamic>{};
-    final String summary = nullIfEmpty(asText(content['excerpt'])) ??
+        (object['author'] as Map<String, dynamic>?) ??
+        const <String, dynamic>{};
+    final String summary =
+        nullIfEmpty(asText(content['excerpt'])) ??
         nullIfEmpty(asText(object['excerpt'])) ??
         '';
     final String resolvedTitle = resolveZhihuTitle(
@@ -189,10 +234,12 @@ class ZhihuAdapter extends PlatformAdapter {
   }
 
   String? _questionId(
-      Map<String, dynamic> content, Map<String, dynamic> object) {
+    Map<String, dynamic> content,
+    Map<String, dynamic> object,
+  ) {
     final Map<String, dynamic>? question =
         (content['question'] as Map<String, dynamic>?) ??
-            (object['question'] as Map<String, dynamic>?);
+        (object['question'] as Map<String, dynamic>?);
     final String fromObject = asText(question?['id']);
     if (fromObject.isNotEmpty) return fromObject;
     // 兜底：从条目自带链接里裁出 questionId。
