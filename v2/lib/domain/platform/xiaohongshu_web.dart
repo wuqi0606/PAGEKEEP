@@ -39,6 +39,7 @@ class XiaohongshuWebNote {
     this.authorId,
     this.summary,
     this.collectedAtMs,
+    this.xsecToken,
   });
 
   final String noteId;
@@ -48,6 +49,9 @@ class XiaohongshuWebNote {
   final String? authorId;
   final String? summary;
   final int? collectedAtMs;
+
+  /// 小红书详情页访问令牌；缺少它时网页容易跳到安全验证页。
+  final String? xsecToken;
 }
 
 class XiaohongshuWebFavorites {

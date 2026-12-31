@@ -1,8 +1,8 @@
-# 藏页 PAGEKEEP（BookmarkHub V2）
+# 藏页 PAGEKEEP
 
-本地优先的多平台收藏聚合应用，Flutter 实现，Windows 与 Android 共用一套代码；当前版本 `2.0.10+1`。界面品牌与安装包显示名为「藏页 / PAGEKEEP」，仓库与包名仍沿用 `bookmark_hub`。
+本地优先的多平台收藏聚合应用，Flutter 实现，Windows 与 Android 共用一套代码；当前版本 `2.0.10+1`。中文名「藏页」，英文名「PAGEKEEP」；Dart 包名、Android applicationId 与 Windows 数据目录为兼容已有安装与本地数据继续沿用旧标识。
 
-- 聚合平台：B站、知乎、小黑盒（平台适配器可扩展）。
+- 聚合平台：B站、知乎、小黑盒、小红书（平台适配器可扩展）。
 - 界面：`fluent_ui 4.18.2` 原生控件，统一 Fluent 2 视觉；Windows 与 Android 同等支持，跟随系统亮/暗主题。品牌图标由 `tool/gen_brand_assets.py` 生成，导航栏/任务栏/Android 启动器共用一套；平台图标取官方应用图标放在 `assets/platforms/`。
 - 账号：顶部右侧账号胶囊展开已登录平台列表（头像带官方平台角标 + 昵称），仅右侧跳转按钮可点，调用系统默认浏览器打开对应个人中心；全部平台已登录时隐藏「登录其他平台」入口。
 - 数据：本地 SQLite（drift，schema v9），无自建服务端。
@@ -39,7 +39,7 @@ v2/
 $env:PATH = "C:\Users\Lolit\devtools\flutter-gitee\bin;C:\Users\Lolit\devtools;$env:PATH"
 cd release\rust\bookmark_hub\app\v2
 flutter build windows --release --no-pub
-# 产物：build\windows\x64\runner\Release\bookmark_hub.exe
+# 产物：build\windows\x64\runner\Release\pagekeep.exe
 ```
 
 若 CMake 首次配置卡住，先执行一次（PowerShell 中 `-D...` 整段加引号）：

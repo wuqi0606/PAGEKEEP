@@ -147,7 +147,12 @@ class XiaohongshuAdapter extends PlatformAdapter {
               : placeholderTitle);
     final String? authorName = _nullIfEmpty(note.authorName);
     final String? authorId = _nullIfEmpty(note.authorId);
-    final String url = 'https://www.xiaohongshu.com/explore/$noteId';
+    final String? xsecToken = _nullIfEmpty(note.xsecToken);
+    final String baseUrl = 'https://www.xiaohongshu.com/explore/$noteId';
+    final String url = xsecToken == null
+        ? baseUrl
+        : '$baseUrl?xsec_token=${Uri.encodeQueryComponent(xsecToken)}'
+              '&xsec_source=pc_collect';
     final int? ms = note.collectedAtMs;
     final String? collectedAt = ms == null || ms <= 0
         ? null
@@ -183,6 +188,7 @@ class XiaohongshuAdapter extends PlatformAdapter {
       extra: <String, Object?>{
         'type': 'note',
         if (rawTitle.isEmpty) 'titleMissing': true,
+        if (xsecToken != null) 'xsecToken': xsecToken,
       },
     );
   }

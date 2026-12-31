@@ -121,7 +121,7 @@ void main() {
     await _pump(tester, () async => <FavEntry>[]);
 
     expect(find.text('还没有收藏'), findsOneWidget);
-    expect(find.text('去同步单元添加收藏夹，把各平台的收藏汇总到这里。'), findsOneWidget);
+    expect(find.text('登录平台并同步后，各平台的收藏会自动汇总到这里。'), findsOneWidget);
     expect(find.widgetWithText(f.FilledButton, '立即同步'), findsOneWidget);
   });
 

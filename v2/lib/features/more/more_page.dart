@@ -191,7 +191,17 @@ class AboutPage extends StatelessWidget {
                 color: p.text,
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 2),
+            Text(
+              appNameEn,
+              style: TextStyle(
+                fontSize: AppTextSize.sm,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 2.2,
+                color: p.muted,
+              ),
+            ),
+            const SizedBox(height: 6),
             const Text(
               aboutVersionLine,
               style: TextStyle(fontSize: AppTextSize.bodySm),

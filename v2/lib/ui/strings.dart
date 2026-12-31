@@ -63,7 +63,7 @@ const String btnViewTable = '表格';
 const String emptyInboxV2Title = '还没有收藏';
 
 /// `empty.folders.desc`：收藏箱空态说明。
-const String emptyFoldersDesc = '去同步单元添加收藏夹，把各平台的收藏汇总到这里。';
+const String emptyFoldersDesc = '登录平台并同步后，各平台的收藏会自动汇总到这里。';
 
 /// `btn.sync_now`：收藏箱空态的主按钮。
 const String btnSyncNow = '立即同步';
@@ -251,14 +251,14 @@ const String accentAmberLabel = '琥珀';
 const String aboutVersionLine = '版本 2.0.10（工程批）';
 
 const String guideBody =
-    '1. 到「同步单元」新建单元，选择平台与收藏夹。\n'
-    '2. 回到「收藏箱」，点同步状态或下拉等待同步完成。\n'
-    '3. 点击任意条目查看详情；标题不准可点「重命名」。\n'
-    '4. 其他平台用「添加链接」手动收进收藏箱。';
+    '1. 点右上角账号入口，选择平台完成登录。\n'
+    '2. 打开「收藏箱」会自动同步，各平台收藏夹会出现在「同步单元」。\n'
+    '3. 点击任意条目查看正文与详情，可在详情页打开原平台。\n'
+    '4. 其他内容可用「添加链接」手动收进收藏箱。';
 
 const String faqBody =
     '问：为什么有些平台不能自动同步？\n'
-    '答：本轮只接入了 B 站与知乎的登录态；其余平台用「添加链接」手动收藏。\n\n'
+    '答：目前已接入 B 站、知乎、小黑盒和小红书；其他平台可用「添加链接」手动收藏。\n\n'
     '问：删除的收藏还能找回吗？\n'
     '答：会先进入回收站，保留 30 天，可在「设置 → 回收站」恢复。\n\n'
     '问：退出登录会删掉本地收藏吗？\n'

@@ -2,11 +2,8 @@
 
 const String unitEmptyTitle = '还没有同步单元';
 
-/// `unit.empty.cta`：空态与新建对话框的入口按钮。
-const String unitEmptyCta = '新建同步单元';
-
-/// 页头主按钮（与空态 CTA 区分，避免同文案出现两处）。
-const String unitNewActionLabel = '新建单元';
+/// `unit.empty.desc`：同步单元空态说明（同步单元由收藏同步结果自动生成）。
+const String unitEmptyDesc = '登录平台并同步收藏后，这里会自动出现同步单元。';
 
 const String unitPickOne = '先选一个收藏夹';
 

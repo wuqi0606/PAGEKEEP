@@ -136,6 +136,33 @@ void main() {
       expect(item.extra['type'], 'note');
     });
 
+    test('收藏条目保留 xsecToken 并拼进详情地址，避免打开时被跳安全验证', () async {
+      final _FakeXiaohongshuGateway gateway = _FakeXiaohongshuGateway()
+        ..favorites = const XiaohongshuWebFavorites(
+          state: XiaohongshuWebState.ok,
+          notes: <XiaohongshuWebNote>[
+            XiaohongshuWebNote(
+              noteId: '66aa11bb',
+              title: '周末露营清单',
+              xsecToken: 'AB+cd/ef==',
+            ),
+          ],
+        );
+      final XiaohongshuAdapter adapter = XiaohongshuAdapter(
+        cookie: 'web_session=abc',
+        gateway: gateway,
+        isAndroid: false,
+      );
+      final PlatformItem item = (await adapter.fetchItems(
+        const RemoteFolder(id: xiaohongshuFavFolderId, name: xiaohongshuFavFolderName),
+      )).single;
+      expect(
+        item.url,
+        'https://www.xiaohongshu.com/explore/66aa11bb?xsec_token=AB%2Bcd%2Fef%3D%3D&xsec_source=pc_collect',
+      );
+      expect(item.extra['xsecToken'], 'AB+cd/ef==');
+    });
+
     test('安卓端跳转地址使用 xhsdiscover scheme', () async {
       final XiaohongshuAdapter adapter = XiaohongshuAdapter(
         cookie: 'web_session=abc',

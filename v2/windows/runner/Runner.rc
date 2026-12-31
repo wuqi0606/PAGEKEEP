@@ -89,15 +89,16 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            // Keep CompanyName \ ProductName unchanged: path_provider derives
-            // %APPDATA%\com.bookmarkhub\BookmarkHub from them, and both the
+            // CompanyName \ ProductName are compatibility identifiers: path_provider
+            // derives %APPDATA%\com.bookmarkhub\BookmarkHub from them, and both the
             // SQLite database and flutter_secure_storage credentials live there.
+            // Keep them unchanged; user-visible branding is 藏页 PAGEKEEP.
             VALUE "CompanyName", "com.bookmarkhub" "\0"
-            VALUE "FileDescription", "BookmarkHub" "\0"
+            VALUE "FileDescription", "藏页 PAGEKEEP" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "bookmark_hub" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.bookmarkhub. All rights reserved." "\0"
-            VALUE "OriginalFilename", "bookmark_hub.exe" "\0"
+            VALUE "InternalName", "pagekeep" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 藏页 PAGEKEEP. All rights reserved." "\0"
+            VALUE "OriginalFilename", "pagekeep.exe" "\0"
             VALUE "ProductName", "BookmarkHub" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
