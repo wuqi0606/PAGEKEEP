@@ -68,10 +68,6 @@ extension _CollectHomeViewParts on _CollectHomePageState {
             color: p.text,
           ),
         ),
-        if (_countText != null) ...<Widget>[
-          const SizedBox(height: 4),
-          Text(_countText!, style: TextStyle(fontSize: 12.5, color: p.muted)),
-        ],
       ],
     );
 
@@ -206,13 +202,7 @@ extension _CollectHomeViewParts on _CollectHomePageState {
   Widget _buildPlatformFilter(BuildContext context) {
     final V2Palette p = V2Palette.of(context);
     if (_allEntries.isEmpty) {
-      return SizedBox(
-        height: 34,
-        child: Text(
-          v2AutoParseHint,
-          style: TextStyle(fontSize: 12, color: p.muted),
-        ),
-      );
+      return const SizedBox(height: 34);
     }
     final Map<String, int> counts = <String, int>{};
     for (final FavEntry entry in _allEntries) {
@@ -267,17 +257,14 @@ extension _CollectHomeViewParts on _CollectHomePageState {
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.only(left: 10),
-            child: Text(
-              _mediaFilter == 1
-                  ? '只看有图'
-                  : _mediaFilter == 2
-                  ? '只看纯文字'
-                  : '自动解析标题与正文',
-              style: TextStyle(fontSize: 12, color: p.muted),
+          if (_mediaFilter != 0)
+            Padding(
+              padding: const EdgeInsets.only(left: 10),
+              child: Text(
+                _mediaFilter == 1 ? '只看有图' : '只看纯文字',
+                style: TextStyle(fontSize: 12, color: p.muted),
+              ),
             ),
-          ),
         ],
       ),
     );

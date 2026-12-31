@@ -179,7 +179,8 @@ void main() {
     expect(reader.syncUnits, hasLength(1));
     expect(find.text(emptySyncUnitsTitle), findsNothing);
     expect(find.text('小黑盒收藏'), findsOneWidget);
-    expect(find.text('小黑盒 · 全部收藏 · 2 条'), findsOneWidget);
+    expect(find.text('2 条'), findsOneWidget);
+    expect(find.text('小黑盒 · 全部收藏 · 2 条'), findsNothing);
     expect(find.text('知乎收藏'), findsNothing);
   });
 

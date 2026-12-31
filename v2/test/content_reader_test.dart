@@ -7,6 +7,7 @@ import 'package:bookmarkhub_android/data/content/html_blocks.dart';
 import 'package:bookmarkhub_android/domain/platform/identity.dart';
 import 'package:bookmarkhub_android/data/content/zhihu_content.dart';
 import 'package:bookmarkhub_android/features/reader/zhihu_reader_page.dart';
+import 'package:bookmarkhub_android/features/inbox/entry_detail_models.dart';
 import 'package:bookmarkhub_android/core/http_transport.dart';
 import 'package:bookmarkhub_android/domain/entries/entry.dart';
 import 'package:fluent_ui/fluent_ui.dart';
@@ -290,7 +291,7 @@ void main() {
     expect(transport.requests.length, 2);
   });
 
-  testWidgets('知乎阅读页离线先展示摘要，抓取成功后渲染正文与本机信息', (WidgetTester tester) async {
+  testWidgets('知乎阅读页离线先展示摘要，抓取成功后渲染正文与收藏信息', (WidgetTester tester) async {
     final _FakeZhihuSource source = _FakeZhihuSource(
       fetched: _doc(),
       error: const ZhihuContentException(ZhihuContentFailureKind.network),
@@ -303,8 +304,14 @@ void main() {
     );
     await tester.pump();
     expect(find.text('这是同步下来的摘要。'), findsOneWidget);
-    expect(find.text('本机信息'), findsOneWidget);
+    expect(find.text('收藏信息'), findsOneWidget);
+    expect(find.text('收藏夹'), findsWidgets);
+    expect(find.text('作者'), findsOneWidget);
+    expect(find.text('收藏于'), findsOneWidget);
+    expect(find.text('阅读操作'), findsNothing);
+    expect(find.text('来源信息'), findsNothing);
     expect(find.textContaining('本地备注内容'), findsOneWidget);
+    expect(find.text('备注'), findsOneWidget);
     expect(find.text('阅读'), findsOneWidget);
 
     source.error = null;
@@ -319,6 +326,45 @@ void main() {
     expect(find.text('评论 7'), findsOneWidget);
     expect(find.text('知乎回答'), findsOneWidget);
     expect(find.text('离线缓存'), findsNothing);
+  });
+
+  testWidgets('宽屏内嵌阅读：右侧收藏信息栏展示收藏夹、同步单元、标签与备注', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      FluentApp(
+        theme: buildFluentLightTheme(),
+        home: ZhihuReaderPage(
+          entry: _zhihuEntry(),
+          embedded: true,
+          syncUnits: const <DetailSyncUnit>[
+            DetailSyncUnit(name: '我的收藏', itemCount: 5),
+          ],
+          onClose: () {},
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      find.byKey(const ValueKey<String>('reader-info-panel')),
+      findsOneWidget,
+    );
+    expect(find.text('收藏信息'), findsOneWidget);
+    expect(find.text('同步单元'), findsOneWidget);
+    expect(find.text('我的收藏'), findsOneWidget);
+    expect(find.text('5 条'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('zhihu-reader-copy-link')),
+      findsOneWidget,
+    );
+    expect(find.text('本机信息'), findsNothing);
+    expect(find.text('阅读操作'), findsNothing);
+    expect(find.text('来源信息'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('阅读页不提供改标题入口', (WidgetTester tester) async {

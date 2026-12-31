@@ -216,7 +216,7 @@ void main() {
       find.byKey(const ValueKey<String>('platform-filter-all')),
       findsOneWidget,
     );
-    expect(find.text('共 3 条收藏'), findsOneWidget);
+    expect(find.textContaining('条收藏'), findsNothing);
 
     await tester.tap(
       find.byKey(const ValueKey<String>('platform-filter-xiaoheihe')),
@@ -225,7 +225,7 @@ void main() {
     expect(find.text('小黑盒条目'), findsOneWidget);
     expect(find.text('知乎条目'), findsNothing);
     expect(find.text('B站条目'), findsNothing);
-    expect(find.text('1 / 3 条收藏'), findsOneWidget);
+    expect(find.textContaining('条收藏'), findsNothing);
 
     await tester.enterText(
       find.byKey(const ValueKey<String>('inbox-search-box')),
@@ -245,7 +245,7 @@ void main() {
     expect(find.text('B站条目'), findsOneWidget);
     expect(find.text('知乎条目'), findsOneWidget);
     expect(find.text('小黑盒条目'), findsOneWidget);
-    expect(find.text('共 3 条收藏'), findsOneWidget);
+    expect(find.textContaining('条收藏'), findsNothing);
   });
 
   testWidgets('点击条目整页进入详情，返回后列表保留', (WidgetTester tester) async {

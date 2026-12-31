@@ -242,6 +242,7 @@ class _CollectHomePageState extends State<CollectHomePage> {
             name: unit.name,
             lastSync: unit.rowSubtitle,
             failed: unit.status == SyncUnitStatus.failed,
+            itemCount: unit.itemCount,
           ),
         )
         .toList();
@@ -381,16 +382,6 @@ class _CollectHomePageState extends State<CollectHomePage> {
         });
     }
     return filtered;
-  }
-
-  /// 收藏箱列表头部显示的数量：筛选时显示「命中 / 全部」。
-  String? get _countText {
-    if (_loading || _loadError != null || _allEntries.isEmpty) return null;
-    final int visible = _visibleEntries.length;
-    final bool narrowed =
-        _platformFilter.isNotEmpty || _keyword.isNotEmpty || _mediaFilter != 0;
-    if (!narrowed) return inboxCountText(_allEntries.length);
-    return inboxFilteredCountText(visible, _allEntries.length);
   }
 
   void _selectPlatform(String key) {

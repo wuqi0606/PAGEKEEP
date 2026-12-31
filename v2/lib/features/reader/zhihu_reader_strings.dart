@@ -58,17 +58,32 @@ const String zhihuReaderComments = '评论 {commentCount}';
 /// `zhihu.reader_read_minutes`：预计阅读时间。
 const String zhihuReaderReadMinutes = '约 {minutes} 分钟读完';
 
-/// `zhihu.reader_local_title`：本软件本机信息区标题。
-const String zhihuReaderLocalTitle = '本机信息';
+/// 收藏信息区标题。
+const String zhihuReaderLocalTitle = '收藏信息';
 
-/// `zhihu.reader_actions`：本机操作区标题。
-const String zhihuReaderActions = '阅读操作';
+/// 收藏信息区：收藏夹标签。
+const String zhihuReaderInfoFolder = '收藏夹';
 
-/// `zhihu.reader_source`：来源信息区标题。
-const String zhihuReaderSource = '来源信息';
+/// 收藏信息区：作者标签。
+const String zhihuReaderInfoAuthor = '作者';
+
+/// 收藏信息区：收藏日期标签。
+const String zhihuReaderInfoSavedAt = '收藏于';
+
+/// 收藏信息区：同步单元分组标题。
+const String zhihuReaderInfoSyncUnits = '同步单元';
+
+/// 收藏信息区：同步单元失败状态。
+const String zhihuReaderInfoSyncFailed = '同步失败';
+
+/// 收藏信息区：同步单元条目数。
+String zhihuReaderInfoUnitCount(int count) => '$count 条';
 
 /// `zhihu.reader_tags_title`：标签区标题。
 const String zhihuReaderTagsTitle = '标签';
+
+/// 收藏信息区：本机备注标题。
+const String zhihuReaderInfoNote = '备注';
 
 /// `zhihu.reader_published`：发布时间。
 const String zhihuReaderPublished = '发布于 {date}';

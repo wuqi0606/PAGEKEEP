@@ -32,17 +32,10 @@ const String inboxSelectTitle = '条目详情';
 
 const String inboxSelectDesc = '从左侧选择一条收藏查看详情';
 
-/// 收藏箱页头副标：已加载条数。
-String inboxCountText(int count) => '共 $count 条收藏';
-
 /// 收藏箱平台筛选的「全部」项。
 ///
 /// `nav.chip.all`：沿用文案库既有键，避免再登记一条同义文案。
 const String platformFilterAll = '全部';
-
-/// 收藏箱筛选后的数量：命中条数 / 全部条数。
-String inboxFilteredCountText(int visible, int total) =>
-    '$visible / $total 条收藏';
 
 /// 平台筛选 key：优先用内部标识，旧数据没有标识时退回展示名。
 String platformFilterKey(FavEntry entry) =>

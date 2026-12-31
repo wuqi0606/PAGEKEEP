@@ -9,11 +9,13 @@ class DetailSyncUnit {
     required this.name,
     this.lastSync = '',
     this.failed = false,
+    this.itemCount = 0,
   });
 
   final String name;
   final String lastSync;
   final bool failed;
+  final int itemCount;
 }
 
 class EntryDetail {

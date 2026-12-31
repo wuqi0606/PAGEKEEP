@@ -26,8 +26,6 @@ String v2PlatformLabelOf(String id) => switch (id) {
   _ => id,
 };
 
-const String v2AutoParseHint = '自动解析标题与正文，无需手动修改';
 const String v2TitleMissingBadge = '标题待补';
 const String v2GoneBadge = '已失效';
 const String v2SearchPlaceholder = '搜索收藏、作者、标签…';
-const String settingsSubtitle = '通用偏好、平台账号、存储与隐私都在这里管理';

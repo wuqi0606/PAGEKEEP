@@ -3,7 +3,6 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:bookmarkhub_android/features/auth/login_webview.dart';
 import 'package:bookmarkhub_android/ui/theme/tokens.dart';
 import 'package:bookmarkhub_android/ui/strings.dart';
-import 'package:bookmarkhub_android/ui/v2_strings.dart';
 import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
 import 'package:bookmarkhub_android/ui/widgets/v2_common.dart';
 import 'package:bookmarkhub_android/features/auth/login_page.dart';
@@ -293,10 +292,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   return ListView(
                     padding: pad,
                     children: <Widget>[
-                      const V2PageHeader(
-                        title: navSettings,
-                        subtitle: settingsSubtitle,
-                      ),
+                      const V2PageHeader(title: navSettings),
                       if (wide)
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
