@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
-import 'package:bookmarkhub_android/domain/platform/platform.dart';
+import 'package:pagekeep/domain/auth/credential_store.dart';
+import 'package:pagekeep/domain/platform/platform.dart';
 
 /// 批次终态（#179 §3.2）。
 ///

@@ -2,21 +2,21 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fluent_ui/fluent_ui.dart';
-import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
+import 'package:pagekeep/ui/theme/v2_theme.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'drift_test_compat.dart';
 
-import 'package:bookmarkhub_android/data/db/database.dart';
-import 'package:bookmarkhub_android/data/db/search_store.dart';
-import 'package:bookmarkhub_android/domain/entries/entry.dart';
-import 'package:bookmarkhub_android/domain/search/search.dart';
-import 'package:bookmarkhub_android/features/inbox/collect_home_page.dart';
+import 'package:pagekeep/data/db/database.dart';
+import 'package:pagekeep/data/db/search_store.dart';
+import 'package:pagekeep/domain/entries/entry.dart';
+import 'package:pagekeep/domain/search/search.dart';
+import 'package:pagekeep/features/inbox/collect_home_page.dart';
 
 Future<AppDatabase> _openDb() async {
   sqfliteFfiInit();
-  final Directory dir = await Directory.systemTemp.createTemp('bh_221');
+  final Directory dir = await Directory.systemTemp.createTemp('pk_221');
   return openLibraryWithBackup(
     p.join(dir.path, 'library.db'),
     factory: databaseFactoryFfi,

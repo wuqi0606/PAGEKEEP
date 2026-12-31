@@ -2,27 +2,27 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fluent_ui/fluent_ui.dart';
-import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
+import 'package:pagekeep/ui/theme/v2_theme.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'drift_test_compat.dart';
 
-import 'package:bookmarkhub_android/data/platform/adapters.dart';
-import 'package:bookmarkhub_android/data/db/database.dart';
-import 'package:bookmarkhub_android/data/db/item_repository.dart';
-import 'package:bookmarkhub_android/data/db/link_add_repository.dart';
-import 'package:bookmarkhub_android/features/inbox/entry_detail_page.dart';
-import 'package:bookmarkhub_android/features/inbox/link_add_strings.dart';
-import 'package:bookmarkhub_android/domain/link_add/link_add_url_utils.dart';
-import 'package:bookmarkhub_android/domain/link_add/link_add_models.dart';
-import 'package:bookmarkhub_android/domain/link_add/link_add_service.dart';
-import 'package:bookmarkhub_android/domain/entries/entry.dart';
-import 'package:bookmarkhub_android/features/inbox/collect_home_page.dart';
+import 'package:pagekeep/data/platform/adapters.dart';
+import 'package:pagekeep/data/db/database.dart';
+import 'package:pagekeep/data/db/item_repository.dart';
+import 'package:pagekeep/data/db/link_add_repository.dart';
+import 'package:pagekeep/features/inbox/entry_detail_page.dart';
+import 'package:pagekeep/features/inbox/link_add_strings.dart';
+import 'package:pagekeep/domain/link_add/link_add_url_utils.dart';
+import 'package:pagekeep/domain/link_add/link_add_models.dart';
+import 'package:pagekeep/domain/link_add/link_add_service.dart';
+import 'package:pagekeep/domain/entries/entry.dart';
+import 'package:pagekeep/features/inbox/collect_home_page.dart';
 
 Future<AppDatabase> _openDb() async {
   sqfliteFfiInit();
-  final Directory dir = await Directory.systemTemp.createTemp('bh_link_add');
+  final Directory dir = await Directory.systemTemp.createTemp('pk_link_add');
   return openLibraryWithBackup(
     p.join(dir.path, 'library.db'),
     factory: databaseFactoryFfi,

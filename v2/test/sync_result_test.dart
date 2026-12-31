@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 
-import 'package:bookmarkhub_android/domain/sync/sync_result_models.dart';
-import 'package:bookmarkhub_android/features/sync_units/sync_result_page.dart';
-import 'package:bookmarkhub_android/features/sync_units/sync_result_strings.dart';
+import 'package:pagekeep/domain/sync/sync_result_models.dart';
+import 'package:pagekeep/features/sync_units/sync_result_page.dart';
+import 'package:pagekeep/features/sync_units/sync_result_strings.dart';
 
 SyncBatchResult _result({
   int added = 0,

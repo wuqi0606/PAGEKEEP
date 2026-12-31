@@ -1,4 +1,4 @@
-import 'package:bookmarkhub_android/domain/trash/trash_models.dart';
+import 'package:pagekeep/domain/trash/trash_models.dart';
 
 class InMemoryTrashRepository implements TrashRepository {
   InMemoryTrashRepository({List<TrashItem>? items, this.fixedNow})

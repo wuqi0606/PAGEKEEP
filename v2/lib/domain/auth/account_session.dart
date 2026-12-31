@@ -1,6 +1,6 @@
-import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
-import 'package:bookmarkhub_android/domain/platform/platform.dart';
-import 'package:bookmarkhub_android/domain/platform/platform_registry.dart';
+import 'package:pagekeep/domain/auth/credential_store.dart';
+import 'package:pagekeep/domain/platform/platform.dart';
+import 'package:pagekeep/domain/platform/platform_registry.dart';
 
 /// 冷启动探活结果：是否已登录、是否存在旧凭证、失败档位。
 class StartupProbe {

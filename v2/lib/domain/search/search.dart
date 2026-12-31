@@ -1,4 +1,4 @@
-import 'package:bookmarkhub_android/domain/entries/entry.dart';
+import 'package:pagekeep/domain/entries/entry.dart';
 
 /// 搜索结果条数上限（#181 §6 第 189 行）。
 ///

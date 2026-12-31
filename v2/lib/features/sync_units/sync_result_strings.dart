@@ -1,4 +1,4 @@
-import 'package:bookmarkhub_android/domain/sync/sync_result_models.dart';
+import 'package:pagekeep/domain/sync/sync_result_models.dart';
 
 // ── 文案（逐字照 #154《通知设置与同步结果业务口径及文案》）────────
 

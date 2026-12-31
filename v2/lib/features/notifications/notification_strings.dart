@@ -1,4 +1,4 @@
-export 'package:bookmarkhub_android/domain/notifications/notification_copy.dart'
+export 'package:pagekeep/domain/notifications/notification_copy.dart'
     show
         notifDone,
         notifDoneMerged,

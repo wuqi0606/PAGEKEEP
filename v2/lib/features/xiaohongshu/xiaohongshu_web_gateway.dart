@@ -12,7 +12,7 @@ import 'dart:convert';
 
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
-import 'package:bookmarkhub_android/domain/platform/xiaohongshu_web.dart';
+import 'package:pagekeep/domain/platform/xiaohongshu_web.dart';
 
 class XiaohongshuWebViewGateway implements XiaohongshuWebGateway {
   XiaohongshuWebViewGateway({this.accountCacheTtl = const Duration(minutes: 5)});

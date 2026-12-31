@@ -3,11 +3,11 @@ library;
 
 import 'package:fluent_ui/fluent_ui.dart';
 
-import 'package:bookmarkhub_android/domain/auth/account_session.dart';
-import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
-import 'package:bookmarkhub_android/ui/v2_strings.dart';
-import 'package:bookmarkhub_android/ui/widgets/v2_common.dart';
-import 'package:bookmarkhub_android/ui/widgets/v2_icons.dart';
+import 'package:pagekeep/domain/auth/account_session.dart';
+import 'package:pagekeep/ui/theme/v2_theme.dart';
+import 'package:pagekeep/ui/v2_strings.dart';
+import 'package:pagekeep/ui/widgets/v2_common.dart';
+import 'package:pagekeep/ui/widgets/v2_icons.dart';
 
 /// 顶栏右侧账号胶囊：叠放已登录平台头像 + 平台数量。
 class V2AccountChip extends StatelessWidget {

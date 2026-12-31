@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bookmarkhub_android/data/content/xiaohongshu_content.dart';
-import 'package:bookmarkhub_android/data/platform/adapters.dart';
-import 'package:bookmarkhub_android/data/platform/default_adapter_factories.dart';
-import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
-import 'package:bookmarkhub_android/domain/content/content_document.dart';
-import 'package:bookmarkhub_android/domain/content/content_source.dart';
-import 'package:bookmarkhub_android/domain/platform/xiaohongshu_web.dart';
-import 'package:bookmarkhub_android/features/auth/login_webview.dart';
+import 'package:pagekeep/data/content/xiaohongshu_content.dart';
+import 'package:pagekeep/data/platform/adapters.dart';
+import 'package:pagekeep/data/platform/default_adapter_factories.dart';
+import 'package:pagekeep/domain/auth/credential_store.dart';
+import 'package:pagekeep/domain/content/content_document.dart';
+import 'package:pagekeep/domain/content/content_source.dart';
+import 'package:pagekeep/domain/platform/xiaohongshu_web.dart';
+import 'package:pagekeep/features/auth/login_webview.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import 'fake_transport.dart';

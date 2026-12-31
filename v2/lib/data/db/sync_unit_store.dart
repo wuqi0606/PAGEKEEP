@@ -1,9 +1,9 @@
 import 'package:drift/drift.dart';
 import 'package:sqflite/sqflite.dart' show DatabaseException;
 
-import 'package:bookmarkhub_android/data/db/database.dart';
-import 'package:bookmarkhub_android/domain/sync/sync_unit.dart';
-import 'package:bookmarkhub_android/domain/sync/sync_unit_store.dart';
+import 'package:pagekeep/data/db/database.dart';
+import 'package:pagekeep/domain/sync/sync_unit.dart';
+import 'package:pagekeep/domain/sync/sync_unit_store.dart';
 
 // ── 同步单元持久化仓库（只读写库，不碰网络/凭证）─────────────────────
 

@@ -1,9 +1,9 @@
-import 'package:bookmarkhub_android/data/db/library.dart';
-import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
-import 'package:bookmarkhub_android/domain/entries/entry.dart';
-import 'package:bookmarkhub_android/domain/platform/platform.dart';
-import 'package:bookmarkhub_android/domain/search/search.dart';
-import 'package:bookmarkhub_android/domain/sync/sync_pipeline.dart';
+import 'package:pagekeep/data/db/library.dart';
+import 'package:pagekeep/domain/auth/credential_store.dart';
+import 'package:pagekeep/domain/entries/entry.dart';
+import 'package:pagekeep/domain/platform/platform.dart';
+import 'package:pagekeep/domain/search/search.dart';
+import 'package:pagekeep/domain/sync/sync_pipeline.dart';
 
 /// 收藏箱数据入口：同步并读取条目、关键词检索。
 class LibraryEntryService {

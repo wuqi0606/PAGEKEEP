@@ -6,7 +6,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 void main() {
   test('Windows FFI 能真实开库、写入、重开读取', () async {
     sqfliteFfiInit();
-    final Directory dir = await Directory.systemTemp.createTemp('bh_db_probe');
+    final Directory dir = await Directory.systemTemp.createTemp('pk_db_probe');
     final String path = '${dir.path}${Platform.pathSeparator}probe.db';
 
     Database db = await databaseFactoryFfi.openDatabase(path);

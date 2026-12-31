@@ -7,17 +7,17 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'drift_test_compat.dart';
 
-import 'package:bookmarkhub_android/data/platform/adapters.dart';
-import 'package:bookmarkhub_android/data/db/database.dart';
-import 'package:bookmarkhub_android/data/db/item_repository.dart';
-import 'package:bookmarkhub_android/data/db/sync_item_store.dart';
-import 'package:bookmarkhub_android/data/db/trash_repository.dart';
-import 'package:bookmarkhub_android/data/db/sync_unit_store.dart';
-import 'package:bookmarkhub_android/domain/entries/entry.dart';
-import 'package:bookmarkhub_android/domain/sync/sync_unit.dart';
-import 'package:bookmarkhub_android/domain/sync/sync_unit_service.dart';
-import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
-import 'package:bookmarkhub_android/domain/trash/trash_models.dart';
+import 'package:pagekeep/data/platform/adapters.dart';
+import 'package:pagekeep/data/db/database.dart';
+import 'package:pagekeep/data/db/item_repository.dart';
+import 'package:pagekeep/data/db/sync_item_store.dart';
+import 'package:pagekeep/data/db/trash_repository.dart';
+import 'package:pagekeep/data/db/sync_unit_store.dart';
+import 'package:pagekeep/domain/entries/entry.dart';
+import 'package:pagekeep/domain/sync/sync_unit.dart';
+import 'package:pagekeep/domain/sync/sync_unit_service.dart';
+import 'package:pagekeep/domain/auth/credential_store.dart';
+import 'package:pagekeep/domain/trash/trash_models.dart';
 
 class _MemoryCredentials implements CredentialStore {
   @override
@@ -124,7 +124,7 @@ CREATE TABLE sync_units (
 
 Future<String> _tempPath() async {
   sqfliteFfiInit();
-  final Directory dir = await Directory.systemTemp.createTemp('bh_db_test');
+  final Directory dir = await Directory.systemTemp.createTemp('pk_db_test');
   return p.join(dir.path, 'library.db');
 }
 

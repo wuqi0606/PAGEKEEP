@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:bookmarkhub_android/domain/settings/storage_settings.dart';
+import 'package:pagekeep/domain/settings/storage_settings.dart';
 
 /// 本机存储位置设置：当前只支持固定位置（D5：不提供迁移），
 /// 重新检测时真实检查目录是否可写。
@@ -30,7 +30,7 @@ class LocalStorageSettingsRepository implements StorageSettingsRepository {
       final Directory dir = Directory(currentPath);
       if (!await dir.exists()) await dir.create(recursive: true);
       final File probe = File(
-        '${dir.path}${Platform.pathSeparator}.bh_write_probe_${DateTime.now().microsecondsSinceEpoch}',
+        '${dir.path}${Platform.pathSeparator}.pagekeep_write_probe_${DateTime.now().microsecondsSinceEpoch}',
       );
       await probe.writeAsString('ok');
       await probe.delete();

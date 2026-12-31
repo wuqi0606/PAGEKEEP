@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-import 'package:bookmarkhub_android/data/platform/adapters.dart';
-import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
+import 'package:pagekeep/data/platform/adapters.dart';
+import 'package:pagekeep/domain/auth/credential_store.dart';
 
 /// 账号（cookie 登录）的本地保存：cookie 只在本机保险箱。
 class SavedAccount {
@@ -24,13 +24,12 @@ class AccountStorage implements AccountSessionStore, AccountProfileStore {
 
   final FlutterSecureStorage _store;
 
-  /// B 站沿用既有键，不改现有行为。
-  static const String _kCookie = 'bh_cookie';
-  static const String _kName = 'bh_display_name';
+  /// B 站沿用单键格式；其它平台在键名后加平台后缀。
+  static const String _kCookie = 'pagekeep_cookie';
+  static const String _kName = 'pagekeep_display_name';
 
-  /// 其它平台：键名加平台后缀（知乎是 `bh_cookie_zhihu`）。
-  static const String _kCookiePrefix = 'bh_cookie_';
-  static const String _kNamePrefix = 'bh_display_name_';
+  static const String _kCookiePrefix = 'pagekeep_cookie_';
+  static const String _kNamePrefix = 'pagekeep_display_name_';
 
   static String _cookieKey(String platform) =>
       platform == platformBilibili ? _kCookie : '$_kCookiePrefix$platform';
@@ -38,9 +37,10 @@ class AccountStorage implements AccountSessionStore, AccountProfileStore {
   static String _nameKey(String platform) =>
       platform == platformBilibili ? _kName : '$_kNamePrefix$platform';
 
-  static String _avatarKey(String platform) => 'bh_avatar_$platform';
+  static String _avatarKey(String platform) => 'pagekeep_avatar_$platform';
 
-  static String _profileUrlKey(String platform) => 'bh_profile_url_$platform';
+  static String _profileUrlKey(String platform) =>
+      'pagekeep_profile_url_$platform';
 
   Future<SavedAccount?> load() async {
     final String? cookie = await _store.read(key: _kCookie);

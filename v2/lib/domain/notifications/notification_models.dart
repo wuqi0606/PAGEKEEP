@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:bookmarkhub_android/domain/notifications/notification_copy.dart';
-import 'package:bookmarkhub_android/domain/sync/sync_result_models.dart';
+import 'package:pagekeep/domain/notifications/notification_copy.dart';
+import 'package:pagekeep/domain/sync/sync_result_models.dart';
 
 // ── 权限 ───────────────────────────────────────────────────────────
 

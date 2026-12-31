@@ -1,9 +1,9 @@
 import 'package:fluent_ui/fluent_ui.dart';
-import 'package:bookmarkhub_android/ui/theme/tokens.dart';
-import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
-import 'package:bookmarkhub_android/domain/settings/storage_settings.dart';
-import 'package:bookmarkhub_android/ui/widgets/v2_icons.dart';
-import 'package:bookmarkhub_android/features/settings/settings_controls.dart';
+import 'package:pagekeep/ui/theme/tokens.dart';
+import 'package:pagekeep/ui/theme/v2_theme.dart';
+import 'package:pagekeep/domain/settings/storage_settings.dart';
+import 'package:pagekeep/ui/widgets/v2_icons.dart';
+import 'package:pagekeep/features/settings/settings_controls.dart';
 
 // ── 文案（逐字照 #149《回收站与设置存储业务口径及文案》）──────────
 

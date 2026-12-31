@@ -1,5 +1,5 @@
-import 'package:bookmarkhub_android/data/db/key_value_store.dart';
-import 'package:bookmarkhub_android/domain/notifications/notification_models.dart';
+import 'package:pagekeep/data/db/key_value_store.dart';
+import 'package:pagekeep/domain/notifications/notification_models.dart';
 
 class KeyValueNotificationSettingsRepository
     implements NotificationSettingsRepository {

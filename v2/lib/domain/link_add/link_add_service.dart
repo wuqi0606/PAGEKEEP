@@ -1,6 +1,6 @@
-import 'package:bookmarkhub_android/domain/entries/entry.dart';
-import 'package:bookmarkhub_android/domain/link_add/link_add_url_utils.dart';
-import 'package:bookmarkhub_android/domain/link_add/link_add_models.dart';
+import 'package:pagekeep/domain/entries/entry.dart';
+import 'package:pagekeep/domain/link_add/link_add_url_utils.dart';
+import 'package:pagekeep/domain/link_add/link_add_models.dart';
 
 /// 手动添加的编排：识别 → 去重 → 入库。
 class LinkAddService {

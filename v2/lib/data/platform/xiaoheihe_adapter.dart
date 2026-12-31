@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:html/parser.dart' as html_parser;
 
-import 'package:bookmarkhub_android/core/http_transport.dart';
-import 'package:bookmarkhub_android/data/platform/xiaoheihe_signer.dart';
-import 'package:bookmarkhub_android/domain/platform/platform.dart';
+import 'package:pagekeep/core/http_transport.dart';
+import 'package:pagekeep/data/platform/xiaoheihe_signer.dart';
+import 'package:pagekeep/domain/platform/platform.dart';
 
 // ── 小黑盒 ──────────────────────────────────────────────────────────
 

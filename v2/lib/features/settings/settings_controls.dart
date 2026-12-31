@@ -1,6 +1,6 @@
 import 'package:fluent_ui/fluent_ui.dart';
-import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
-import 'package:bookmarkhub_android/ui/widgets/v2_common.dart';
+import 'package:pagekeep/ui/theme/v2_theme.dart';
+import 'package:pagekeep/ui/widgets/v2_common.dart';
 
 /// 设置页统一动作按钮：34px 高、8px 圆角、细边框、带图标，禁用态整体降透明度。
 class SettingsActionButton extends StatefulWidget {

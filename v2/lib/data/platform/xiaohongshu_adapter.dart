@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:bookmarkhub_android/domain/platform/platform.dart';
-import 'package:bookmarkhub_android/domain/platform/xiaohongshu_web.dart';
+import 'package:pagekeep/domain/platform/platform.dart';
+import 'package:pagekeep/domain/platform/xiaohongshu_web.dart';
 
 /// 小红书适配器：通过无头 WebView 网关复用官方页面的登录态与签名能力。
 ///

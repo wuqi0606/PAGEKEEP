@@ -1,8 +1,8 @@
 /// V2 新界面文案常量（供 copy_literal 门禁按名引用）。
 library;
 
-import 'package:bookmarkhub_android/domain/platform/platform.dart';
-import 'package:bookmarkhub_android/ui/strings.dart';
+import 'package:pagekeep/domain/platform/platform.dart';
+import 'package:pagekeep/ui/strings.dart';
 
 /// 顶栏账号信息：未读取到本机凭证时的兜底。
 const String v2AccountNoLogin = '未登录';

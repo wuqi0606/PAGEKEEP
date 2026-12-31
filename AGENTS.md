@@ -1,6 +1,6 @@
 # 藏页 PAGEKEEP 项目规则
 
-本仓库根目录为 `release/rust/bookmark_hub/app`，Flutter 工程在 `v2/`。接续开发前先读 `v2/README.md` 与 `v2/docs/arch/V2-本轮架构重构交接.md`。
+本仓库根目录为 `C:\Users\Lolit\Documents\.workspace\IdeaProjects\pagekeep`，Flutter 工程在 `v2/`。接续开发前先读 `v2/README.md` 与 `v2/docs/arch/V2-本轮架构重构交接.md`。
 
 ## Windows 构建（必须遵守）
 
@@ -31,4 +31,4 @@
 ## 其他验证
 
 - 交付前再执行一次静态检查、测试和边界校验；小改动用对应测试文件验证，不要每次改动都跑全量测试。
-- 中文界面文案有外部文案库校验，修改 `lib/ui/strings.dart` 或带 `///` 文案键注释的常量时需同步 `C:\Users\Lolit\works\copy\ui-strings.json`。
+- 中文界面文案有文案库校验，修改 `lib/ui/strings.dart` 或带 `///` 文案键注释的常量时需同步仓库根 `copy/ui-strings.json`。

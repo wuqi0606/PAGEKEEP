@@ -1,7 +1,7 @@
 /// 正文内容源抽象：平台内容抓取与离线缓存共用一套接口。
 library;
 
-import 'package:bookmarkhub_android/domain/content/content_document.dart';
+import 'package:pagekeep/domain/content/content_document.dart';
 
 /// 正文抓取失败的统一分类，供阅读页按类别给出提示与重试入口。
 enum ContentFailureKind { authRequired, riskControl, network, empty }

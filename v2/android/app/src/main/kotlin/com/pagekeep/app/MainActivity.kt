@@ -1,4 +1,4 @@
-package com.bookmarkhub.android
+package com.pagekeep.app
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -16,7 +16,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
-            "bookmarkhub/clipboard_image",
+            "pagekeep/clipboard_image",
         ).setMethodCallHandler { call, result ->
             if (call.method != "copyImage") {
                 result.notImplemented()

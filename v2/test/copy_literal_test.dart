@@ -93,7 +93,7 @@ int _lineOf(String src, int offset) {
 
 /// 文案库：key → 登记文案。
 Map<String, String> _loadCopy() {
-  final File f = File('../../../../../copy/ui-strings.json');
+  final File f = File('../copy/ui-strings.json');
   expect(f.existsSync(), isTrue, reason: '文案库文件必须存在：${f.path}');
   final Object? decoded = jsonDecode(f.readAsStringSync());
   final List<dynamic> list = decoded is Map
@@ -456,7 +456,7 @@ void main() {
   // 拿这条判据去核它们会误报（实测 3 条）。它们不在本卡范围。
   test('CL-06b 占位符填充值必须引用同名变量（本卡 84 行的常量）', () {
     // 从对照表读「本卡涉及哪些键」——期望值来源独立于被测代码。
-    final File csv = File('../../../../../copy/带占位符内联文案对照表.csv');
+    final File csv = File('../copy/带占位符内联文案对照表.csv');
     expect(csv.existsSync(), isTrue, reason: '对照表必须存在：${csv.path}');
     final Set<String> inScope = <String>{};
     for (final String line in csv.readAsLinesSync().skip(1)) {

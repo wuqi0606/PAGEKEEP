@@ -1,7 +1,7 @@
 # V2 工程的 CI（产品仓库内这一份）
 #
 # 与工作区根那份 .github/workflows/flutter-ci.yml 的分工：
-#   · 本文件在产品仓库内（release/rust/bookmark_hub/app/.github/workflows/），只管 v2/；
+#   · 本文件在产品仓库内（.github/workflows/），只管 v2/；
 #   · 工作区根那份旧配置跑的是 V1 老工程（app/**），**不归本仓库管、没有动它**；
 #   · 两边的工作目录与产物路径各自独立，互不混用。
 #

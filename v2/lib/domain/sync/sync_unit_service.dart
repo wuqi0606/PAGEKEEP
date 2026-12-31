@@ -1,9 +1,9 @@
-import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
-import 'package:bookmarkhub_android/domain/platform/platform.dart';
-import 'package:bookmarkhub_android/domain/sync/sync_pipeline.dart';
-import 'package:bookmarkhub_android/domain/sync/sync_unit.dart';
-import 'package:bookmarkhub_android/domain/sync/sync_unit_repository.dart';
-import 'package:bookmarkhub_android/domain/sync/sync_unit_store.dart';
+import 'package:pagekeep/domain/auth/credential_store.dart';
+import 'package:pagekeep/domain/platform/platform.dart';
+import 'package:pagekeep/domain/sync/sync_pipeline.dart';
+import 'package:pagekeep/domain/sync/sync_unit.dart';
+import 'package:pagekeep/domain/sync/sync_unit_repository.dart';
+import 'package:pagekeep/domain/sync/sync_unit_store.dart';
 
 /// 同步平台枚举 → 平台标识。
 String? platformIdOf(SyncPlatform platform) {

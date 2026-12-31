@@ -1,4 +1,4 @@
-import 'package:bookmarkhub_android/data/db/database.dart';
+import 'package:pagekeep/data/db/database.dart';
 import 'package:drift/drift.dart';
 import 'package:sqflite/sqflite.dart' show ConflictAlgorithm;
 

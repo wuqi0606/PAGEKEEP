@@ -1,4 +1,4 @@
-import 'package:bookmarkhub_android/domain/notifications/notification_models.dart';
+import 'package:pagekeep/domain/notifications/notification_models.dart';
 
 class FakeNotificationPermissionGateway
     implements NotificationPermissionGateway {

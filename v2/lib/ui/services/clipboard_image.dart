@@ -10,7 +10,7 @@ class ClipboardImage {
   const ClipboardImage._();
 
   static const MethodChannel _channel = MethodChannel(
-    'bookmarkhub/clipboard_image',
+    'pagekeep/clipboard_image',
   );
 
   static Future<bool> copyBytes(Uint8List bytes) async {

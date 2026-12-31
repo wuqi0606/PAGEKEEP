@@ -2,7 +2,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 主题偏好的本机存储键（《V2.0.10-暗色模式与主题切换规格》§1.3）。
-const String themeModePrefsKey = 'bh_theme_mode';
+const String themeModePrefsKey = 'pagekeep_theme_mode';
 
 /// 主题三档：跟随系统（默认）/ 浅色 / 深色。
 class ThemeModeStore {

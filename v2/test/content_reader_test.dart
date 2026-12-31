@@ -1,22 +1,22 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:bookmarkhub_android/domain/content/content_source.dart';
-import 'package:bookmarkhub_android/domain/content/content_document.dart';
-import 'package:bookmarkhub_android/data/content/html_blocks.dart';
-import 'package:bookmarkhub_android/domain/platform/identity.dart';
-import 'package:bookmarkhub_android/data/content/zhihu_content.dart';
-import 'package:bookmarkhub_android/features/reader/zhihu_reader_page.dart';
-import 'package:bookmarkhub_android/features/reader/zhihu_reader_strings.dart';
-import 'package:bookmarkhub_android/features/inbox/entry_detail_models.dart';
-import 'package:bookmarkhub_android/core/http_transport.dart';
-import 'package:bookmarkhub_android/domain/entries/entry.dart';
+import 'package:pagekeep/domain/content/content_source.dart';
+import 'package:pagekeep/domain/content/content_document.dart';
+import 'package:pagekeep/data/content/html_blocks.dart';
+import 'package:pagekeep/domain/platform/identity.dart';
+import 'package:pagekeep/data/content/zhihu_content.dart';
+import 'package:pagekeep/features/reader/zhihu_reader_page.dart';
+import 'package:pagekeep/features/reader/zhihu_reader_strings.dart';
+import 'package:pagekeep/features/inbox/entry_detail_models.dart';
+import 'package:pagekeep/core/http_transport.dart';
+import 'package:pagekeep/domain/entries/entry.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
-import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
+import 'package:pagekeep/ui/theme/v2_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
+import 'package:pagekeep/domain/auth/credential_store.dart';
 import 'support/in_memory_content_cache.dart';
 
 class _FakeTransport implements HttpTransport {

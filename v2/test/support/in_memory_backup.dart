@@ -1,5 +1,5 @@
-import 'package:bookmarkhub_android/domain/backup/backup_models.dart';
-import 'package:bookmarkhub_android/domain/backup/data_privacy_controller.dart';
+import 'package:pagekeep/domain/backup/backup_models.dart';
+import 'package:pagekeep/domain/backup/data_privacy_controller.dart';
 
 /// 内存版合并策略（#157 §4.1/§4.2）：只合并不覆盖；同 id 跳过、标签同名复用、
 /// 集合重名加「（导入）」后缀、设置只补缺不覆盖。

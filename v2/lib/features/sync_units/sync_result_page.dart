@@ -1,11 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 
-import 'package:bookmarkhub_android/domain/sync/sync_result_models.dart';
-import 'package:bookmarkhub_android/features/sync_units/sync_result_strings.dart';
-import 'package:bookmarkhub_android/ui/theme/tokens.dart';
-import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
-import 'package:bookmarkhub_android/ui/widgets/v2_common.dart';
+import 'package:pagekeep/domain/sync/sync_result_models.dart';
+import 'package:pagekeep/features/sync_units/sync_result_strings.dart';
+import 'package:pagekeep/ui/theme/tokens.dart';
+import 'package:pagekeep/ui/theme/v2_theme.dart';
+import 'package:pagekeep/ui/widgets/v2_common.dart';
 
 // ── 同步结果页 ─────────────────────────────────────────────────────
 

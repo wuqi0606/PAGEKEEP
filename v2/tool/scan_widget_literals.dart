@@ -23,8 +23,8 @@
 // 另修了两处让脚本能真正跑起来的问题：
 //  1. 原来 `Directory('lib')` 与 `File('../../../../../copy/ui-strings.json')`
 //     是相对**当前工作目录**的，从别的目录跑就崩。改成相对**脚本自身位置**解析。
-//  2. 原来文案库路径写死五个 `../`，从 `v2/tool/` 出发到仓库根是四个 `../`
-//     （tool → v2 → app → bookmark_hub → rust），原路径差一级。
+//  2. 原来文案库路径写死五个 `../`，从 `v2/tool/` 出发到仓库根是三个 `../`
+//     （tool → v2 → pagekeep），原路径差一级。
 import 'dart:convert';
 import 'dart:io';
 

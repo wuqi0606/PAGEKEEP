@@ -1,6 +1,6 @@
 import 'package:drift/drift.dart';
 
-import 'package:bookmarkhub_android/data/db/database.dart';
+import 'package:pagekeep/data/db/database.dart';
 
 /// 键值存储：设置项与开关落库用。
 abstract class KeyValueStore {

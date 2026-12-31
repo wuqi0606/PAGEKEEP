@@ -1,4 +1,4 @@
-import 'package:bookmarkhub_android/domain/sync/sync_unit.dart';
+import 'package:pagekeep/domain/sync/sync_unit.dart';
 
 abstract class SyncUnitRepository {
   /// 乐观锁版本：打开弹窗时读到，保存时带回。

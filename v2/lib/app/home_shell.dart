@@ -1,21 +1,21 @@
 import 'package:fluent_ui/fluent_ui.dart';
 
-import 'package:bookmarkhub_android/app/app_container.dart';
-import 'package:bookmarkhub_android/domain/auth/account_session.dart';
-import 'package:bookmarkhub_android/features/account/account_panel.dart';
-import 'package:bookmarkhub_android/features/account/external_profile_launcher.dart';
-import 'package:bookmarkhub_android/features/auth/login_page.dart';
-import 'package:bookmarkhub_android/features/inbox/collect_home_page.dart';
-import 'package:bookmarkhub_android/features/more/more_page.dart';
-import 'package:bookmarkhub_android/features/settings/settings_page.dart';
-import 'package:bookmarkhub_android/features/sync_units/sync_unit_strings.dart';
-import 'package:bookmarkhub_android/features/sync_units/sync_units_page.dart';
-import 'package:bookmarkhub_android/ui/strings.dart';
-import 'package:bookmarkhub_android/ui/theme/tokens.dart';
-import 'package:bookmarkhub_android/ui/v2_strings.dart';
-import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
-import 'package:bookmarkhub_android/ui/widgets/v2_common.dart';
-import 'package:bookmarkhub_android/ui/widgets/v2_icons.dart';
+import 'package:pagekeep/app/app_container.dart';
+import 'package:pagekeep/domain/auth/account_session.dart';
+import 'package:pagekeep/features/account/account_panel.dart';
+import 'package:pagekeep/features/account/external_profile_launcher.dart';
+import 'package:pagekeep/features/auth/login_page.dart';
+import 'package:pagekeep/features/inbox/collect_home_page.dart';
+import 'package:pagekeep/features/more/more_page.dart';
+import 'package:pagekeep/features/settings/settings_page.dart';
+import 'package:pagekeep/features/sync_units/sync_unit_strings.dart';
+import 'package:pagekeep/features/sync_units/sync_units_page.dart';
+import 'package:pagekeep/ui/strings.dart';
+import 'package:pagekeep/ui/theme/tokens.dart';
+import 'package:pagekeep/ui/v2_strings.dart';
+import 'package:pagekeep/ui/theme/v2_theme.dart';
+import 'package:pagekeep/ui/widgets/v2_common.dart';
+import 'package:pagekeep/ui/widgets/v2_icons.dart';
 
 /// 首页导航项：顶部导航（Windows / 宽屏）与底部导航（Android / 窄屏）共用。
 class _NavItem {

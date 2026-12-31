@@ -1,20 +1,20 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
+import 'package:pagekeep/ui/theme/v2_theme.dart';
 
-import 'package:bookmarkhub_android/data/platform/adapters.dart';
+import 'package:pagekeep/data/platform/adapters.dart';
 import 'support/legacy_api.dart';
-import 'package:bookmarkhub_android/domain/entries/entry.dart';
-import 'package:bookmarkhub_android/domain/notifications/notification_models.dart';
-import 'package:bookmarkhub_android/features/settings/storage_card.dart';
-import 'package:bookmarkhub_android/data/auth/account_storage.dart';
-import 'package:bookmarkhub_android/features/trash/recycle_bin_page.dart';
-import 'package:bookmarkhub_android/ui/strings.dart';
-import 'package:bookmarkhub_android/app/home_shell.dart';
-import 'package:bookmarkhub_android/features/auth/login_page.dart';
-import 'package:bookmarkhub_android/domain/trash/trash_models.dart';
-import 'package:bookmarkhub_android/domain/settings/storage_settings.dart';
+import 'package:pagekeep/domain/entries/entry.dart';
+import 'package:pagekeep/domain/notifications/notification_models.dart';
+import 'package:pagekeep/features/settings/storage_card.dart';
+import 'package:pagekeep/data/auth/account_storage.dart';
+import 'package:pagekeep/features/trash/recycle_bin_page.dart';
+import 'package:pagekeep/ui/strings.dart';
+import 'package:pagekeep/app/home_shell.dart';
+import 'package:pagekeep/features/auth/login_page.dart';
+import 'package:pagekeep/domain/trash/trash_models.dart';
+import 'package:pagekeep/domain/settings/storage_settings.dart';
 import 'support/in_memory_storage_settings_repository.dart';
 import 'support/test_app.dart';
 import 'support/in_memory_notifications.dart';
@@ -318,7 +318,7 @@ void main() {
   });
 
   testWidgets('设置存储：显示完整路径、重新检测成功/失败、D5 下隐藏更改位置', (WidgetTester tester) async {
-    const String path = r'D:\BookmarkHub\library';
+    const String path = r'D:\PAGEKEEP\library';
     final _FakeTrash trash = _FakeTrash(fixedNow: now, items: <TrashItem>[]);
     final InMemoryStorageSettingsRepository settings =
         InMemoryStorageSettingsRepository(

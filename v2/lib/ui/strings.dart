@@ -1,4 +1,4 @@
-import 'package:bookmarkhub_android/domain/entries/entry.dart';
+import 'package:pagekeep/domain/entries/entry.dart';
 
 // ── V2 20 屏骨架（占位版）──────────────────────────────────────────
 

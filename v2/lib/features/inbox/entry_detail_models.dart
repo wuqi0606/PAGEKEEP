@@ -1,4 +1,4 @@
-import 'package:bookmarkhub_android/features/inbox/detail_strings.dart';
+import 'package:pagekeep/features/inbox/detail_strings.dart';
 
 // ── 数据模型 ───────────────────────────────────────────────────────
 

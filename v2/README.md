@@ -1,6 +1,6 @@
 # 藏页 PAGEKEEP
 
-本地优先的多平台收藏聚合应用，Flutter 实现，Windows 与 Android 共用一套代码；当前版本 `2.0.10+1`。中文名「藏页」，英文名「PAGEKEEP」；Dart 包名、Android applicationId 与 Windows 数据目录为兼容已有安装与本地数据继续沿用旧标识。
+本地优先的多平台收藏聚合应用，Flutter 实现，Windows 与 Android 共用一套代码；当前版本 `2.0.10+1`。中文名「藏页」，英文名「PAGEKEEP」；Dart 包名 `pagekeep`、Android applicationId `com.pagekeep.app`、Windows 数据目录 `%APPDATA%\com.pagekeep\PAGEKEEP`、数据库 `pagekeep.db`、备份 generator `pagekeep`。首次启动会把旧标识下的本地数据一次性迁移到新目录与新键名。
 
 - 聚合平台：B站、知乎、小黑盒、小红书（平台适配器可扩展）。
 - 界面：`fluent_ui 4.18.2` 原生控件，统一 Fluent 2 视觉；Windows 与 Android 同等支持，跟随系统亮/暗主题。品牌图标由 `tool/gen_brand_assets.py` 生成，导航栏/任务栏/Android 启动器共用一套；平台图标取官方应用图标放在 `assets/platforms/`。
@@ -31,14 +31,14 @@ v2/
 
 ## 构建
 
-先在仓库根 `release/rust/bookmark_hub/app/v2` 执行 `flutter pub get`。本机 Flutter SDK 位于 `C:\Users\Lolit\devtools\flutter-gitee\bin`。
+先在仓库根 `C:\Users\Lolit\Documents\.workspace\IdeaProjects\pagekeep\v2` 执行 `flutter pub get`。本机 Flutter SDK 位于 `C:\Users\Lolit\devtools\flutter-gitee\bin`。
 
 ### Windows
 
 Windows 构建统一通过 `tool/build_windows.ps1`，**不要**在首次构建或清缓存后直接执行 `flutter build windows`：
 
 ```powershell
-cd release\rust\bookmark_hub\app\v2
+cd C:\Users\Lolit\Documents\.workspace\IdeaProjects\pagekeep\v2
 
 # 日常增量构建 / 交付前构建
 pwsh -NoProfile -File tool\build_windows.ps1
@@ -58,7 +58,7 @@ pwsh -NoProfile -File tool\build_windows.ps1 -Clean
 $env:JAVA_HOME        = 'C:\Users\Lolit\devtools\jdk-21.0.13.1+2'
 $env:ANDROID_HOME     = 'C:\Users\Lolit\devtools\android-sdk'
 $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
-cd release\rust\bookmark_hub\app\v2
+cd C:\Users\Lolit\Documents\.workspace\IdeaProjects\pagekeep\v2
 flutter build apk --release --no-pub
 # 产物：build\app\outputs\flutter-apk\app-release.apk
 ```
@@ -76,7 +76,7 @@ flutter build apk --release --no-pub
 ## 验证
 
 ```powershell
-cd release\rust\bookmark_hub\app\v2
+cd C:\Users\Lolit\Documents\.workspace\IdeaProjects\pagekeep\v2
 flutter analyze --no-pub
 flutter test --no-pub
 dart tool/verify_boundaries.dart

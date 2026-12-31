@@ -3,27 +3,27 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fluent_ui/fluent_ui.dart';
-import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
+import 'package:pagekeep/ui/theme/v2_theme.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'drift_test_compat.dart';
 
-import 'package:bookmarkhub_android/data/platform/adapters.dart';
-import 'package:bookmarkhub_android/data/db/database.dart';
-import 'package:bookmarkhub_android/data/db/item_repository.dart';
-import 'package:bookmarkhub_android/data/db/sync_item_store.dart';
-import 'package:bookmarkhub_android/domain/entries/entry.dart';
-import 'package:bookmarkhub_android/domain/sync/sync_pipeline.dart';
-import 'package:bookmarkhub_android/data/platform/default_adapter_factories.dart';
-import 'package:bookmarkhub_android/features/inbox/collect_home_page.dart';
+import 'package:pagekeep/data/platform/adapters.dart';
+import 'package:pagekeep/data/db/database.dart';
+import 'package:pagekeep/data/db/item_repository.dart';
+import 'package:pagekeep/data/db/sync_item_store.dart';
+import 'package:pagekeep/domain/entries/entry.dart';
+import 'package:pagekeep/domain/sync/sync_pipeline.dart';
+import 'package:pagekeep/data/platform/default_adapter_factories.dart';
+import 'package:pagekeep/features/inbox/collect_home_page.dart';
 
 import 'fake_transport.dart';
 import 'fixtures.dart';
 
 Future<String> _tempPath() async {
   sqfliteFfiInit();
-  final Directory dir = await Directory.systemTemp.createTemp('bh_sync_test');
+  final Directory dir = await Directory.systemTemp.createTemp('pk_sync_test');
   return p.join(dir.path, 'library.db');
 }
 

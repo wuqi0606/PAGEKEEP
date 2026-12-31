@@ -4,12 +4,12 @@
 /// 再转为统一 [ContentDocument] 并按 itemId 缓存。
 library;
 
-import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
-import 'package:bookmarkhub_android/domain/content/content_cache.dart';
-import 'package:bookmarkhub_android/domain/content/content_document.dart';
-import 'package:bookmarkhub_android/domain/content/content_source.dart';
-import 'package:bookmarkhub_android/domain/platform/platform.dart';
-import 'package:bookmarkhub_android/domain/platform/xiaohongshu_web.dart';
+import 'package:pagekeep/domain/auth/credential_store.dart';
+import 'package:pagekeep/domain/content/content_cache.dart';
+import 'package:pagekeep/domain/content/content_document.dart';
+import 'package:pagekeep/domain/content/content_source.dart';
+import 'package:pagekeep/domain/platform/platform.dart';
+import 'package:pagekeep/domain/platform/xiaohongshu_web.dart';
 
 class XiaohongshuContentService implements ContentSource {
   XiaohongshuContentService({

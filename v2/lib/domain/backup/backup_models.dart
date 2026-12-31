@@ -179,7 +179,7 @@ const int backupSchemaVersion = 1;
 
 const String backupAppVersion = '2.0.10';
 
-const String backupGenerator = 'bookmark_hub';
+const String backupGenerator = 'pagekeep';
 
 /// 备份文件名的形状：`backup-YYYYMMDD-HHmmss.json`。
 ///

@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
-import 'package:bookmarkhub_android/data/db/database.dart';
-import 'package:bookmarkhub_android/domain/tags/tag.dart';
+import 'package:pagekeep/data/db/database.dart';
+import 'package:pagekeep/domain/tags/tag.dart';
 
 /// 标签 SQLite 仓储：tags 表存标签与颜色，条目 tags 列（JSON 名称数组）存关联。
 class SqliteTagRepository implements TagRepository {

@@ -8,12 +8,12 @@ import 'dart:async';
 
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:fluent_ui/fluent_ui.dart';
-import 'package:bookmarkhub_android/ui/widgets/v2_common.dart';
+import 'package:pagekeep/ui/widgets/v2_common.dart';
 
-import 'package:bookmarkhub_android/domain/platform/platform.dart';
-import 'package:bookmarkhub_android/ui/theme/tokens.dart';
-import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
-import 'package:bookmarkhub_android/ui/widgets/v2_icons.dart';
+import 'package:pagekeep/domain/platform/platform.dart';
+import 'package:pagekeep/ui/theme/tokens.dart';
+import 'package:pagekeep/ui/theme/v2_theme.dart';
+import 'package:pagekeep/ui/widgets/v2_icons.dart';
 
 /// 登录页顶部加载提示。
 const String loginWebLoadingText = '正在加载登录页面…';

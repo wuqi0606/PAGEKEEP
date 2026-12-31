@@ -1,16 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fluent_ui/fluent_ui.dart';
-import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
+import 'package:pagekeep/ui/theme/v2_theme.dart';
 
-import 'package:bookmarkhub_android/domain/content/content_document.dart';
-import 'package:bookmarkhub_android/data/content/zhihu_content.dart';
-import 'package:bookmarkhub_android/features/reader/zhihu_reader_page.dart';
-import 'package:bookmarkhub_android/features/inbox/detail_strings.dart';
-import 'package:bookmarkhub_android/features/inbox/entry_detail_page.dart';
-import 'package:bookmarkhub_android/domain/entries/entry.dart';
-import 'package:bookmarkhub_android/domain/sync/sync_unit.dart';
-import 'package:bookmarkhub_android/domain/sync/sync_unit_repository.dart';
-import 'package:bookmarkhub_android/features/inbox/collect_home_page.dart';
+import 'package:pagekeep/domain/content/content_document.dart';
+import 'package:pagekeep/data/content/zhihu_content.dart';
+import 'package:pagekeep/features/reader/zhihu_reader_page.dart';
+import 'package:pagekeep/features/inbox/detail_strings.dart';
+import 'package:pagekeep/features/inbox/entry_detail_page.dart';
+import 'package:pagekeep/domain/entries/entry.dart';
+import 'package:pagekeep/domain/sync/sync_unit.dart';
+import 'package:pagekeep/domain/sync/sync_unit_repository.dart';
+import 'package:pagekeep/features/inbox/collect_home_page.dart';
 
 FavEntry _entry(
   String id,

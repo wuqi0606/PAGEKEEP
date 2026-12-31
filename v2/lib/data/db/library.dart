@@ -3,20 +3,20 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import 'package:bookmarkhub_android/data/backup/data_privacy_controller.dart';
-import 'package:bookmarkhub_android/data/content/sqlite_content_cache.dart';
-import 'package:bookmarkhub_android/data/db/database.dart';
-import 'package:bookmarkhub_android/data/db/item_repository.dart';
-import 'package:bookmarkhub_android/data/db/key_value_store.dart';
-import 'package:bookmarkhub_android/data/db/link_add_repository.dart';
-import 'package:bookmarkhub_android/data/db/search_store.dart' as search_store;
-import 'package:bookmarkhub_android/data/db/sync_item_store.dart';
-import 'package:bookmarkhub_android/data/db/sync_unit_store.dart';
-import 'package:bookmarkhub_android/data/db/tag_repository.dart';
-import 'package:bookmarkhub_android/data/db/trash_repository.dart';
-import 'package:bookmarkhub_android/domain/backup/data_privacy_controller.dart';
-import 'package:bookmarkhub_android/domain/search/search.dart';
-import 'package:bookmarkhub_android/domain/tags/tag.dart';
+import 'package:pagekeep/data/backup/data_privacy_controller.dart';
+import 'package:pagekeep/data/content/sqlite_content_cache.dart';
+import 'package:pagekeep/data/db/database.dart';
+import 'package:pagekeep/data/db/item_repository.dart';
+import 'package:pagekeep/data/db/key_value_store.dart';
+import 'package:pagekeep/data/db/link_add_repository.dart';
+import 'package:pagekeep/data/db/search_store.dart' as search_store;
+import 'package:pagekeep/data/db/sync_item_store.dart';
+import 'package:pagekeep/data/db/sync_unit_store.dart';
+import 'package:pagekeep/data/db/tag_repository.dart';
+import 'package:pagekeep/data/db/trash_repository.dart';
+import 'package:pagekeep/domain/backup/data_privacy_controller.dart';
+import 'package:pagekeep/domain/search/search.dart';
+import 'package:pagekeep/domain/tags/tag.dart';
 
 // ── 书库装配 ───────────────────────────────────────────────────────
 

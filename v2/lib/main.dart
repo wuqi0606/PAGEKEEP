@@ -1,18 +1,20 @@
 import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:fluent_ui/fluent_ui.dart';
 
-import 'package:bookmarkhub_android/app/app_container.dart';
-import 'package:bookmarkhub_android/app/app_scope.dart';
-import 'package:bookmarkhub_android/app/home_shell.dart';
-import 'package:bookmarkhub_android/features/auth/login_page.dart';
-import 'package:bookmarkhub_android/ui/strings.dart';
-import 'package:bookmarkhub_android/ui/theme/theme_color_store.dart';
-import 'package:bookmarkhub_android/ui/theme/theme_mode_store.dart';
-import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
+import 'package:pagekeep/app/app_container.dart';
+import 'package:pagekeep/app/app_scope.dart';
+import 'package:pagekeep/app/home_shell.dart';
+import 'package:pagekeep/app/legacy_data_migration.dart';
+import 'package:pagekeep/features/auth/login_page.dart';
+import 'package:pagekeep/ui/strings.dart';
+import 'package:pagekeep/ui/theme/theme_color_store.dart';
+import 'package:pagekeep/ui/theme/theme_mode_store.dart';
+import 'package:pagekeep/ui/theme/v2_theme.dart';
 
 /// V2 入口：组合根装配一次，启动分流只负责选择登录页或主外壳。
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await migrateLegacyData();
   final AppContainer container = await AppContainer.bootstrap();
   runApp(AppRoot(container: container));
 }

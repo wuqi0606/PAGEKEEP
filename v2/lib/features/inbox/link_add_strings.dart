@@ -1,4 +1,4 @@
-export 'package:bookmarkhub_android/domain/link_add/link_add_models.dart'
+export 'package:pagekeep/domain/link_add/link_add_models.dart'
     show itemPlaceholderTitle;
 
 // ── 文案（按 #206 登记在 copy/ 里的 key 名引用，文本与 ui-strings.csv 一致）──

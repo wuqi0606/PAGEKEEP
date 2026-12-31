@@ -1,11 +1,11 @@
-import 'package:bookmarkhub_android/core/http_transport.dart';
-import 'package:bookmarkhub_android/data/platform/adapters.dart';
-import 'package:bookmarkhub_android/data/platform/default_adapter_factories.dart';
-import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
-import 'package:bookmarkhub_android/domain/sync/sync_unit.dart';
-import 'package:bookmarkhub_android/domain/sync/sync_unit_repository.dart';
-import 'package:bookmarkhub_android/domain/sync/sync_unit_service.dart';
-import 'package:bookmarkhub_android/features/sync_units/sync_unit_strings.dart';
+import 'package:pagekeep/core/http_transport.dart';
+import 'package:pagekeep/data/platform/adapters.dart';
+import 'package:pagekeep/data/platform/default_adapter_factories.dart';
+import 'package:pagekeep/domain/auth/credential_store.dart';
+import 'package:pagekeep/domain/sync/sync_unit.dart';
+import 'package:pagekeep/domain/sync/sync_unit_repository.dart';
+import 'package:pagekeep/domain/sync/sync_unit_service.dart';
+import 'package:pagekeep/features/sync_units/sync_unit_strings.dart';
 
 /// 内存态实现：B 站收藏夹走真实接口，其余平台按 #145 的降级表现。
 class InMemorySyncUnitRepository implements SyncUnitRepository {

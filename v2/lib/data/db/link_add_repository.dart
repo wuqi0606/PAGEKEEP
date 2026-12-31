@@ -2,11 +2,11 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
-import 'package:bookmarkhub_android/domain/link_add/link_add_models.dart';
-import 'package:bookmarkhub_android/domain/entries/entry.dart';
-import 'package:bookmarkhub_android/domain/sync/sync_pipeline.dart';
-import 'package:bookmarkhub_android/data/db/database.dart';
-import 'package:bookmarkhub_android/data/db/mappers.dart';
+import 'package:pagekeep/domain/link_add/link_add_models.dart';
+import 'package:pagekeep/domain/entries/entry.dart';
+import 'package:pagekeep/domain/sync/sync_pipeline.dart';
+import 'package:pagekeep/data/db/database.dart';
+import 'package:pagekeep/data/db/mappers.dart';
 
 // ── 手动添加链接的存储（#199）──────────────────────────────────────
 

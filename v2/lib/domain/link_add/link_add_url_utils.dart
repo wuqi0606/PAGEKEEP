@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:bookmarkhub_android/domain/platform/platform.dart';
+import 'package:pagekeep/domain/platform/platform.dart';
 
 /// 平台显示名（与 #142 的 platform 枚举对应）。
 String platformLabel(String platform) {

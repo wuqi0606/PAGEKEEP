@@ -1,4 +1,4 @@
-import 'package:bookmarkhub_android/domain/platform/platform.dart';
+import 'package:pagekeep/domain/platform/platform.dart';
 
 /// 平台能力描述（登录顺序与必需 Cookie 字段）。
 class PlatformDescriptor {

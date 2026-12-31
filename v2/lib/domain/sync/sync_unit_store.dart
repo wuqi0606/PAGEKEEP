@@ -1,4 +1,4 @@
-import 'package:bookmarkhub_android/domain/sync/sync_unit.dart';
+import 'package:pagekeep/domain/sync/sync_unit.dart';
 
 /// 同步单元的纯持久化端口；网络/自动补登记等编排在 SyncUnitService。
 abstract class SyncUnitStore {

@@ -3,14 +3,14 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fluent_ui/fluent_ui.dart';
-import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
+import 'package:pagekeep/ui/theme/v2_theme.dart';
 
-import 'package:bookmarkhub_android/features/privacy/privacy_strings.dart';
-import 'package:bookmarkhub_android/domain/backup/backup_models.dart';
-import 'package:bookmarkhub_android/data/backup/backup_service.dart';
-import 'package:bookmarkhub_android/features/privacy/data_privacy_page.dart';
+import 'package:pagekeep/features/privacy/privacy_strings.dart';
+import 'package:pagekeep/domain/backup/backup_models.dart';
+import 'package:pagekeep/data/backup/backup_service.dart';
+import 'package:pagekeep/features/privacy/data_privacy_page.dart';
 import 'support/in_memory_backup.dart';
-import 'package:bookmarkhub_android/domain/backup/data_privacy_controller.dart';
+import 'package:pagekeep/domain/backup/data_privacy_controller.dart';
 
 class _StringReader implements FileReader {
   _StringReader(this.content);
@@ -67,7 +67,7 @@ void main() {
 
   test('导出：按 #169 生成文件，文件里没有任何凭证字段', () async {
     final Directory dir = await Directory.systemTemp.createTemp(
-      'bh_backup_test',
+      'pk_backup_test',
     );
     final BackupService service = BackupService(
       snapshot: () async => const BackupSnapshot(
@@ -97,7 +97,7 @@ void main() {
       expect(text.contains(forbidden), isFalse, reason: '不得出现 $forbidden');
     }
     expect(text.contains('"schemaVersion": 1'), isTrue);
-    expect(text.contains('"generator": "bookmark_hub"'), isTrue);
+    expect(text.contains('"generator": "pagekeep"'), isTrue);
     expect(text.contains('"items": 2'), isTrue);
     expect(result.itemCount, 2);
     expect(result.trashCount, 3);
@@ -108,7 +108,7 @@ void main() {
   test('导出失败：目录不可写走目录类文案', () async {
     final String badPath =
         '${Directory.systemTemp.path}${Platform.pathSeparator}'
-        'bh_missing_${DateTime.now().microsecondsSinceEpoch}';
+        'pk_missing_${DateTime.now().microsecondsSinceEpoch}';
     final BackupService service = BackupService(
       snapshot: () async =>
           const BackupSnapshot(items: <Map<String, Object?>>[]),
@@ -160,7 +160,7 @@ void main() {
       'schemaVersion': 1,
       'appVersion': '2.0.10',
       'exportedAt': DateTime.now().toIso8601String(),
-      'generator': 'bookmark_hub',
+      'generator': 'pagekeep',
       'counts': <String, Object?>{
         'items': 2,
         'tags': 0,
@@ -233,7 +233,7 @@ void main() {
       'schemaVersion': 1,
       'appVersion': '2.0.10',
       'exportedAt': '2026-12-11T00:00:00+08:00',
-      'generator': 'bookmark_hub',
+      'generator': 'pagekeep',
       'counts': <String, Object?>{
         'items': 2,
         'tags': 0,

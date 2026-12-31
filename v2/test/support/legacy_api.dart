@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-import 'package:bookmarkhub_android/domain/entries/entry.dart';
+import 'package:pagekeep/domain/entries/entry.dart';
 
 /// 登录态探活的结果分类（对应业务口径 #138 §6 的四档失败分类）。
 enum ProbeKind { valid, notLoggedIn, riskControl, networkError }

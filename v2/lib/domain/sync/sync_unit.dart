@@ -1,4 +1,4 @@
-import 'package:bookmarkhub_android/domain/platform/platform.dart';
+import 'package:pagekeep/domain/platform/platform.dart';
 
 // ── 数据模型 ───────────────────────────────────────────────────────
 

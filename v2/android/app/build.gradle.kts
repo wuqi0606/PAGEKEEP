@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.bookmarkhub.android"
+    namespace = "com.pagekeep.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,7 +15,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.bookmarkhub.android"
+        applicationId = "com.pagekeep.app"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

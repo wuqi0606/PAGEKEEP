@@ -7,10 +7,10 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'drift_test_compat.dart';
 
-import 'package:bookmarkhub_android/domain/backup/backup_models.dart';
-import 'package:bookmarkhub_android/data/backup/backup_service.dart';
-import 'package:bookmarkhub_android/data/backup/data_privacy_controller.dart';
-import 'package:bookmarkhub_android/data/db/database.dart';
+import 'package:pagekeep/domain/backup/backup_models.dart';
+import 'package:pagekeep/data/backup/backup_service.dart';
+import 'package:pagekeep/data/backup/data_privacy_controller.dart';
+import 'package:pagekeep/data/db/database.dart';
 
 /// 临时库与目录。
 class _Env {
@@ -22,7 +22,7 @@ class _Env {
 
   static Future<_Env> create() async {
     sqfliteFfiInit();
-    final Directory dir = await Directory.systemTemp.createTemp('bh_201');
+    final Directory dir = await Directory.systemTemp.createTemp('pk_201');
     final String dbPath = p.join(dir.path, 'library.db');
     final AppDatabase db = await openLibraryWithBackup(
       dbPath,
@@ -86,7 +86,7 @@ Map<String, Object?> _backup({
     'schemaVersion': 1,
     'appVersion': '2.0.10',
     'exportedAt': '2026-12-11T15:40:00+08:00',
-    'generator': 'bookmark_hub',
+    'generator': 'pagekeep',
     'counts': <String, Object?>{
       'items': itemList.length,
       'tags': 2,
@@ -199,7 +199,7 @@ void main() {
       // 导出内容按 #169 的口径：条目字段齐、集合关联用名字、批次与 extra 不导出。
       final Map<String, Object?> doc =
           jsonDecode(content) as Map<String, Object?>;
-      expect(doc['generator'], 'bookmark_hub');
+      expect(doc['generator'], 'pagekeep');
       final List<Object?> exportedItems = doc['items'] as List<Object?>;
       final Map<String, Object?> first =
           exportedItems.first as Map<String, Object?>;

@@ -1,4 +1,4 @@
-import 'package:bookmarkhub_android/domain/tags/tag.dart';
+import 'package:pagekeep/domain/tags/tag.dart';
 
 class InMemoryTagRepository implements TagRepository {
   InMemoryTagRepository({

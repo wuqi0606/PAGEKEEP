@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
-import 'package:bookmarkhub_android/domain/trash/trash_models.dart';
-import 'package:bookmarkhub_android/data/db/database.dart';
+import 'package:pagekeep/domain/trash/trash_models.dart';
+import 'package:pagekeep/data/db/database.dart';
 
 // ── 回收站仓库 ─────────────────────────────────────────────────────
 

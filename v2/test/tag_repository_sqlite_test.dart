@@ -7,13 +7,13 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'drift_test_compat.dart';
 
-import 'package:bookmarkhub_android/data/db/database.dart';
-import 'package:bookmarkhub_android/data/db/tag_repository.dart';
-import 'package:bookmarkhub_android/domain/tags/tag.dart';
+import 'package:pagekeep/data/db/database.dart';
+import 'package:pagekeep/data/db/tag_repository.dart';
+import 'package:pagekeep/domain/tags/tag.dart';
 
 Future<String> _tempPath() async {
   sqfliteFfiInit();
-  final Directory dir = await Directory.systemTemp.createTemp('bh_tag_test');
+  final Directory dir = await Directory.systemTemp.createTemp('pk_tag_test');
   return p.join(dir.path, 'library.db');
 }
 

@@ -1,9 +1,9 @@
-import 'package:bookmarkhub_android/domain/settings/storage_settings.dart';
+import 'package:pagekeep/domain/settings/storage_settings.dart';
 
 class InMemoryStorageSettingsRepository implements StorageSettingsRepository {
   InMemoryStorageSettingsRepository({
     this.supportsMigration = false,
-    this.currentPath = r'C:\Users\Lolit\BookmarkHub\library',
+    this.currentPath = r'C:\Users\Lolit\PAGEKEEP\library',
     this.readonly = false,
     this.detection = const StorageDetection.ok(),
   });

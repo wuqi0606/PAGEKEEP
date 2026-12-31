@@ -7,15 +7,15 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:bookmarkhub_android/data/platform/adapters.dart';
-import 'package:bookmarkhub_android/core/http_transport.dart';
-import 'package:bookmarkhub_android/data/platform/xiaoheihe_signer.dart';
-import 'package:bookmarkhub_android/domain/content/content_cache.dart';
-import 'package:bookmarkhub_android/domain/content/content_source.dart';
-import 'package:bookmarkhub_android/domain/content/content_document.dart';
-import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
-import 'package:bookmarkhub_android/data/content/html_blocks.dart';
-import 'package:bookmarkhub_android/domain/platform/identity.dart';
+import 'package:pagekeep/data/platform/adapters.dart';
+import 'package:pagekeep/core/http_transport.dart';
+import 'package:pagekeep/data/platform/xiaoheihe_signer.dart';
+import 'package:pagekeep/domain/content/content_cache.dart';
+import 'package:pagekeep/domain/content/content_source.dart';
+import 'package:pagekeep/domain/content/content_document.dart';
+import 'package:pagekeep/domain/auth/credential_store.dart';
+import 'package:pagekeep/data/content/html_blocks.dart';
+import 'package:pagekeep/domain/platform/identity.dart';
 
 /// 小黑盒正文客户端：带登录 Cookie 与 `hkey` 签名的只读 GET。
 class XiaoheiheContentClient {

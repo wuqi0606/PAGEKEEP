@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:bookmarkhub_android/core/http_transport.dart';
-import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
+import 'package:pagekeep/core/http_transport.dart';
+import 'package:pagekeep/domain/auth/credential_store.dart';
 
 /// 假取数：按 URL 子串匹配返回预设响应，并记录请求过的 URL。
 ///

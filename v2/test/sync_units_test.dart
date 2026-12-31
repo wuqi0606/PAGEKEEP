@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fluent_ui/fluent_ui.dart';
-import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
-import 'package:bookmarkhub_android/ui/widgets/v2_icons.dart';
+import 'package:pagekeep/ui/theme/v2_theme.dart';
+import 'package:pagekeep/ui/widgets/v2_icons.dart';
 
-import 'package:bookmarkhub_android/domain/sync/sync_unit.dart';
-import 'package:bookmarkhub_android/domain/sync/sync_unit_repository.dart';
-import 'package:bookmarkhub_android/features/sync_units/sync_unit_strings.dart';
-import 'package:bookmarkhub_android/features/sync_units/sync_units_page.dart';
+import 'package:pagekeep/domain/sync/sync_unit.dart';
+import 'package:pagekeep/domain/sync/sync_unit_repository.dart';
+import 'package:pagekeep/features/sync_units/sync_unit_strings.dart';
+import 'package:pagekeep/features/sync_units/sync_units_page.dart';
 
 class _FakeRepo implements SyncUnitRepository {
   _FakeRepo({List<SyncUnit>? units})

@@ -1,11 +1,11 @@
-import 'package:bookmarkhub_android/data/platform/bilibili_adapter.dart';
-import 'package:bookmarkhub_android/data/platform/default_adapter_factories.dart';
-import 'package:bookmarkhub_android/data/platform/xiaoheihe_adapter.dart';
-import 'package:bookmarkhub_android/data/platform/zhihu_adapter.dart';
-import 'package:bookmarkhub_android/domain/auth/account_session.dart';
-import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
-import 'package:bookmarkhub_android/domain/platform/platform.dart';
-import 'package:bookmarkhub_android/domain/platform/platform_registry.dart';
+import 'package:pagekeep/data/platform/bilibili_adapter.dart';
+import 'package:pagekeep/data/platform/default_adapter_factories.dart';
+import 'package:pagekeep/data/platform/xiaoheihe_adapter.dart';
+import 'package:pagekeep/data/platform/zhihu_adapter.dart';
+import 'package:pagekeep/domain/auth/account_session.dart';
+import 'package:pagekeep/domain/auth/credential_store.dart';
+import 'package:pagekeep/domain/platform/platform.dart';
+import 'package:pagekeep/domain/platform/platform_registry.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_transport.dart';

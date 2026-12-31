@@ -1,8 +1,8 @@
-import 'package:bookmarkhub_android/core/http_transport.dart';
-import 'package:bookmarkhub_android/data/platform/adapters.dart';
-import 'package:bookmarkhub_android/domain/platform/xiaohongshu_web.dart';
-import 'package:bookmarkhub_android/domain/sync/sync_unit.dart';
-import 'package:bookmarkhub_android/domain/sync/sync_unit_service.dart';
+import 'package:pagekeep/core/http_transport.dart';
+import 'package:pagekeep/data/platform/adapters.dart';
+import 'package:pagekeep/domain/platform/xiaohongshu_web.dart';
+import 'package:pagekeep/domain/sync/sync_unit.dart';
+import 'package:pagekeep/domain/sync/sync_unit_service.dart';
 
 /// 生产默认适配器工厂表；组合根/测试传入同一个 transport 即可复用。
 ///

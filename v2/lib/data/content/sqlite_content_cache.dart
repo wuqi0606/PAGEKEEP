@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
-import 'package:bookmarkhub_android/data/db/database.dart';
-import 'package:bookmarkhub_android/domain/content/content_cache.dart';
-import 'package:bookmarkhub_android/domain/content/content_document.dart';
+import 'package:pagekeep/data/db/database.dart';
+import 'package:pagekeep/domain/content/content_cache.dart';
+import 'package:pagekeep/domain/content/content_document.dart';
 
 class SqliteContentCache implements ContentCache {
   SqliteContentCache(this.db);

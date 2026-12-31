@@ -5,10 +5,10 @@ import 'package:drift_sqflite/drift_sqflite.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import 'package:bookmarkhub_android/data/db/tables.dart';
-import 'package:bookmarkhub_android/domain/tags/tag.dart';
+import 'package:pagekeep/data/db/tables.dart';
+import 'package:pagekeep/domain/tags/tag.dart';
 
-export 'package:bookmarkhub_android/data/db/tables.dart';
+export 'package:pagekeep/data/db/tables.dart';
 
 part 'database.g.dart';
 
@@ -22,7 +22,7 @@ part 'database.g.dart';
 /// v9：tags 表新增 color 列（标签预设色落库）。
 const int librarySchemaVersion = 9;
 
-const String libraryFileName = 'bookmarkhub.db';
+const String libraryFileName = 'pagekeep.db';
 
 // ── #252：带占位符的文案常量（值逐字等于 copy/ui-strings.json 的登记文案）──
 

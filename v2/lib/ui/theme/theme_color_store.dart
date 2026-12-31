@@ -1,8 +1,8 @@
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
+import 'package:pagekeep/ui/theme/v2_theme.dart';
 
 /// 主题色偏好的本机存储键。
-const String themeAccentPrefsKey = 'bh_theme_accent';
+const String themeAccentPrefsKey = 'pagekeep_theme_accent';
 
 /// 主题色偏好存储：未知值与读取失败都回落到默认朱砂红。
 class ThemeColorStore {

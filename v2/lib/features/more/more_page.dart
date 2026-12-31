@@ -1,10 +1,10 @@
 import 'package:fluent_ui/fluent_ui.dart';
-import 'package:bookmarkhub_android/ui/theme/tokens.dart';
-import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
-import 'package:bookmarkhub_android/ui/widgets/v2_common.dart';
-import 'package:bookmarkhub_android/ui/strings.dart';
-import 'package:bookmarkhub_android/ui/v2_strings.dart';
-import 'package:bookmarkhub_android/ui/widgets/v2_icons.dart';
+import 'package:pagekeep/ui/theme/tokens.dart';
+import 'package:pagekeep/ui/theme/v2_theme.dart';
+import 'package:pagekeep/ui/widgets/v2_common.dart';
+import 'package:pagekeep/ui/strings.dart';
+import 'package:pagekeep/ui/v2_strings.dart';
+import 'package:pagekeep/ui/widgets/v2_icons.dart';
 
 Widget _subPage(BuildContext context, String title, Widget body) {
   final V2Palette p = V2Palette.of(context);

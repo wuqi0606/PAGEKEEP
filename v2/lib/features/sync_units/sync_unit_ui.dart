@@ -1,8 +1,8 @@
 import 'dart:io';
 
-import 'package:bookmarkhub_android/domain/sync/sync_unit.dart';
-import 'package:bookmarkhub_android/features/sync_units/sync_unit_strings.dart';
-import 'package:bookmarkhub_android/features/sync_units/sync_unit_ui.dart';
+import 'package:pagekeep/domain/sync/sync_unit.dart';
+import 'package:pagekeep/features/sync_units/sync_unit_strings.dart';
+import 'package:pagekeep/features/sync_units/sync_unit_ui.dart';
 
 extension SyncPlatformUi on SyncPlatform {
   String get tierBadge {

@@ -1,6 +1,6 @@
-import 'package:bookmarkhub_android/features/tags/tag_strings.dart';
+import 'package:pagekeep/features/tags/tag_strings.dart';
 
-export 'package:bookmarkhub_android/domain/tags/tag.dart';
+export 'package:pagekeep/domain/tags/tag.dart';
 
 const int tagNameMaxLength = 24;
 

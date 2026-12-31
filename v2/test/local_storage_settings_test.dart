@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bookmarkhub_android/data/settings/local_storage_settings_repository.dart';
+import 'package:pagekeep/data/settings/local_storage_settings_repository.dart';
 import 'package:path/path.dart' as p;
 
 void main() {
@@ -10,7 +10,7 @@ void main() {
     addTearDown(() async {
       if (await dir.exists()) await dir.delete(recursive: true);
     });
-    final File db = File(p.join(dir.path, 'bookmarkhub.db'));
+    final File db = File(p.join(dir.path, 'pagekeep.db'));
     await db.writeAsString('existing');
 
     final LocalStorageSettingsRepository repo = LocalStorageSettingsRepository(

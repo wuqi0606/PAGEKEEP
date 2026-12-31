@@ -1,5 +1,5 @@
-import 'package:bookmarkhub_android/domain/content/content_cache.dart';
-import 'package:bookmarkhub_android/domain/content/content_document.dart';
+import 'package:pagekeep/domain/content/content_cache.dart';
+import 'package:pagekeep/domain/content/content_document.dart';
 
 class InMemoryContentCache implements ContentCache {
   final Map<String, ContentDocument> _store = <String, ContentDocument>{};

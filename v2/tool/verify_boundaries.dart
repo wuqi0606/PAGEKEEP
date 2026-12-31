@@ -14,28 +14,28 @@ const List<String> _domainForbidden = <String>[
   'package:sqflite/',
   'package:drift/',
   'package:flutter_secure_storage/',
-  'package:bookmarkhub_android/data/',
-  'package:bookmarkhub_android/features/',
-  'package:bookmarkhub_android/app/',
+  'package:pagekeep/data/',
+  'package:pagekeep/features/',
+  'package:pagekeep/app/',
 ];
 
 const List<String> _dataForbidden = <String>[
-  'package:bookmarkhub_android/features/',
-  'package:bookmarkhub_android/app/',
+  'package:pagekeep/features/',
+  'package:pagekeep/app/',
   'package:material_ui/',
   'package:fluent_ui/',
   'package:flutter/',
 ];
 
 const List<String> _featuresForbidden = <String>[
-  'package:bookmarkhub_android/data/',
-  'package:bookmarkhub_android/app/',
+  'package:pagekeep/data/',
+  'package:pagekeep/app/',
 ];
 
 const List<String> _coreForbidden = <String>[
-  'package:bookmarkhub_android/data/',
-  'package:bookmarkhub_android/features/',
-  'package:bookmarkhub_android/app/',
+  'package:pagekeep/data/',
+  'package:pagekeep/features/',
+  'package:pagekeep/app/',
   'package:flutter/',
   'package:material_ui/',
   'package:fluent_ui/',

@@ -1,13 +1,13 @@
 import 'package:fluent_ui/fluent_ui.dart';
-import 'package:bookmarkhub_android/domain/entries/entry.dart';
-import 'package:bookmarkhub_android/ui/theme/tokens.dart';
-import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
-import 'package:bookmarkhub_android/ui/widgets/v2_common.dart';
-import 'package:bookmarkhub_android/features/inbox/link_add_strings.dart';
-import 'package:bookmarkhub_android/domain/link_add/link_add_url_utils.dart';
-import 'package:bookmarkhub_android/domain/link_add/link_add_models.dart';
-import 'package:bookmarkhub_android/domain/link_add/link_add_service.dart';
-import 'package:bookmarkhub_android/ui/widgets/v2_icons.dart';
+import 'package:pagekeep/domain/entries/entry.dart';
+import 'package:pagekeep/ui/theme/tokens.dart';
+import 'package:pagekeep/ui/theme/v2_theme.dart';
+import 'package:pagekeep/ui/widgets/v2_common.dart';
+import 'package:pagekeep/features/inbox/link_add_strings.dart';
+import 'package:pagekeep/domain/link_add/link_add_url_utils.dart';
+import 'package:pagekeep/domain/link_add/link_add_models.dart';
+import 'package:pagekeep/domain/link_add/link_add_service.dart';
+import 'package:pagekeep/ui/widgets/v2_icons.dart';
 
 // ── 添加链接对话框 ────────────────────────────────────────────────
 

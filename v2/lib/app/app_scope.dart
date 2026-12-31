@@ -1,6 +1,6 @@
 import 'package:fluent_ui/fluent_ui.dart';
 
-import 'package:bookmarkhub_android/app/app_container.dart';
+import 'package:pagekeep/app/app_container.dart';
 
 /// 应用依赖作用域：组合根只建一次，子树通过它拿到同一批依赖。
 class AppScope extends InheritedWidget {

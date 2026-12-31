@@ -21,11 +21,11 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'drift_test_compat.dart';
 
-import 'package:bookmarkhub_android/data/platform/adapters.dart';
-import 'package:bookmarkhub_android/data/db/database.dart';
-import 'package:bookmarkhub_android/data/db/sync_item_store.dart';
-import 'package:bookmarkhub_android/core/http_transport.dart';
-import 'package:bookmarkhub_android/domain/sync/sync_pipeline.dart';
+import 'package:pagekeep/data/platform/adapters.dart';
+import 'package:pagekeep/data/db/database.dart';
+import 'package:pagekeep/data/db/sync_item_store.dart';
+import 'package:pagekeep/core/http_transport.dart';
+import 'package:pagekeep/domain/sync/sync_pipeline.dart';
 
 /// 人工验收用的凭证目录（只在运行时读，不进生产代码）。
 const String secretsDir = r'C:\Users\Lolit\chuchuang-secrets';
@@ -109,7 +109,7 @@ class ReplayTransport implements HttpTransport {
 
 Future<AppDatabase> _openTempDb() async {
   sqfliteFfiInit();
-  final Directory dir = await Directory.systemTemp.createTemp('bh_real_sample');
+  final Directory dir = await Directory.systemTemp.createTemp('pk_real_sample');
   return openLibraryWithBackup(
     p.join(dir.path, 'library.db'),
     factory: databaseFactoryFfi,
