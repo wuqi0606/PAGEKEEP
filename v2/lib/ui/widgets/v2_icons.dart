@@ -50,6 +50,8 @@ abstract final class V2Icons {
   static const IconData shield = fi.FluentIcons.shield_20_regular;
   static const IconData color = fi.FluentIcons.color_20_regular;
   static const IconData photo = fi.FluentIcons.image_20_regular;
+  static const IconData palette = fi.FluentIcons.paint_brush_20_regular;
+  static const IconData imageCopy = fi.FluentIcons.image_copy_20_regular;
   static const IconData photoError = fi.FluentIcons.image_off_20_regular;
   static const IconData open = fi.FluentIcons.open_20_regular;
   static const IconData moreVertical = fi.FluentIcons.more_vertical_20_regular;

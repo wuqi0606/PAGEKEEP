@@ -64,8 +64,29 @@ const String zhihuReaderLocalTitle = '收藏信息';
 /// 复制正文按钮提示。
 const String zhihuReaderCopyTextTooltip = '复制正文';
 
+/// 选区菜单：复制选中文字。
+const String zhihuReaderCopySelected = '复制';
+
+/// 选区菜单：全选。
+const String zhihuReaderSelectAll = '全选';
+
+/// 图片菜单：复制图片。
+const String zhihuReaderCopyImage = '复制图片';
+
+/// 图片菜单：复制图片地址。
+const String zhihuReaderCopyImageLink = '复制图片地址';
+
 /// 复制正文成功提示。
 const String toastTextCopied = '正文已复制';
+
+/// 复制图片成功提示。
+const String toastImageCopied = '图片已复制';
+
+/// 复制图片失败提示。
+const String toastImageCopyFailed = '图片复制失败';
+
+/// 复制图片地址成功提示。
+const String toastImageLinkCopied = '图片地址已复制';
 
 /// 收藏信息区：收藏夹标签。
 const String zhihuReaderInfoFolder = '收藏夹';

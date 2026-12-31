@@ -25,6 +25,7 @@ import 'package:bookmarkhub_android/features/settings/settings_page.dart';
 import 'package:bookmarkhub_android/features/tags/tag_models.dart';
 import 'package:bookmarkhub_android/domain/tags/tag.dart';
 import 'package:bookmarkhub_android/main.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
 import 'package:bookmarkhub_android/data/auth/account_storage.dart';
 
 import 'in_memory_backup.dart';
@@ -218,6 +219,8 @@ Widget testSettingsPage({
   NotificationSettingsRepository? notificationSettings,
   NotificationPermissionGateway? permissionGateway,
   VoidCallback? onLoggedOut,
+  V2AccentColor? accentColor,
+  ValueChanged<V2AccentColor>? onAccentColorChange,
 }) {
   final AppContainer c = testContainer(
     storage: storage,
@@ -238,6 +241,8 @@ Widget testSettingsPage({
       permissionGateway: c.permissionGateway,
     ),
     onLoggedOut: onLoggedOut,
+    accentColor: accentColor,
+    onAccentColorChange: onAccentColorChange,
   );
 }
 

@@ -8,7 +8,30 @@ library;
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/foundation.dart';
 
-/// V2 语义色板（暖白 / 品牌红 / 细边框）。
+/// 可选主题色：只影响强调色与选中软底，危险/成功/警告等语义色保持固定。
+enum V2AccentColor {
+  crimson('crimson', Color(0xFFB42318)),
+  indigo('indigo', Color(0xFF2563EB)),
+  teal('teal', Color(0xFF0F766E)),
+  violet('violet', Color(0xFF7C3AED)),
+  amber('amber', Color(0xFFB45309));
+
+  const V2AccentColor(this.id, this.seed);
+
+  final String id;
+  final Color seed;
+
+  static V2AccentColor parse(String? raw) {
+    for (final V2AccentColor value in values) {
+      if (value.id == raw) return value;
+    }
+    return crimson;
+  }
+}
+
+Color _mix(Color a, Color b, double t) => Color.lerp(a, b, t)!;
+
+/// V2 语义色板（暖白 / 主题强调色 / 细边框）。
 class V2Palette {
   const V2Palette({
     required this.bg,
@@ -100,28 +123,98 @@ class V2Palette {
     infoSoft: Color(0xFF15263D),
   );
 
-  static V2Palette of(BuildContext context) =>
-      FluentTheme.of(context).brightness == Brightness.dark ? dark : light;
+  V2Palette copyWith({
+    Color? primary,
+    Color? primaryHover,
+    Color? primarySoft,
+  }) {
+    return V2Palette(
+      bg: bg,
+      surface: surface,
+      surfaceAlt: surfaceAlt,
+      hover: hover,
+      border: border,
+      divider: divider,
+      text: text,
+      textSecondary: textSecondary,
+      muted: muted,
+      primary: primary ?? this.primary,
+      primaryHover: primaryHover ?? this.primaryHover,
+      primarySoft: primarySoft ?? this.primarySoft,
+      success: success,
+      successSoft: successSoft,
+      warning: warning,
+      warningSoft: warningSoft,
+      danger: danger,
+      dangerSoft: dangerSoft,
+      info: info,
+      infoSoft: infoSoft,
+    );
+  }
+
+  /// 按主题色种子生成亮/暗色板；默认朱砂红与既有设计逐值一致。
+  static V2Palette paletteFor(Brightness brightness, V2AccentColor accent) {
+    final V2Palette base = brightness == Brightness.dark ? dark : light;
+    if (accent == V2AccentColor.crimson) return base;
+    final Color seed = accent.seed;
+    if (brightness == Brightness.dark) {
+      return base.copyWith(
+        primary: _mix(seed, const Color(0xFFFFFFFF), 0.42),
+        primaryHover: _mix(seed, const Color(0xFFFFFFFF), 0.55),
+        primarySoft: _mix(seed, base.surface, 0.82),
+      );
+    }
+    return base.copyWith(
+      primary: seed,
+      primaryHover: _mix(seed, const Color(0xFF000000), 0.12),
+      primarySoft: _mix(seed, const Color(0xFFFFFFFF), 0.90),
+    );
+  }
+
+  /// 从 FluentTheme 已写入的强调色反推色板（供 [V2Palette.of] 使用）。
+  static V2Palette fromTheme(Brightness brightness, Color primary) {
+    final V2Palette base = brightness == Brightness.dark ? dark : light;
+    if (primary == base.primary) return base;
+    if (brightness == Brightness.dark) {
+      return base.copyWith(
+        primary: primary,
+        primaryHover: _mix(primary, const Color(0xFFFFFFFF), 0.16),
+        primarySoft: _mix(primary, base.surface, 0.80),
+      );
+    }
+    return base.copyWith(
+      primary: primary,
+      primaryHover: _mix(primary, const Color(0xFF000000), 0.12),
+      primarySoft: _mix(primary, const Color(0xFFFFFFFF), 0.90),
+    );
+  }
+
+  static V2Palette of(BuildContext context) {
+    final FluentThemeData theme = FluentTheme.of(context);
+    return fromTheme(theme.brightness, theme.accentColor.normal);
+  }
 }
 
-/// Fluent 强调色：品牌红 #B42318。
+/// Fluent 强调色色阶：基于当前主题色主色生成。
 AccentColor _brandAccent(Color normal) {
-  Color mix(Color a, Color b, double t) => Color.lerp(a, b, t)!;
   const Color white = Color(0xFFFFFFFF);
   const Color black = Color(0xFF000000);
   return AccentColor.swatch(<String, Color>{
     'normal': normal,
-    'light1': mix(normal, white, 0.12),
-    'light2': mix(normal, white, 0.28),
-    'light3': mix(normal, white, 0.46),
-    'dark1': mix(normal, black, 0.12),
-    'dark2': mix(normal, black, 0.24),
-    'dark3': mix(normal, black, 0.38),
+    'light1': _mix(normal, white, 0.12),
+    'light2': _mix(normal, white, 0.28),
+    'light3': _mix(normal, white, 0.46),
+    'dark1': _mix(normal, black, 0.12),
+    'dark2': _mix(normal, black, 0.24),
+    'dark3': _mix(normal, black, 0.38),
   });
 }
 
-FluentThemeData _build(bool dark) {
-  final V2Palette p = dark ? V2Palette.dark : V2Palette.light;
+FluentThemeData _build(bool dark, V2AccentColor accent) {
+  final V2Palette p = V2Palette.paletteFor(
+    dark ? Brightness.dark : Brightness.light,
+    accent,
+  );
   return FluentThemeData(
     brightness: dark ? Brightness.dark : Brightness.light,
     accentColor: _brandAccent(p.primary),
@@ -136,9 +229,13 @@ FluentThemeData _build(bool dark) {
   );
 }
 
-FluentThemeData buildFluentLightTheme() => _build(false);
+FluentThemeData buildFluentLightTheme({
+  V2AccentColor accent = V2AccentColor.crimson,
+}) => _build(false, accent);
 
-FluentThemeData buildFluentDarkTheme() => _build(true);
+FluentThemeData buildFluentDarkTheme({
+  V2AccentColor accent = V2AccentColor.crimson,
+}) => _build(true, accent);
 
 /// 当页面不在 [FluentTheme] 下（例如独立单测直接 pump 页面）时补一层亮色主题。
 Widget ensureFluentTheme(BuildContext context, Widget child) {

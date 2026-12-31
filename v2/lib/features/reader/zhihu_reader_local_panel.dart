@@ -275,8 +275,6 @@ extension _ZhihuReaderLocalPanel on _ZhihuReaderPageState {
   );
 
   Widget _panelUnitCard(_ReaderColors rc, DetailSyncUnit unit) {
-    const Color danger = Color(0xFFD92D20);
-    const Color dangerSoft = Color(0xFFFDECEB);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
       decoration: BoxDecoration(
@@ -290,14 +288,14 @@ extension _ZhihuReaderLocalPanel on _ZhihuReaderPageState {
             width: 28,
             height: 28,
             decoration: BoxDecoration(
-              color: unit.failed ? dangerSoft : rc.accentSoft,
+              color: unit.failed ? rc.dangerSoft : rc.accentSoft,
               borderRadius: BorderRadius.circular(8),
             ),
             alignment: Alignment.center,
             child: Icon(
               V2Icons.sync,
               size: 15,
-              color: unit.failed ? danger : rc.accent,
+              color: unit.failed ? rc.danger : rc.accent,
             ),
           ),
           const SizedBox(width: 9),
@@ -317,8 +315,8 @@ extension _ZhihuReaderLocalPanel on _ZhihuReaderPageState {
             const SizedBox(width: 6),
             _panelUnitBadge(
               text: zhihuReaderInfoSyncFailed,
-              foreground: danger,
-              background: dangerSoft,
+              foreground: rc.danger,
+              background: rc.dangerSoft,
             ),
           ] else if (unit.itemCount > 0) ...<Widget>[
             const SizedBox(width: 6),

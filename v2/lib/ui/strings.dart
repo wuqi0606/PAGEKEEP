@@ -232,6 +232,19 @@ const String themeModeLightLabel = '浅色';
 
 const String themeModeDarkLabel = '深色';
 
+/// 设置项：主题色。
+const String setAccentColor = '主题色';
+
+const String accentCrimsonLabel = '朱砂红';
+
+const String accentIndigoLabel = '靛蓝';
+
+const String accentTealLabel = '松石绿';
+
+const String accentVioletLabel = '紫藤';
+
+const String accentAmberLabel = '琥珀';
+
 const String aboutVersionLine = '版本 2.0.10（工程批）';
 
 const String guideBody =

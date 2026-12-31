@@ -6,6 +6,7 @@ import 'package:bookmarkhub_android/app/app_scope.dart';
 import 'package:bookmarkhub_android/app/home_shell.dart';
 import 'package:bookmarkhub_android/features/auth/login_page.dart';
 import 'package:bookmarkhub_android/ui/strings.dart';
+import 'package:bookmarkhub_android/ui/theme/theme_color_store.dart';
 import 'package:bookmarkhub_android/ui/theme/theme_mode_store.dart';
 import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
 
@@ -28,13 +29,18 @@ class AppRoot extends StatefulWidget {
 
 class _AppRootState extends State<AppRoot> {
   static const ThemeModeStore _themeStore = ThemeModeStore();
+  static const ThemeColorStore _colorStore = ThemeColorStore();
   ThemeMode _mode = ThemeMode.system;
+  V2AccentColor _accent = V2AccentColor.crimson;
 
   @override
   void initState() {
     super.initState();
     _themeStore.load().then((ThemeMode mode) {
       if (mounted) setState(() => _mode = mode);
+    });
+    _colorStore.load().then((V2AccentColor accent) {
+      if (mounted) setState(() => _accent = accent);
     });
   }
 
@@ -44,6 +50,12 @@ class _AppRootState extends State<AppRoot> {
     await _themeStore.save(mode);
   }
 
+  Future<void> _onAccentChanged(V2AccentColor accent) async {
+    if (accent == _accent) return;
+    setState(() => _accent = accent);
+    await _colorStore.save(accent);
+  }
+
   @override
   Widget build(BuildContext context) {
     return AppScope(
@@ -51,9 +63,19 @@ class _AppRootState extends State<AppRoot> {
       child: FluentApp(
         title: navInbox,
         debugShowCheckedModeBanner: false,
-        theme: buildFluentLightTheme(),
-        darkTheme: buildFluentDarkTheme(),
+        theme: buildFluentLightTheme(accent: _accent),
+        darkTheme: buildFluentDarkTheme(accent: _accent),
         themeMode: _mode,
+        builder: (BuildContext context, Widget? child) {
+          final V2Palette p = V2Palette.of(context);
+          final bool dark =
+              FluentTheme.of(context).brightness == Brightness.dark;
+          return DefaultSelectionStyle(
+            selectionColor: p.primary.withValues(alpha: dark ? 0.38 : 0.22),
+            cursorColor: p.primary,
+            child: child ?? const SizedBox.shrink(),
+          );
+        },
         localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
           f.FluentLocalizations.delegate,
         ],
@@ -61,6 +83,8 @@ class _AppRootState extends State<AppRoot> {
           container: widget.container,
           themeMode: _mode,
           onThemeModeChange: _onModeChanged,
+          accentColor: _accent,
+          onAccentColorChange: _onAccentChanged,
         ),
       ),
     );
@@ -74,11 +98,15 @@ class StartupGate extends StatefulWidget {
     required this.container,
     this.themeMode = ThemeMode.system,
     this.onThemeModeChange,
+    this.accentColor = V2AccentColor.crimson,
+    this.onAccentColorChange,
   });
 
   final AppContainer container;
   final ThemeMode themeMode;
   final ValueChanged<ThemeMode>? onThemeModeChange;
+  final V2AccentColor accentColor;
+  final ValueChanged<V2AccentColor>? onAccentColorChange;
 
   @override
   State<StartupGate> createState() => _StartupGateState();
@@ -121,6 +149,8 @@ class _StartupGateState extends State<StartupGate> {
         }),
         themeMode: widget.themeMode,
         onThemeModeChange: widget.onThemeModeChange,
+        accentColor: widget.accentColor,
+        onAccentColorChange: widget.onAccentColorChange,
       );
     }
     return LoginPage(

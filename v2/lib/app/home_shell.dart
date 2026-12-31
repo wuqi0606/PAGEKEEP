@@ -40,6 +40,8 @@ class HomePage extends StatefulWidget {
     this.onLoggedOut,
     this.themeMode,
     this.onThemeModeChange,
+    this.accentColor,
+    this.onAccentColorChange,
   });
 
   /// 唯一组合根；各页面从同一容器取依赖。
@@ -53,6 +55,12 @@ class HomePage extends StatefulWidget {
 
   /// 设置页切换主题时的回调。
   final ValueChanged<ThemeMode>? onThemeModeChange;
+
+  /// 当前主题色。
+  final V2AccentColor? accentColor;
+
+  /// 设置页切换主题色时的回调。
+  final ValueChanged<V2AccentColor>? onAccentColorChange;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -87,23 +95,30 @@ class _HomePageState extends State<HomePage> {
         repository: c.syncUnitRepository,
         refreshSignal: _syncUnitsTick,
       ),
-      SettingsPage(
-        deps: SettingsDeps(
-          session: c.session,
-          trashRepository: c.trashRepository,
-          storageSettings: c.storageSettings,
-          tagRepository: c.tagRepository,
-          dataPrivacyController: c.dataPrivacyController,
-          notificationSettings: c.notificationSettings,
-          permissionGateway: c.permissionGateway,
-        ),
-        onLoggedOut: widget.onLoggedOut,
-        themeMode: widget.themeMode,
-        onThemeModeChange: widget.onThemeModeChange,
-        onAccountsChanged: _loadAccounts,
-      ),
+      const SizedBox.shrink(),
       MorePage(onOpenAccounts: _openAccountPanel),
     ];
+  }
+
+  Widget _buildSettingsPage() {
+    final AppContainer c = widget.container;
+    return SettingsPage(
+      deps: SettingsDeps(
+        session: c.session,
+        trashRepository: c.trashRepository,
+        storageSettings: c.storageSettings,
+        tagRepository: c.tagRepository,
+        dataPrivacyController: c.dataPrivacyController,
+        notificationSettings: c.notificationSettings,
+        permissionGateway: c.permissionGateway,
+      ),
+      onLoggedOut: widget.onLoggedOut,
+      themeMode: widget.themeMode,
+      onThemeModeChange: widget.onThemeModeChange,
+      accentColor: widget.accentColor,
+      onAccentColorChange: widget.onAccentColorChange,
+      onAccountsChanged: _loadAccounts,
+    );
   }
 
   Future<void> _loadAccounts() async {
@@ -181,11 +196,13 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final List<Widget> pages = List<Widget>.of(_pages);
+    pages[2] = _buildSettingsPage();
     return ensureFluentTheme(
       context,
       _HomeShell(
         tab: _tab,
-        pages: _pages,
+        pages: pages,
         pagesKey: _pagesKey,
         accounts: _accounts,
         onTabSelected: _selectTab,

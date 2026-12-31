@@ -51,6 +51,8 @@ class SettingsPage extends StatefulWidget {
     this.onLoggedOut,
     this.themeMode,
     this.onThemeModeChange,
+    this.accentColor,
+    this.onAccentColorChange,
     this.onAccountsChanged,
   });
 
@@ -58,6 +60,8 @@ class SettingsPage extends StatefulWidget {
   final VoidCallback? onLoggedOut;
   final ThemeMode? themeMode;
   final ValueChanged<ThemeMode>? onThemeModeChange;
+  final V2AccentColor? accentColor;
+  final ValueChanged<V2AccentColor>? onAccentColorChange;
   final VoidCallback? onAccountsChanged;
 
   @override
@@ -104,6 +108,17 @@ class _SettingsPageState extends State<SettingsPage> {
     widget.onLoggedOut?.call();
   }
 
+  Widget _buildThemeColorRow(BuildContext context) {
+    return V2SettingRow(
+      icon: V2Icons.palette,
+      title: setAccentColor,
+      trailing: _AccentSwatches(
+        current: widget.accentColor ?? V2AccentColor.crimson,
+        onChanged: widget.onAccentColorChange,
+      ),
+    );
+  }
+
   Widget _buildThemeRow(BuildContext context) {
     return V2SettingRow(
       icon: V2Icons.color,
@@ -122,6 +137,8 @@ class _SettingsPageState extends State<SettingsPage> {
       title: settingsGroupGeneral,
       children: <Widget>[
         _buildThemeRow(context),
+        const V2Divider(height: 1),
+        _buildThemeColorRow(context),
         const V2Divider(height: 1),
         V2SettingRow(
           icon: V2Icons.ringer,
@@ -347,6 +364,115 @@ class _ThemeSegmentState extends State<_ThemeSegment> {
               fontSize: 12,
               fontWeight: widget.selected ? FontWeight.w700 : FontWeight.w500,
               color: fg,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String _accentLabel(V2AccentColor accent) {
+  switch (accent) {
+    case V2AccentColor.crimson:
+      return accentCrimsonLabel;
+    case V2AccentColor.indigo:
+      return accentIndigoLabel;
+    case V2AccentColor.teal:
+      return accentTealLabel;
+    case V2AccentColor.violet:
+      return accentVioletLabel;
+    case V2AccentColor.amber:
+      return accentAmberLabel;
+  }
+}
+
+/// 主题色色板：五个色点直接内联在设置行右侧，选中色点带描边与对勾。
+class _AccentSwatches extends StatelessWidget {
+  const _AccentSwatches({required this.current, required this.onChanged});
+
+  final V2AccentColor current;
+  final ValueChanged<V2AccentColor>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        for (final V2AccentColor accent in V2AccentColor.values) ...<Widget>[
+          if (accent != V2AccentColor.values.first) const SizedBox(width: 4),
+          _AccentSwatch(
+            key: ValueKey<String>('theme-accent-${accent.id}'),
+            accent: accent,
+            selected: accent == current,
+            onTap: onChanged == null ? null : () => onChanged!(accent),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _AccentSwatch extends StatefulWidget {
+  const _AccentSwatch({
+    super.key,
+    required this.accent,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final V2AccentColor accent;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  State<_AccentSwatch> createState() => _AccentSwatchState();
+}
+
+class _AccentSwatchState extends State<_AccentSwatch> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final V2Palette p = V2Palette.of(context);
+    final Brightness brightness = FluentTheme.of(context).brightness;
+    final Color swatch =
+        V2Palette.paletteFor(brightness, widget.accent).primary;
+    final bool enabled = widget.onTap != null;
+    return Tooltip(
+      message: _accentLabel(widget.accent),
+      child: MouseRegion(
+        cursor: enabled
+            ? SystemMouseCursors.click
+            : SystemMouseCursors.basic,
+        onEnter: enabled ? (_) => setState(() => _hover = true) : null,
+        onExit: enabled ? (_) => setState(() => _hover = false) : null,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(2),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                color: swatch,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: widget.selected
+                      ? p.text
+                      : (_hover ? p.muted : p.border),
+                  width: widget.selected ? 2 : 1,
+                ),
+              ),
+              child: widget.selected
+                  ? const Icon(
+                      V2Icons.checkMark,
+                      size: 12,
+                      color: Color(0xFFFFFFFF),
+                    )
+                  : null,
             ),
           ),
         ),

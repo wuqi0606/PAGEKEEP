@@ -5,9 +5,13 @@
 /// 亮暗主题下的自有「纸页」风格。
 library;
 
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter/services.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:bookmarkhub_android/ui/widgets/v2_common.dart';
+import 'package:bookmarkhub_android/ui/services/clipboard_image.dart';
 
 import 'package:bookmarkhub_android/domain/content/content_source.dart';
 import 'package:bookmarkhub_android/domain/content/content_document.dart';
@@ -16,6 +20,7 @@ import 'package:bookmarkhub_android/features/inbox/entry_detail_models.dart';
 import 'package:bookmarkhub_android/features/inbox/link_add_strings.dart';
 import 'package:bookmarkhub_android/domain/entries/entry.dart';
 import 'package:bookmarkhub_android/ui/theme/tokens.dart';
+import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
 import 'package:bookmarkhub_android/features/reader/xiaoheihe_reader_strings.dart';
 import 'package:bookmarkhub_android/features/reader/zhihu_reader_strings.dart';
 import 'package:bookmarkhub_android/ui/widgets/v2_icons.dart';
@@ -43,6 +48,8 @@ class _ReaderColors {
     required this.platformSoft,
     required this.quoteBg,
     required this.codeBg,
+    required this.danger,
+    required this.dangerSoft,
   });
 
   final Color page;
@@ -58,9 +65,12 @@ class _ReaderColors {
   final Color platformSoft;
   final Color quoteBg;
   final Color codeBg;
+  final Color danger;
+  final Color dangerSoft;
 
   static _ReaderColors of(BuildContext context, ReaderPlatform platform) {
     final bool dark = FluentTheme.of(context).brightness == Brightness.dark;
+    final V2Palette palette = V2Palette.of(context);
     final bool xhh = platform == ReaderPlatform.xiaoheihe;
     if (dark) {
       return _ReaderColors(
@@ -71,12 +81,14 @@ class _ReaderColors {
         line: const Color(0xFF2B2723),
         text: const Color(0xFFF2EEE8),
         muted: const Color(0xFF9A9388),
-        accent: const Color(0xFFFF9387),
-        accentSoft: const Color(0xFF3A1B17),
+        accent: palette.primary,
+        accentSoft: palette.primarySoft,
         platformAccent: xhh ? const Color(0xFFFFA07A) : const Color(0xFF77B7FF),
         platformSoft: xhh ? const Color(0xFF3A2118) : const Color(0xFF15263D),
         quoteBg: const Color(0xFF24201C),
         codeBg: const Color(0xFF26221E),
+        danger: palette.danger,
+        dangerSoft: palette.dangerSoft,
       );
     }
     return _ReaderColors(
@@ -87,12 +99,14 @@ class _ReaderColors {
       line: const Color(0xFFEFECE7),
       text: const Color(0xFF1E1B18),
       muted: const Color(0xFF868077),
-      accent: const Color(0xFFB42318),
-      accentSoft: const Color(0xFFFCEDEA),
+      accent: palette.primary,
+      accentSoft: palette.primarySoft,
       platformAccent: xhh ? const Color(0xFFD9552F) : const Color(0xFF1677FF),
       platformSoft: xhh ? const Color(0xFFFFF0E9) : const Color(0xFFEAF3FF),
       quoteBg: const Color(0xFFFAF8F4),
       codeBg: const Color(0xFFF5F2EC),
+      danger: palette.danger,
+      dangerSoft: palette.dangerSoft,
     );
   }
 }
@@ -350,6 +364,170 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
     _showMessage(toastTextCopied);
+  }
+
+  Future<Uint8List?> _fetchImageBytes(String url) async {
+    final Uri? uri = Uri.tryParse(url);
+    if (uri == null || !uri.hasScheme) return null;
+    final HttpClient client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 12);
+    try {
+      final HttpClientRequest request = await client.getUrl(uri);
+      final HttpClientResponse response = await request.close();
+      if (response.statusCode != 200) return null;
+      final BytesBuilder builder = BytesBuilder(copy: false);
+      await for (final List<int> chunk in response) {
+        builder.add(chunk);
+      }
+      return builder.takeBytes();
+    } catch (_) {
+      return null;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<void> _copyImage(String url) async {
+    final Uint8List? bytes = await _fetchImageBytes(url);
+    if (bytes == null) {
+      if (mounted) _showMessage(toastImageCopyFailed);
+      return;
+    }
+    final bool ok = await ClipboardImage.copyBytes(bytes);
+    if (!mounted) return;
+    _showMessage(ok ? toastImageCopied : toastImageCopyFailed);
+  }
+
+  Future<void> _copyImageLink(String url) async {
+    if (url.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: url));
+    if (!mounted) return;
+    _showMessage(toastImageLinkCopied);
+  }
+
+  Widget _buildTextContextMenu(
+    _ReaderColors rc,
+    SelectableRegionState state,
+  ) {
+    final List<_ReaderMenuItem> items = <_ReaderMenuItem>[];
+    ContextMenuButtonItem? copyItem;
+    ContextMenuButtonItem? selectAllItem;
+    for (final ContextMenuButtonItem item in state.contextMenuButtonItems) {
+      if (item.kind == ContextMenuButtonKind.copy) copyItem = item;
+      if (item.kind == ContextMenuButtonKind.selectAll) selectAllItem = item;
+    }
+    if (copyItem != null) {
+      items.add(
+        _ReaderMenuItem(
+          label: zhihuReaderCopySelected,
+          icon: V2Icons.copy,
+          onTap: () {
+            state.hideToolbar();
+            copyItem?.onPressed?.call();
+          },
+        ),
+      );
+    }
+    if (_hasBodyText) {
+      items.add(
+        _ReaderMenuItem(
+          label: zhihuReaderCopyTextTooltip,
+          icon: V2Icons.document,
+          onTap: () {
+            state.hideToolbar();
+            _copyBody();
+          },
+        ),
+      );
+    }
+    if (selectAllItem != null) {
+      items.add(
+        _ReaderMenuItem(
+          label: zhihuReaderSelectAll,
+          icon: V2Icons.checkMark,
+          onTap: () {
+            state.hideToolbar();
+            selectAllItem?.onPressed?.call();
+          },
+        ),
+      );
+    }
+    return _ReaderContextMenu(
+      anchor: state.contextMenuAnchors.primaryAnchor,
+      items: items,
+    );
+  }
+
+  void _showImageMenu(
+    BuildContext anchorContext,
+    Offset globalPosition,
+    ImageBlock block,
+  ) {
+    final OverlayState overlay = Overlay.of(anchorContext, rootOverlay: true);
+    late OverlayEntry entry;
+    void close() {
+      if (entry.mounted) entry.remove();
+    }
+
+    final List<_ReaderMenuItem> items = <_ReaderMenuItem>[
+      _ReaderMenuItem(
+        label: zhihuReaderCopyImage,
+        icon: V2Icons.imageCopy,
+        onTap: () {
+          close();
+          _copyImage(block.url);
+        },
+      ),
+      _ReaderMenuItem(
+        label: zhihuReaderCopyImageLink,
+        icon: V2Icons.link,
+        onTap: () {
+          close();
+          _copyImageLink(block.url);
+        },
+      ),
+    ];
+    entry = OverlayEntry(
+      builder: (BuildContext overlayContext) {
+        return LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            const double menuWidth = 176;
+            const double itemHeight = 34;
+            const double menuHeight = itemHeight * 2 + 10;
+            final double maxLeft = constraints.maxWidth - menuWidth - 8;
+            final double maxTop = constraints.maxHeight - menuHeight - 8;
+            final double left = globalPosition.dx
+                .clamp(8.0, maxLeft < 8.0 ? 8.0 : maxLeft)
+                .toDouble();
+            final double top = globalPosition.dy
+                .clamp(8.0, maxTop < 8.0 ? 8.0 : maxTop)
+                .toDouble();
+            return Stack(
+              children: <Widget>[
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onTap: close,
+                    onSecondaryTap: close,
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+                Positioned(
+                  left: left,
+                  top: top,
+                  child: _ReaderMenuSurface(
+                    width: menuWidth,
+                    items: items,
+                    onDismiss: close,
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    overlay.insert(entry);
   }
 
   void _showMessage(String message) {
@@ -621,6 +799,10 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
 
   Widget _buildReaderSheet(_ReaderColors rc) {
     final ContentDocument? doc = _doc;
+    final bool dark = FluentTheme.of(context).brightness == Brightness.dark;
+    final Color selectionColor = rc.accent.withValues(
+      alpha: dark ? 0.38 : 0.22,
+    );
     return Container(
       decoration: BoxDecoration(
         color: rc.sheet,
@@ -635,39 +817,46 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
         ],
       ),
       padding: const EdgeInsets.fromLTRB(28, 28, 28, 34),
-      child: SelectionArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            _buildReaderHeader(rc),
-            const SizedBox(height: AppSpacing.s4),
-            _buildStatusBanners(rc),
-            if (_loading && doc == null)
-              _buildLoading(rc)
-            else ...<Widget>[
-              if (doc != null && doc.blocks.isNotEmpty)
-                ..._renderBlocks(rc, doc.blocks)
-              else
-                _buildFallback(rc),
-              if (doc != null && doc.isSummaryOnly) ...<Widget>[
-                const SizedBox(height: AppSpacing.s3),
-                _buildInlineBanner(
-                  rc,
-                  zhihuReaderSummaryOnly,
-                  actionLabel: widget.contentSource == null
-                      ? null
-                      : zhihuReaderLoadFull,
-                  onAction: widget.contentSource == null
-                      ? null
-                      : () => _fetch(),
-                ),
-              ],
-              if (doc != null && !doc.metrics.isEmpty) ...<Widget>[
-                const SizedBox(height: AppSpacing.s5),
-                _buildMetrics(rc, doc.metrics),
+      child: DefaultSelectionStyle(
+        selectionColor: selectionColor,
+        cursorColor: rc.accent,
+        child: SelectionArea(
+          contextMenuBuilder:
+              (BuildContext menuContext, SelectableRegionState state) =>
+                  _buildTextContextMenu(rc, state),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              _buildReaderHeader(rc),
+              const SizedBox(height: AppSpacing.s4),
+              _buildStatusBanners(rc),
+              if (_loading && doc == null)
+                _buildLoading(rc)
+              else ...<Widget>[
+                if (doc != null && doc.blocks.isNotEmpty)
+                  ..._renderBlocks(rc, doc.blocks)
+                else
+                  _buildFallback(rc),
+                if (doc != null && doc.isSummaryOnly) ...<Widget>[
+                  const SizedBox(height: AppSpacing.s3),
+                  _buildInlineBanner(
+                    rc,
+                    zhihuReaderSummaryOnly,
+                    actionLabel: widget.contentSource == null
+                        ? null
+                        : zhihuReaderLoadFull,
+                    onAction: widget.contentSource == null
+                        ? null
+                        : () => _fetch(),
+                  ),
+                ],
+                if (doc != null && !doc.metrics.isEmpty) ...<Widget>[
+                  const SizedBox(height: AppSpacing.s5),
+                  _buildMetrics(rc, doc.metrics),
+                ],
               ],
             ],
-          ],
+          ),
         ),
       ),
     );

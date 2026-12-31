@@ -472,11 +472,17 @@ extension _ZhihuReaderContent on _ZhihuReaderPageState {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: <Widget>[
-        ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 520),
-            child: image,
+        GestureDetector(
+          key: ValueKey<String>('reader-image-${block.url}'),
+          behavior: HitTestBehavior.opaque,
+          onSecondaryTapDown: (TapDownDetails details) =>
+              _showImageMenu(context, details.globalPosition, block),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 520),
+              child: image,
+            ),
           ),
         ),
         if (block.caption != null && block.caption!.isNotEmpty) ...<Widget>[
@@ -535,6 +541,154 @@ extension _ZhihuReaderContent on _ZhihuReaderPageState {
               ],
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _ReaderMenuItem {
+  const _ReaderMenuItem({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+}
+
+/// 阅读页选区右键菜单：按锚点定位，外观与设置页浮层一致。
+class _ReaderContextMenu extends StatelessWidget {
+  const _ReaderContextMenu({required this.anchor, required this.items});
+
+  final Offset anchor;
+  final List<_ReaderMenuItem> items;
+
+  @override
+  Widget build(BuildContext context) {
+    const double screenPadding = 10;
+    final double paddingAbove =
+        MediaQuery.paddingOf(context).top + screenPadding;
+    final Offset localAdjustment = Offset(screenPadding, paddingAbove);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        screenPadding,
+        paddingAbove,
+        screenPadding,
+        screenPadding,
+      ),
+      child: CustomSingleChildLayout(
+        delegate: DesktopTextSelectionToolbarLayoutDelegate(
+          anchor: anchor - localAdjustment,
+        ),
+        child: _ReaderMenuSurface(items: items),
+      ),
+    );
+  }
+}
+
+/// 阅读页浮层菜单面板：图片右键与文字右键共用。
+class _ReaderMenuSurface extends StatelessWidget {
+  const _ReaderMenuSurface({
+    required this.items,
+    this.width = 176,
+    this.onDismiss,
+  });
+
+  final List<_ReaderMenuItem> items;
+  final double width;
+  final VoidCallback? onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final V2Palette p = V2Palette.of(context);
+    final Widget panel = Container(
+      width: width,
+      padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 4),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: p.border),
+        boxShadow: const <BoxShadow>[
+          BoxShadow(
+            color: Color(0x22000000),
+            blurRadius: 18,
+            offset: Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          for (final _ReaderMenuItem item in items)
+            _ReaderMenuTile(item: item),
+        ],
+      ),
+    );
+    if (onDismiss == null) return panel;
+    return Focus(
+      autofocus: true,
+      onKeyEvent: (FocusNode node, KeyEvent event) {
+        if (event is KeyDownEvent &&
+            event.logicalKey == LogicalKeyboardKey.escape) {
+          onDismiss!();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: panel,
+    );
+  }
+}
+
+class _ReaderMenuTile extends StatefulWidget {
+  const _ReaderMenuTile({required this.item});
+
+  final _ReaderMenuItem item;
+
+  @override
+  State<_ReaderMenuTile> createState() => _ReaderMenuTileState();
+}
+
+class _ReaderMenuTileState extends State<_ReaderMenuTile> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final V2Palette p = V2Palette.of(context);
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.item.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 100),
+          height: 34,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: _hover ? p.hover : p.hover.withValues(alpha: 0),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Row(
+            children: <Widget>[
+              Icon(widget.item.icon, size: 15, color: p.textSecondary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  widget.item.label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: p.text,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

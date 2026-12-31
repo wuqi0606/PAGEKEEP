@@ -7,10 +7,12 @@ import 'package:bookmarkhub_android/data/content/html_blocks.dart';
 import 'package:bookmarkhub_android/domain/platform/identity.dart';
 import 'package:bookmarkhub_android/data/content/zhihu_content.dart';
 import 'package:bookmarkhub_android/features/reader/zhihu_reader_page.dart';
+import 'package:bookmarkhub_android/features/reader/zhihu_reader_strings.dart';
 import 'package:bookmarkhub_android/features/inbox/entry_detail_models.dart';
 import 'package:bookmarkhub_android/core/http_transport.dart';
 import 'package:bookmarkhub_android/domain/entries/entry.dart';
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -410,6 +412,103 @@ void main() {
     expect(copied, contains('code line'));
     expect(copied, contains('· 列表项一'));
     expect(find.text('正文已复制'), findsOneWidget);
+  });
+
+  testWidgets('阅读页选区高亮使用浅色主题色，而不是默认深红', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      FluentApp(
+        theme: buildFluentLightTheme(),
+        home: ZhihuReaderPage(
+          entry: _zhihuEntry(),
+          contentSource: _FakeZhihuSource(fetched: _doc()),
+          embedded: true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final DefaultSelectionStyle style = tester.widget<DefaultSelectionStyle>(
+      find
+          .ancestor(
+            of: find.byType(SelectionArea),
+            matching: find.byType(DefaultSelectionStyle),
+          )
+          .first,
+    );
+    expect(
+      style.selectionColor,
+      V2Palette.light.primary.withValues(alpha: 0.22),
+    );
+    expect(style.cursorColor, V2Palette.light.primary);
+  });
+
+  testWidgets('阅读页图片右键菜单提供复制图片和复制图片地址', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final List<MethodCall> clipboardCalls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (MethodCall call) async {
+          if (call.method == 'Clipboard.setData') clipboardCalls.add(call);
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    const String imageUrl = 'https://pic.example.com/a.jpg';
+    const ContentDocument doc = ContentDocument(
+      platform: 'zhihu',
+      contentType: 'answer',
+      title: '带图片的回答',
+      blocks: <ContentBlock>[
+        ParagraphBlock(<ContentSpan>[ContentSpan(text: '正文段落')]),
+        ImageBlock(url: imageUrl, caption: '配图'),
+      ],
+    );
+
+    await tester.pumpWidget(
+      FluentApp(
+        theme: buildFluentLightTheme(),
+        home: ZhihuReaderPage(
+          entry: _zhihuEntry(),
+          contentSource: _FakeZhihuSource(fetched: doc),
+          embedded: true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final Finder image = find.byKey(
+      const ValueKey<String>('reader-image-$imageUrl'),
+    );
+    expect(image, findsOneWidget);
+    final TestGesture gesture = await tester.startGesture(
+      tester.getCenter(image),
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryButton,
+    );
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+
+    expect(find.text(zhihuReaderCopyImage), findsOneWidget);
+    expect(find.text(zhihuReaderCopyImageLink), findsOneWidget);
+    expect(find.text(zhihuReaderSelectAll), findsNothing);
+
+    await tester.tap(find.text(zhihuReaderCopyImageLink));
+    await tester.pumpAndSettle();
+    expect(clipboardCalls, isNotEmpty);
+    expect(
+      (clipboardCalls.last.arguments as Map<Object?, Object?>)['text'],
+      imageUrl,
+    );
+    expect(find.text(toastImageLinkCopied), findsOneWidget);
+    expect(find.text(zhihuReaderCopyImageLink), findsNothing);
   });
 
   testWidgets('阅读页不提供改标题入口', (WidgetTester tester) async {
