@@ -105,12 +105,15 @@ class XiaohongshuWebViewGateway implements XiaohongshuWebGateway {
               );
             }
             if (state == 'ok') {
-              return XiaohongshuWebAccount(
-                state: XiaohongshuWebState.ok,
-                userId: _nullIfEmpty(_text(data['userId'])),
-                displayName: _nullIfEmpty(_text(data['nickname'])),
-                avatarUrl: _normalizeImageUrl(_text(data['avatar'])),
-              );
+              final String? userId = _nullIfEmpty(_text(data['userId']));
+              if (userId != null) {
+                return XiaohongshuWebAccount(
+                  state: XiaohongshuWebState.ok,
+                  userId: userId,
+                  displayName: _nullIfEmpty(_text(data['nickname'])),
+                  avatarUrl: _normalizeImageUrl(_text(data['avatar'])),
+                );
+              }
             }
             if (state == 'notLoggedIn' && attempts >= 3) {
               return const XiaohongshuWebAccount.failed(
@@ -462,24 +465,15 @@ class XiaohongshuWebViewGateway implements XiaohongshuWebGateway {
     }
     var s = window.__INITIAL_STATE__ || {};
     var u = s.user || {};
-    var info = u.userInfo || u.user_info || u.user || {};
-    var loggedIn = u.loggedIn === true || !!(info.userId || info.user_id || info.id);
+    var info = u.userInfo || u.user_info || {};
     var userId = String(info.userId || info.user_id || info.id || '');
     var nickname = String(info.nickname || info.nickName || info.nick_name || info.name || '');
     var avatar = info.avatar || info.image || info.images || '';
     if (Array.isArray(avatar)) avatar = avatar[0] || '';
     if (avatar && typeof avatar === 'object') avatar = avatar.url || avatar.urlDefault || '';
-    if (!userId) {
-      var a = document.querySelector('a[href*="/user/profile/"]');
-      if (a) {
-        var m = String(a.getAttribute('href') || '').match(/\/user\/profile\/([0-9a-zA-Z]+)/);
-        if (m) userId = m[1];
-      }
-    }
-    if (!loggedIn && /\/login/.test(href)) {
-      return JSON.stringify({ state: 'notLoggedIn', href: href });
-    }
-    if (!loggedIn && !userId) {
+    // 只认页面自身的登录态与 userInfo，不能再从页面里的任意用户链接兜底，
+    // 否则未登录时会拿到推荐笔记作者的 userId，误判成已登录的陌生人。
+    if (/\/login/i.test(href) || u.loggedIn === false || !userId) {
       return JSON.stringify({ state: 'notLoggedIn', href: href });
     }
     return JSON.stringify({ state: 'ok', userId: userId, nickname: nickname, avatar: avatar, href: href });

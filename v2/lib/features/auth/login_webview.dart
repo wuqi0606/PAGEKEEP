@@ -33,6 +33,24 @@ const String loginWebDetectedText = '已检测到登录，正在返回…';
 /// 登录页关闭按钮提示。
 const String loginWebCloseText = '关闭';
 
+/// 小红书页面内登录态探针：只认页面自身的 user.loggedIn 与 userInfo.userId，
+/// 不从页面里的任意用户链接推断，避免游客态或推荐作者被误判为当前账号。
+const String _xiaohongshuPageLoginProbeScript = r'''
+(function () {
+  try {
+    var s = window.__INITIAL_STATE__ || {};
+    var u = s.user || {};
+    var info = u.userInfo || u.user_info || {};
+    var userId = String(info.userId || info.user_id || info.id || '');
+    var href = String(location.href || '');
+    if (/\/login/i.test(href) || u.loggedIn === false || !userId) return '0';
+    return '1';
+  } catch (e) {
+    return '0';
+  }
+})()
+''';
+
 /// 平台官方登录页地址。
 const Map<String, String> loginWebUrls = <String, String>{
   platformBilibili: 'https://passport.bilibili.com/login',
@@ -161,7 +179,9 @@ class _LoginWebViewPageState extends State<LoginWebViewPage> {
   bool _loading = true;
   bool _failed = false;
   bool _capturing = false;
+  bool _probing = false;
   int _reloadKey = 0;
+  InAppWebViewController? _controller;
 
   @override
   void initState() {
@@ -197,19 +217,45 @@ class _LoginWebViewPageState extends State<LoginWebViewPage> {
     return byName.values.toList();
   }
 
+  /// 小红书页面自身确认已登录：避免把登录页跳转中生成的游客 Cookie 误判成登录成功。
+  Future<bool> _isXiaohongshuPageLoggedIn() async {
+    if (widget.platform != platformXiaohongshu) return true;
+    final InAppWebViewController? controller = _controller;
+    if (controller == null) return false;
+    try {
+      final Object? result = await controller.evaluateJavascript(
+        source: _xiaohongshuPageLoginProbeScript,
+      );
+      final String text = '${result ?? ''}'
+          .replaceAll('"', '')
+          .trim()
+          .toLowerCase();
+      return text == '1' || text == 'true';
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _checkCookies() async {
-    if (_capturing || !mounted) return;
-    final List<Cookie> cookies = await _readCookies();
-    if (!mounted || _capturing) return;
-    if (!hasLoginAuthCookie(widget.platform, cookies)) return;
-    final String header = buildCookieHeader(cookies);
-    if (header.isEmpty) return;
-    _capturing = true;
-    _poll?.cancel();
-    if (mounted) setState(() {});
-    await clearLoginWebViewCookies();
-    if (!mounted) return;
-    Navigator.of(context).pop(header);
+    if (_capturing || _probing || !mounted) return;
+    _probing = true;
+    try {
+      final List<Cookie> cookies = await _readCookies();
+      if (!mounted || _capturing) return;
+      if (!hasLoginAuthCookie(widget.platform, cookies)) return;
+      final String header = buildCookieHeader(cookies);
+      if (header.isEmpty) return;
+      if (!await _isXiaohongshuPageLoggedIn()) return;
+      if (!mounted || _capturing) return;
+      _capturing = true;
+      _poll?.cancel();
+      if (mounted) setState(() {});
+      await clearLoginWebViewCookies();
+      if (!mounted) return;
+      Navigator.of(context).pop(header);
+    } finally {
+      _probing = false;
+    }
   }
 
   void _reload() {
@@ -265,6 +311,9 @@ class _LoginWebViewPageState extends State<LoginWebViewPage> {
                       javaScriptEnabled: true,
                       mediaPlaybackRequiresUserGesture: true,
                     ),
+                    onWebViewCreated: (InAppWebViewController controller) {
+                      _controller = controller;
+                    },
                     onLoadStart:
                         (InAppWebViewController controller, WebUri? uri) {
                           if (!mounted) return;
