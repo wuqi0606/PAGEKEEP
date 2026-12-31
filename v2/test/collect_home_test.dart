@@ -58,6 +58,30 @@ void main() {
     expect(find.text('默认路径条目'), findsOneWidget);
   });
 
+  testWidgets('外部刷新信号触发重新加载并更新列表', (WidgetTester tester) async {
+    int calls = 0;
+    final ValueNotifier<int> tick = ValueNotifier<int>(0);
+    addTearDown(tick.dispose);
+    await tester.pumpWidget(
+      FluentApp(
+        theme: buildFluentLightTheme(),
+        home: CollectHomePage(
+          refreshSignal: tick,
+          loadEntries: () async {
+            calls++;
+            return <FavEntry>[_entry('e$calls', '第 $calls 次同步')];
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('第 1 次同步'), findsOneWidget);
+
+    tick.value++;
+    await tester.pumpAndSettle();
+    expect(find.text('第 2 次同步'), findsOneWidget);
+  });
+
   testWidgets('加载中显示进度，完成后按简洁收藏流展示，缺字段有降级', (WidgetTester tester) async {
     final Completer<List<FavEntry>> completer = Completer<List<FavEntry>>();
     await _pump(tester, () => completer.future, settle: false);

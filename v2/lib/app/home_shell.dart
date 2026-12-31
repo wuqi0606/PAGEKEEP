@@ -73,6 +73,7 @@ class _HomePageState extends State<HomePage> {
   late final List<Widget> _pages;
   final GlobalKey _pagesKey = GlobalKey(debugLabel: 'home-pages');
   final ValueNotifier<int> _syncUnitsTick = ValueNotifier<int>(0);
+  final ValueNotifier<int> _inboxRefreshTick = ValueNotifier<int>(0);
   List<SavedPlatformAccount> _accounts = const <SavedPlatformAccount>[];
   late int _totalPlatforms;
 
@@ -91,6 +92,7 @@ class _HomePageState extends State<HomePage> {
         zhihuContentSource: c.zhihuContentSource,
         xiaoheiheContentSource: c.xiaoheiheContentSource,
         xiaohongshuContentSource: c.xiaohongshuContentSource,
+        refreshSignal: _inboxRefreshTick,
       ),
       SyncUnitsPage(
         repository: c.syncUnitRepository,
@@ -174,6 +176,8 @@ class _HomePageState extends State<HomePage> {
           onLoggedIn: () {
             Navigator.of(context).pop();
             _loadAccounts();
+            _syncUnitsTick.value++;
+            _inboxRefreshTick.value++;
           },
         ),
       ),
@@ -192,6 +196,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     _syncUnitsTick.dispose();
+    _inboxRefreshTick.dispose();
     super.dispose();
   }
 

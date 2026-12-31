@@ -522,7 +522,7 @@ class XiaohongshuWebViewGateway implements XiaohongshuWebGateway {
   static const String _favoriteCollectorScript = r'''
 (function () {
   if (window.__BH_XHS__) return;
-  var API_PREFIX = '/api/sns/web/v1/';
+  var API_PREFIX = '/api/sns/web/';
   var notesById = {};
   var order = [];
   var lastMeta = { hasMore: true };
@@ -575,6 +575,9 @@ class XiaohongshuWebViewGateway implements XiaohongshuWebGateway {
       if (json.success === false || (typeof json.code === 'number' && json.code !== 0 && json.code !== -100)) {
         return;
       }
+      if (d && typeof d === 'object' && d.data && typeof d.data === 'object' && !d.notes && !d.items && !d.note_list && !d.noteList && !d.list) {
+        d = d.data;
+      }
       if (d && typeof d === 'object') {
         if (typeof d.has_more === 'boolean') lastMeta.hasMore = d.has_more;
         else if (typeof d.hasMore === 'boolean') lastMeta.hasMore = d.hasMore;
@@ -594,7 +597,6 @@ class XiaohongshuWebViewGateway implements XiaohongshuWebGateway {
     try {
       var path = String(url || '').split('?')[0];
       if (path.indexOf(API_PREFIX) === -1) return;
-      if (path.indexOf('user_faved') === -1 && path.indexOf('user_posted') === -1 && path.indexOf('/feed') === -1) return;
       if (status && status >= 400) return;
       absorbJson(JSON.parse(bodyText));
     } catch (e) {}
@@ -715,8 +717,32 @@ class XiaohongshuWebViewGateway implements XiaohongshuWebGateway {
     return 'ok';
   }
 
+  function addFromNotesRef() {
+    try {
+      var notes = window.__INITIAL_STATE__ && window.__INITIAL_STATE__.user && window.__INITIAL_STATE__.user.notes;
+      if (!notes) return;
+      function feedValue(v, depth) {
+        if (!v || depth > 4) return;
+        if (Array.isArray(v)) {
+          for (var i = 0; i < v.length; i++) {
+            var it = v[i];
+            if (it && typeof it === 'object' && (it.note_card || it.noteCard || it.note_id || it.noteId)) addNote(it);
+            else feedValue(it, depth + 1);
+          }
+          return;
+        }
+        if (typeof v === 'object') {
+          if (v._rawValue) feedValue(v._rawValue, depth + 1);
+          if (v.value && v.value !== v) feedValue(v.value, depth + 1);
+        }
+      }
+      feedValue(notes, 0);
+    } catch (e) {}
+  }
+
   window.__BH_XHS__ = {
     extract: function () {
+      addFromNotesRef();
       addFromState();
       addFromDom();
       var notes = [];

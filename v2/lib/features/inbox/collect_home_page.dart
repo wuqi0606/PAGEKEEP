@@ -41,6 +41,7 @@ class CollectHomePage extends StatefulWidget {
     this.xiaoheiheContentSource,
     this.xiaohongshuContentSource,
     this.searchRequest,
+    this.refreshSignal,
   });
 
   /// 收藏箱数据加载器（由组合根注入：同步并读取库）。
@@ -66,6 +67,9 @@ class CollectHomePage extends StatefulWidget {
 
   /// 顶部导航搜索框下发的检索词。
   final ValueListenable<String>? searchRequest;
+
+  /// 外部触发的刷新信号（如新平台登录完成后重新同步收藏箱）。
+  final ValueListenable<int>? refreshSignal;
 
   @override
   State<CollectHomePage> createState() => _CollectHomePageState();
@@ -98,6 +102,7 @@ class _CollectHomePageState extends State<CollectHomePage> {
   void initState() {
     super.initState();
     widget.searchRequest?.addListener(_onExternalSearch);
+    widget.refreshSignal?.addListener(_onRefreshSignal);
     _reload();
   }
 
@@ -108,14 +113,24 @@ class _CollectHomePageState extends State<CollectHomePage> {
       oldWidget.searchRequest?.removeListener(_onExternalSearch);
       widget.searchRequest?.addListener(_onExternalSearch);
     }
+    if (oldWidget.refreshSignal != widget.refreshSignal) {
+      oldWidget.refreshSignal?.removeListener(_onRefreshSignal);
+      widget.refreshSignal?.addListener(_onRefreshSignal);
+    }
   }
 
   @override
   void dispose() {
     widget.searchRequest?.removeListener(_onExternalSearch);
+    widget.refreshSignal?.removeListener(_onRefreshSignal);
     _search.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  void _onRefreshSignal() {
+    if (!mounted || _loading) return;
+    unawaited(_reload());
   }
 
   void _onExternalSearch() {
