@@ -104,6 +104,9 @@ const String platformZhihuLabel = '知乎';
 /// `platform.xiaoheihe`：登录平台显示名。
 const String platformXiaoheiheLabel = '小黑盒';
 
+/// `platform.xiaohongshu`：登录平台显示名。
+const String platformXiaohongshuLabel = '小红书';
+
 /// `btn.paste_cookie_first`：未输入时的提示。
 const String btnPasteCookieFirst = '先粘贴 Cookie';
 

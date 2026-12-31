@@ -15,6 +15,7 @@ String? platformIdOf(SyncPlatform platform) {
     case SyncPlatform.xiaoheihe:
       return platformXiaoheihe;
     case SyncPlatform.xiaohongshu:
+      return platformXiaohongshu;
     case SyncPlatform.tieba:
       return null;
   }

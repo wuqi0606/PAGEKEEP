@@ -19,9 +19,11 @@ import 'package:bookmarkhub_android/features/inbox/detail_strings.dart';
 import 'package:bookmarkhub_android/features/inbox/entry_detail_models.dart';
 import 'package:bookmarkhub_android/features/inbox/link_add_strings.dart';
 import 'package:bookmarkhub_android/domain/entries/entry.dart';
+import 'package:bookmarkhub_android/domain/platform/platform.dart';
 import 'package:bookmarkhub_android/ui/theme/tokens.dart';
 import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
 import 'package:bookmarkhub_android/features/reader/xiaoheihe_reader_strings.dart';
+import 'package:bookmarkhub_android/features/reader/xiaohongshu_reader_strings.dart';
 import 'package:bookmarkhub_android/features/reader/zhihu_reader_strings.dart';
 import 'package:bookmarkhub_android/ui/widgets/v2_icons.dart';
 
@@ -29,7 +31,7 @@ part 'zhihu_reader_content.dart';
 part 'zhihu_reader_local_panel.dart';
 
 /// 阅读器平台类型：内容渲染共用一套纸页外壳，仅强调色与少数文案按平台区分。
-enum ReaderPlatform { zhihu, xiaoheihe }
+enum ReaderPlatform { zhihu, xiaoheihe, xiaohongshu }
 
 /// 本应用阅读器自有配色：暖纸面 + 墨色文字 + 青绿应用强调色，
 /// 平台强调色只用于平台内容区内的链接、互动数据与徽标。
@@ -72,6 +74,7 @@ class _ReaderColors {
     final bool dark = FluentTheme.of(context).brightness == Brightness.dark;
     final V2Palette palette = V2Palette.of(context);
     final bool xhh = platform == ReaderPlatform.xiaoheihe;
+    final bool xhs = platform == ReaderPlatform.xiaohongshu;
     if (dark) {
       return _ReaderColors(
         page: const Color(0xFF121110),
@@ -83,8 +86,12 @@ class _ReaderColors {
         muted: const Color(0xFF9A9388),
         accent: palette.primary,
         accentSoft: palette.primarySoft,
-        platformAccent: xhh ? const Color(0xFFFFA07A) : const Color(0xFF77B7FF),
-        platformSoft: xhh ? const Color(0xFF3A2118) : const Color(0xFF15263D),
+        platformAccent: xhs
+            ? const Color(0xFFFF6B81)
+            : (xhh ? const Color(0xFFFFA07A) : const Color(0xFF77B7FF)),
+        platformSoft: xhs
+            ? const Color(0xFF3A1A22)
+            : (xhh ? const Color(0xFF3A2118) : const Color(0xFF15263D)),
         quoteBg: const Color(0xFF24201C),
         codeBg: const Color(0xFF26221E),
         danger: palette.danger,
@@ -101,8 +108,12 @@ class _ReaderColors {
       muted: const Color(0xFF868077),
       accent: palette.primary,
       accentSoft: palette.primarySoft,
-      platformAccent: xhh ? const Color(0xFFD9552F) : const Color(0xFF1677FF),
-      platformSoft: xhh ? const Color(0xFFFFF0E9) : const Color(0xFFEAF3FF),
+      platformAccent: xhs
+          ? const Color(0xFFFF2442)
+          : (xhh ? const Color(0xFFD9552F) : const Color(0xFF1677FF)),
+      platformSoft: xhs
+          ? const Color(0xFFFFF0F2)
+          : (xhh ? const Color(0xFFFFF0E9) : const Color(0xFFEAF3FF)),
       quoteBg: const Color(0xFFFAF8F4),
       codeBg: const Color(0xFFF5F2EC),
       danger: palette.danger,
@@ -150,13 +161,15 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
 
   bool get _isXiaoheihe => widget.platform == ReaderPlatform.xiaoheihe;
 
+  bool get _isXiaohongshu => widget.platform == ReaderPlatform.xiaohongshu;
+
   String _identityOf(FavEntry value) => value.rowId.isNotEmpty
       ? 'row:${value.rowId}'
       : '${value.platformKey}:${value.id}';
 
   String get _itemId => entry.rowId.isNotEmpty
       ? entry.rowId
-      : '${_isXiaoheihe ? 'xiaoheihe' : 'zhihu'}:${entry.id}:favorite';
+      : '${_isXiaohongshu ? platformXiaohongshu : (_isXiaoheihe ? 'xiaoheihe' : 'zhihu')}:${entry.id}:favorite';
 
   String get _displayTitle {
     final String? docTitle = _doc?.title;
@@ -170,7 +183,9 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
     itemId: _itemId,
     nativeId: entry.id,
     contentType: entry.contentType.trim().isEmpty
-        ? (_isXiaoheihe ? 'link' : 'answer')
+        ? (_isXiaohongshu
+              ? 'note'
+              : (_isXiaoheihe ? 'link' : 'answer'))
         : entry.contentType.trim(),
     questionId: entry.questionId,
     sourceUrl: entry.url,
@@ -284,13 +299,17 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
     }
     switch (kind) {
       case ContentFailureKind.authRequired:
-        return _isXiaoheihe
-            ? xiaoheiheReaderLoginRequired
-            : zhihuReaderLoginRequired;
+        return _isXiaohongshu
+            ? xiaohongshuReaderLoginRequired
+            : (_isXiaoheihe
+                  ? xiaoheiheReaderLoginRequired
+                  : zhihuReaderLoginRequired);
       case ContentFailureKind.riskControl:
-        return _isXiaoheihe
-            ? xiaoheiheReaderRiskControl
-            : zhihuReaderRiskControl;
+        return _isXiaohongshu
+            ? xiaohongshuReaderRiskControl
+            : (_isXiaoheihe
+                  ? xiaoheiheReaderRiskControl
+                  : zhihuReaderRiskControl);
       case ContentFailureKind.network:
         return zhihuReaderNetworkError;
       case ContentFailureKind.empty:
@@ -536,6 +555,7 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
   }
 
   String get _typeLabel {
+    if (_isXiaohongshu) return xiaohongshuReaderNoteLabel;
     if (_isXiaoheihe) return xiaoheiheReaderPostLabel;
     final String type = _doc?.contentType ?? entry.contentType;
     switch (type) {
@@ -549,11 +569,13 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
     }
   }
 
-  String get _loadingText =>
-      _isXiaoheihe ? xiaoheiheReaderLoading : zhihuReaderLoading;
+  String get _loadingText => _isXiaohongshu
+      ? xiaohongshuReaderLoading
+      : (_isXiaoheihe ? xiaoheiheReaderLoading : zhihuReaderLoading);
 
-  String get _authorUnknownText =>
-      _isXiaoheihe ? xiaoheiheReaderAuthorUnknown : zhihuReaderAuthorUnknown;
+  String get _authorUnknownText => _isXiaohongshu
+      ? xiaohongshuReaderAuthorUnknown
+      : (_isXiaoheihe ? xiaoheiheReaderAuthorUnknown : zhihuReaderAuthorUnknown);
 
   @override
   Widget build(BuildContext context) {

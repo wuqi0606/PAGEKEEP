@@ -528,6 +528,7 @@ class SyncCoordinator {
   static const List<String> supportedPlatforms = <String>[
     platformBilibili,
     platformZhihu,
+    platformXiaohongshu,
     platformXiaoheihe,
   ];
 

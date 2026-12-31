@@ -39,6 +39,7 @@ class CollectHomePage extends StatefulWidget {
     this.searchEntries,
     this.zhihuContentSource,
     this.xiaoheiheContentSource,
+    this.xiaohongshuContentSource,
     this.searchRequest,
   });
 
@@ -59,6 +60,9 @@ class CollectHomePage extends StatefulWidget {
 
   /// 小黑盒正文内容源（按需抓取 + 离线缓存）；为空时小黑盒阅读页只显示摘要。
   final ContentSource? xiaoheiheContentSource;
+
+  /// 小红书正文内容源（按需抓取 + 离线缓存）；为空时小红书阅读页只显示摘要。
+  final ContentSource? xiaohongshuContentSource;
 
   /// 顶部导航搜索框下发的检索词。
   final ValueListenable<String>? searchRequest;
@@ -316,14 +320,20 @@ class _CollectHomePageState extends State<CollectHomePage> {
     final bool isZhihu = entry.platformKey == 'zhihu' || entry.platform == '知乎';
     final bool isXiaoheihe =
         entry.platformKey == 'xiaoheihe' || entry.platform == '小黑盒';
-    if (isZhihu || isXiaoheihe) {
+    final bool isXiaohongshu =
+        entry.platformKey == 'xiaohongshu' || entry.platform == '小红书';
+    if (isZhihu || isXiaoheihe || isXiaohongshu) {
       return ZhihuReaderPage(
         key: ValueKey<String>('zhihu-reader-$pageKey'),
         entry: entry,
-        platform: isXiaoheihe ? ReaderPlatform.xiaoheihe : ReaderPlatform.zhihu,
-        contentSource: isXiaoheihe
-            ? widget.xiaoheiheContentSource
-            : widget.zhihuContentSource,
+        platform: isXiaohongshu
+            ? ReaderPlatform.xiaohongshu
+            : (isXiaoheihe ? ReaderPlatform.xiaoheihe : ReaderPlatform.zhihu),
+        contentSource: isXiaohongshu
+            ? widget.xiaohongshuContentSource
+            : (isXiaoheihe
+                  ? widget.xiaoheiheContentSource
+                  : widget.zhihuContentSource),
         syncUnits: _detailSyncUnitsFor(entry),
       );
     }

@@ -203,7 +203,7 @@ void main() {
       find.byKey(const ValueKey<String>('account-jump-zhihu')),
       findsOneWidget,
     );
-    expect(find.text('1 / 3'), findsOneWidget);
+    expect(find.text('1 / 4'), findsOneWidget);
     expect(
       find.byKey(const ValueKey<String>('account-login-other')),
       findsOneWidget,
@@ -224,6 +224,7 @@ void main() {
         'bilibili': 'SESSDATA=x',
         'zhihu': 'z_c0=VALID',
         'xiaoheihe': 'heybox_id=123; user_pkey=TOKEN',
+        'xiaohongshu': 'web_session=abc; a1=def',
       }),
       transport: FakeTransport(const <(String, FakeResponse)>[]),
     );
@@ -232,7 +233,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey<String>('account-panel')), findsOneWidget);
-    expect(find.text('3 / 3'), findsOneWidget);
+    expect(find.text('4 / 4'), findsOneWidget);
     expect(
       find.byKey(const ValueKey<String>('account-row-bilibili')),
       findsOneWidget,
@@ -243,6 +244,10 @@ void main() {
     );
     expect(
       find.byKey(const ValueKey<String>('account-row-xiaoheihe')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('account-row-xiaohongshu')),
       findsOneWidget,
     );
     expect(

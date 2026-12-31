@@ -1,0 +1,825 @@
+/// 小红书无头 WebView 网关：在后台打开官方页面，复用页面登录态与签名能力。
+///
+/// 真实实现依赖 `flutter_inappwebview` 的 `HeadlessInAppWebView`（Windows 与
+/// Android 均有原生实现）。页面数据来源分两层：
+/// 1. 页面自身发出的收藏/详情接口响应（注入脚本 hook `fetch` / `XMLHttpRequest`）；
+/// 2. 页面渲染后的 DOM 卡片（首屏 SSR 与滚动加载都兜底）。
+library;
+
+import 'dart:async';
+import 'dart:collection';
+import 'dart:convert';
+
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+
+import 'package:bookmarkhub_android/domain/platform/xiaohongshu_web.dart';
+
+class XiaohongshuWebViewGateway implements XiaohongshuWebGateway {
+  XiaohongshuWebViewGateway({this.accountCacheTtl = const Duration(minutes: 5)});
+
+  final Duration accountCacheTtl;
+  final Map<String, _CachedAccount> _accountCache = <String, _CachedAccount>{};
+  Future<void> _tail = Future<void>.value();
+
+  Future<T> _locked<T>(Future<T> Function() action) async {
+    final Future<void> previous = _tail;
+    final Completer<void> gate = Completer<void>();
+    _tail = gate.future;
+    await previous;
+    try {
+      return await action();
+    } finally {
+      if (!gate.isCompleted) gate.complete();
+    }
+  }
+
+  @override
+  Future<XiaohongshuWebAccount> inspect(String cookie) async {
+    final _CachedAccount? cached = _accountCache[cookie];
+    if (cached != null &&
+        DateTime.now().difference(cached.at) < accountCacheTtl) {
+      return cached.account;
+    }
+    return _locked(() async {
+      final _CachedAccount? again = _accountCache[cookie];
+      if (again != null &&
+          DateTime.now().difference(again.at) < accountCacheTtl) {
+        return again.account;
+      }
+      final XiaohongshuWebAccount account = await _inspectUncached(cookie);
+      if (account.isOk) {
+        _accountCache[cookie] = _CachedAccount(account, DateTime.now());
+      }
+      return account;
+    });
+  }
+
+  @override
+  Future<XiaohongshuWebFavorites> fetchFavorites({
+    required String cookie,
+    required String userId,
+    String folderId = xiaohongshuFavFolderId,
+    int maxItems = 1000,
+  }) {
+    return _locked(() => _fetchFavoritesUncached(
+      cookie: cookie,
+      userId: userId,
+      maxItems: maxItems,
+    ));
+  }
+
+  @override
+  Future<XiaohongshuWebNoteResult> fetchNote({
+    required String cookie,
+    required String noteId,
+    required String url,
+  }) {
+    return _locked(() => _fetchNoteUncached(
+      cookie: cookie,
+      noteId: noteId,
+      url: url,
+    ));
+  }
+
+  Future<XiaohongshuWebAccount> _inspectUncached(String cookie) async {
+    return _withHeadless<XiaohongshuWebAccount>(
+      cookie: cookie,
+      url: 'https://www.xiaohongshu.com/explore',
+      scripts: const <UserScript>[],
+      run: (InAppWebViewController controller) async {
+        Map<String, dynamic>? last;
+        int attempts = 0;
+        final DateTime deadline = DateTime.now().add(const Duration(seconds: 12));
+        while (DateTime.now().isBefore(deadline)) {
+          attempts++;
+          final Map<String, dynamic>? data = await _evalJson(
+            controller,
+            _inspectScript,
+          );
+          if (data != null) {
+            last = data;
+            final String state = _text(data['state']);
+            if (state == 'risk') {
+              return const XiaohongshuWebAccount.failed(
+                XiaohongshuWebState.riskControl,
+              );
+            }
+            if (state == 'ok') {
+              return XiaohongshuWebAccount(
+                state: XiaohongshuWebState.ok,
+                userId: _nullIfEmpty(_text(data['userId'])),
+                displayName: _nullIfEmpty(_text(data['nickname'])),
+                avatarUrl: _normalizeImageUrl(_text(data['avatar'])),
+              );
+            }
+            if (state == 'notLoggedIn' && attempts >= 3) {
+              return const XiaohongshuWebAccount.failed(
+                XiaohongshuWebState.notLoggedIn,
+              );
+            }
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 450));
+        }
+        // 超时仍未读到登录态：页面能打开但状态未知，按网络失败处理，避免误判登录过期。
+        if (last != null && _text(last['state']) == 'notLoggedIn') {
+          return const XiaohongshuWebAccount.failed(
+            XiaohongshuWebState.notLoggedIn,
+          );
+        }
+        return const XiaohongshuWebAccount.failed(
+          XiaohongshuWebState.networkError,
+        );
+      },
+    );
+  }
+
+  Future<XiaohongshuWebFavorites> _fetchFavoritesUncached({
+    required String cookie,
+    required String userId,
+    required int maxItems,
+  }) async {
+    final String url =
+        'https://www.xiaohongshu.com/user/profile/$userId?tab=fav&subTab=note';
+    return _withHeadless<XiaohongshuWebFavorites>(
+      cookie: cookie,
+      url: url,
+      scripts: <UserScript>[
+        UserScript(
+          source: _favoriteCollectorScript,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+        ),
+      ],
+      run: (InAppWebViewController controller) async {
+        final Map<String, XiaohongshuWebNote> merged =
+            <String, XiaohongshuWebNote>{};
+        int stableRounds = 0;
+        int lastCount = 0;
+        const int maxRounds = 30;
+        for (int round = 0; round < maxRounds; round++) {
+          final Map<String, dynamic>? payload = await _evalJson(
+            controller,
+            _favoriteExtractScript,
+          );
+          if (payload != null) {
+            final String state = _text(payload['state']);
+            if (state == 'risk') {
+              return const XiaohongshuWebFavorites(
+                state: XiaohongshuWebState.riskControl,
+              );
+            }
+            if (state == 'notLoggedIn') {
+              return const XiaohongshuWebFavorites(
+                state: XiaohongshuWebState.notLoggedIn,
+              );
+            }
+            final Object? rawNotes = payload['notes'];
+            if (rawNotes is List) {
+              for (final Object? raw in rawNotes) {
+                if (raw is! Map) continue;
+                final XiaohongshuWebNote? note = _parseNote(
+                  Map<String, dynamic>.from(raw),
+                );
+                if (note == null) continue;
+                merged.putIfAbsent(note.noteId, () => note);
+                if (merged.length >= maxItems) break;
+              }
+            }
+          }
+          if (merged.length >= maxItems) {
+            return XiaohongshuWebFavorites(
+              state: XiaohongshuWebState.ok,
+              notes: merged.values.toList(growable: false),
+              truncated: true,
+            );
+          }
+          if (merged.length == lastCount) {
+            stableRounds++;
+          } else {
+            stableRounds = 0;
+          }
+          lastCount = merged.length;
+          await _evalJson(controller, _scrollScript);
+          await Future<void>.delayed(const Duration(milliseconds: 1500));
+          if (merged.isEmpty && round >= 4) break;
+          if (merged.isNotEmpty && stableRounds >= 2) break;
+        }
+        return XiaohongshuWebFavorites(
+          state: XiaohongshuWebState.ok,
+          notes: merged.values.toList(growable: false),
+        );
+      },
+    );
+  }
+
+  Future<XiaohongshuWebNoteResult> _fetchNoteUncached({
+    required String cookie,
+    required String noteId,
+    required String url,
+  }) async {
+    final String target = url.trim().isNotEmpty
+        ? url.trim()
+        : 'https://www.xiaohongshu.com/explore/$noteId';
+    return _withHeadless<XiaohongshuWebNoteResult>(
+      cookie: cookie,
+      url: target,
+      scripts: <UserScript>[
+        UserScript(
+          source: _favoriteCollectorScript,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+        ),
+      ],
+      run: (InAppWebViewController controller) async {
+        final DateTime deadline = DateTime.now().add(const Duration(seconds: 14));
+        while (DateTime.now().isBefore(deadline)) {
+          final Map<String, dynamic>? data = await _evalJson(
+            controller,
+            _noteDetailScript,
+          );
+          if (data != null) {
+            final String state = _text(data['state']);
+            if (state == 'risk') {
+              return const XiaohongshuWebNoteResult(
+                state: XiaohongshuWebState.riskControl,
+              );
+            }
+            if (state == 'notLoggedIn') {
+              return const XiaohongshuWebNoteResult(
+                state: XiaohongshuWebState.notLoggedIn,
+              );
+            }
+            final XiaohongshuWebNoteDetail? detail = _parseDetail(data, noteId, target);
+            if (detail != null) {
+              return XiaohongshuWebNoteResult(
+                state: XiaohongshuWebState.ok,
+                detail: detail,
+              );
+            }
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+        }
+        return const XiaohongshuWebNoteResult(
+          state: XiaohongshuWebState.ok,
+        );
+      },
+    );
+  }
+
+  XiaohongshuWebNote? _parseNote(Map<String, dynamic> raw) {
+    final String noteId = _text(raw['noteId']).trim();
+    if (noteId.isEmpty) return null;
+    final int? ms = _asInt(raw['collectedAtMs']);
+    return XiaohongshuWebNote(
+      noteId: noteId,
+      title: _text(raw['title']).trim(),
+      coverUrl: _nullIfEmpty(_normalizeImageUrl(_text(raw['coverUrl']))),
+      authorName: _nullIfEmpty(_text(raw['authorName'])),
+      authorId: _nullIfEmpty(_text(raw['authorId'])),
+      summary: _nullIfEmpty(_text(raw['summary'])),
+      collectedAtMs: ms != null && ms > 0 ? ms : null,
+    );
+  }
+
+  XiaohongshuWebNoteDetail? _parseDetail(
+    Map<String, dynamic> data,
+    String noteId,
+    String fallbackUrl,
+  ) {
+    final String title = _text(data['title']).trim();
+    final String desc = _text(data['desc']).trim();
+    final List<String> images = <String>[];
+    final Object? rawImages = data['images'];
+    if (rawImages is List) {
+      for (final Object? raw in rawImages) {
+        final String url = _normalizeImageUrl(_text(raw));
+        if (url.isNotEmpty && !images.contains(url)) images.add(url);
+      }
+    }
+    if (title.isEmpty && desc.isEmpty && images.isEmpty) return null;
+    return XiaohongshuWebNoteDetail(
+      noteId: noteId,
+      title: title,
+      authorName: _nullIfEmpty(_text(data['authorName'])),
+      authorAvatarUrl: _nullIfEmpty(
+        _normalizeImageUrl(_text(data['authorAvatar'])),
+      ),
+      desc: desc,
+      images: images,
+      likes: _nullIfEmpty(_text(data['likes'])),
+      collects: _nullIfEmpty(_text(data['collects'])),
+      comments: _nullIfEmpty(_text(data['comments'])),
+      publishedAt: _nullIfEmpty(_text(data['publishedAt'])),
+      sourceUrl: _text(data['href']).isNotEmpty
+          ? _text(data['href'])
+          : fallbackUrl,
+    );
+  }
+
+  Future<T> _withHeadless<T>({
+    required String cookie,
+    required String url,
+    required List<UserScript> scripts,
+    required Future<T> Function(InAppWebViewController controller) run,
+  }) async {
+    await _injectCookies(cookie);
+    final Completer<void> loadCompleter = Completer<void>();
+    InAppWebViewController? controller;
+    HeadlessInAppWebView? headless;
+    try {
+      headless = HeadlessInAppWebView(
+        initialUrlRequest: URLRequest(url: WebUri(url)),
+        initialSettings: InAppWebViewSettings(
+          javaScriptEnabled: true,
+          transparentBackground: true,
+          supportZoom: false,
+          disableContextMenu: true,
+          mediaPlaybackRequiresUserGesture: false,
+        ),
+        initialUserScripts: scripts.isEmpty
+            ? null
+            : UnmodifiableListView<UserScript>(scripts),
+        onWebViewCreated: (InAppWebViewController value) {
+          controller = value;
+        },
+        onLoadStop: (InAppWebViewController _, WebUri? __) {
+          if (!loadCompleter.isCompleted) loadCompleter.complete();
+        },
+        onReceivedError:
+            (
+              InAppWebViewController _,
+              WebResourceRequest request,
+              WebResourceError error,
+            ) {
+              if (request.isForMainFrame == true &&
+                  !loadCompleter.isCompleted) {
+                loadCompleter.completeError(error);
+              }
+            },
+      );
+      await headless.run();
+      await loadCompleter.future.timeout(const Duration(seconds: 20));
+      final InAppWebViewController? active =
+          controller ?? headless.webViewController;
+      if (active == null) {
+        throw StateError('小红书无头 WebView 未能创建');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+      return await run(active);
+    } finally {
+      try {
+        await headless?.dispose();
+      } catch (_) {}
+      await _clearCookies();
+    }
+  }
+
+  Future<void> _injectCookies(String cookie) async {
+    await _clearCookies();
+    final CookieManager manager = CookieManager.instance();
+    for (final String part in cookie.split(';')) {
+      final String trimmed = part.trim();
+      if (trimmed.isEmpty) continue;
+      final int eq = trimmed.indexOf('=');
+      if (eq <= 0) continue;
+      final String name = trimmed.substring(0, eq).trim();
+      final String value = trimmed.substring(eq + 1).trim();
+      if (name.isEmpty || value.isEmpty) continue;
+      try {
+        await manager.setCookie(
+          url: WebUri('https://www.xiaohongshu.com'),
+          name: name,
+          value: value,
+          domain: '.xiaohongshu.com',
+          path: '/',
+        );
+      } catch (_) {
+        // 单个 Cookie 设置失败不阻断其余字段。
+      }
+    }
+  }
+
+  Future<void> _clearCookies() async {
+    try {
+      final CookieManager manager = CookieManager.instance();
+      for (final String host in const <String>[
+        'https://www.xiaohongshu.com',
+        'https://edith.xiaohongshu.com',
+      ]) {
+        try {
+          await manager.deleteCookies(
+            url: WebUri(host),
+            domain: '.xiaohongshu.com',
+            path: '/',
+          );
+        } catch (_) {}
+      }
+    } catch (_) {}
+  }
+
+  Future<Map<String, dynamic>?> _evalJson(
+    InAppWebViewController controller,
+    String source,
+  ) async {
+    try {
+      final Object? result = await controller.evaluateJavascript(source: source);
+      if (result is Map) return Map<String, dynamic>.from(result);
+      if (result is String && result.trim().isNotEmpty) {
+        final Object? decoded = jsonDecode(result);
+        if (decoded is Map) return Map<String, dynamic>.from(decoded);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  static String _text(Object? value) => value == null ? '' : '$value';
+
+  static String? _nullIfEmpty(String? value) {
+    final String text = (value ?? '').trim();
+    return text.isEmpty ? null : text;
+  }
+
+  static int? _asInt(Object? value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value.trim());
+    return null;
+  }
+
+  static String _normalizeImageUrl(String raw) {
+    String url = raw.trim();
+    if (url.isEmpty || url.startsWith('data:')) return '';
+    if (url.startsWith('//')) url = 'https:$url';
+    if (!url.startsWith('http')) return '';
+    return url;
+  }
+
+  static const String _inspectScript = r'''
+(function () {
+  try {
+    var href = String(location.href || '');
+    var title = String(document.title || '');
+    if (/\/404\/sec_|\/captcha|web-login\/captcha/i.test(href) || /安全验证|验证码/.test(title)) {
+      return JSON.stringify({ state: 'risk' });
+    }
+    var s = window.__INITIAL_STATE__ || {};
+    var u = s.user || {};
+    var info = u.userInfo || u.user_info || u.user || {};
+    var loggedIn = u.loggedIn === true || !!(info.userId || info.user_id || info.id);
+    var userId = String(info.userId || info.user_id || info.id || '');
+    var nickname = String(info.nickname || info.nickName || info.nick_name || info.name || '');
+    var avatar = info.avatar || info.image || info.images || '';
+    if (Array.isArray(avatar)) avatar = avatar[0] || '';
+    if (avatar && typeof avatar === 'object') avatar = avatar.url || avatar.urlDefault || '';
+    if (!userId) {
+      var a = document.querySelector('a[href*="/user/profile/"]');
+      if (a) {
+        var m = String(a.getAttribute('href') || '').match(/\/user\/profile\/([0-9a-zA-Z]+)/);
+        if (m) userId = m[1];
+      }
+    }
+    if (!loggedIn && /\/login/.test(href)) {
+      return JSON.stringify({ state: 'notLoggedIn', href: href });
+    }
+    if (!loggedIn && !userId) {
+      return JSON.stringify({ state: 'notLoggedIn', href: href });
+    }
+    return JSON.stringify({ state: 'ok', userId: userId, nickname: nickname, avatar: avatar, href: href });
+  } catch (e) {
+    return JSON.stringify({ state: 'error', error: String(e) });
+  }
+})()
+''';
+
+  static const String _scrollScript = r'''
+(function () {
+  try {
+    var doc = document.documentElement;
+    var body = document.body;
+    var h = Math.max(doc ? doc.scrollHeight : 0, body ? body.scrollHeight : 0, 0);
+    window.scrollTo(0, h);
+    var nodes = document.querySelectorAll('#userPostedFeeds, .feeds-container, .feeds-page, .note-scroller, .scroll-container, [class*="feeds"]');
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (el && el.scrollHeight > el.clientHeight + 40) el.scrollTop = el.scrollHeight;
+    }
+    window.dispatchEvent(new Event('scroll'));
+    document.dispatchEvent(new Event('scroll'));
+    return JSON.stringify({ ok: true, h: h });
+  } catch (e) { return JSON.stringify({ ok: false }); }
+})()
+''';
+
+  static const String _favoriteCollectorScript = r'''
+(function () {
+  if (window.__BH_XHS__) return;
+  var API_PREFIX = '/api/sns/web/v1/';
+  var notesById = {};
+  var order = [];
+  var lastMeta = { hasMore: true };
+
+  function text(v) { return v == null ? '' : String(v).trim(); }
+
+  function addNote(raw) {
+    try {
+      if (!raw || typeof raw !== 'object') return;
+      var n = raw.note_card || raw.noteCard || raw.note || raw;
+      var id = text(raw.note_id || raw.noteId || raw.id || n.note_id || n.noteId || n.id);
+      if (!id) return;
+      var title = text(n.display_title || n.displayTitle || n.title || n.desc || raw.title || raw.desc);
+      var summary = text(n.desc || n.description || raw.desc || raw.description || '');
+      var cover = '';
+      var c = n.cover || raw.cover;
+      if (typeof c === 'string') cover = c;
+      else if (c && typeof c === 'object') cover = text(c.urlDefault || c.url_default || c.url || c.urlPre || c.url_pre);
+      if (!cover && Array.isArray(n.image_list) && n.image_list[0]) {
+        cover = text(n.image_list[0].urlDefault || n.image_list[0].url_default || n.image_list[0].url);
+      }
+      if (!cover) cover = text(n.cover_url || raw.cover_url || raw.image || '');
+      var u = n.user || raw.user || raw.author || {};
+      if (typeof u !== 'object') u = {};
+      var author = text(u.nickname || u.nickName || u.nick_name || u.name || raw.author_name || raw.authorName || (typeof raw.author === 'string' ? raw.author : ''));
+      var authorId = text(u.userId || u.user_id || u.id || raw.author_id || raw.authorId || '');
+      var ms = n.time || raw.time || n.timestamp || raw.timestamp || null;
+      if (typeof ms === 'string') {
+        var parsed = parseInt(ms, 10);
+        ms = isNaN(parsed) ? null : parsed;
+      }
+      var note = {
+        noteId: id,
+        title: title,
+        summary: summary,
+        coverUrl: cover,
+        authorName: author,
+        authorId: authorId,
+        collectedAtMs: typeof ms === 'number' ? ms : null
+      };
+      if (!notesById[id]) order.push(id);
+      notesById[id] = note;
+    } catch (e) {}
+  }
+
+  function absorbJson(json) {
+    try {
+      if (!json || typeof json !== 'object') return;
+      var d = json.data || json;
+      if (json.success === false || (typeof json.code === 'number' && json.code !== 0 && json.code !== -100)) {
+        return;
+      }
+      if (d && typeof d === 'object') {
+        if (typeof d.has_more === 'boolean') lastMeta.hasMore = d.has_more;
+        else if (typeof d.hasMore === 'boolean') lastMeta.hasMore = d.hasMore;
+      }
+      var arr = d && (d.items || d.notes || d.note_list || d.noteList || d.list) || [];
+      if (!Array.isArray(arr)) arr = [];
+      for (var i = 0; i < arr.length; i++) {
+        var it = arr[i];
+        if (it && typeof it === 'object' && (it.note_card || it.noteCard || it.type === 'note' || it.note_id || it.noteId)) {
+          addNote(it);
+        }
+      }
+    } catch (e) {}
+  }
+
+  function record(url, status, bodyText) {
+    try {
+      var path = String(url || '').split('?')[0];
+      if (path.indexOf(API_PREFIX) === -1) return;
+      if (path.indexOf('user_faved') === -1 && path.indexOf('user_posted') === -1 && path.indexOf('/feed') === -1) return;
+      if (status && status >= 400) return;
+      absorbJson(JSON.parse(bodyText));
+    } catch (e) {}
+  }
+
+  var XHR = window.XMLHttpRequest;
+  if (XHR && XHR.prototype) {
+    var rawOpen = XHR.prototype.open;
+    var rawSend = XHR.prototype.send;
+    XHR.prototype.open = function (method, url) {
+      this.__bh = { method: method, url: String(url) };
+      return rawOpen.apply(this, arguments);
+    };
+    XHR.prototype.send = function () {
+      var self = this;
+      var info = this.__bh;
+      if (info) {
+        this.addEventListener('loadend', function () {
+          var body = '';
+          try { body = self.responseText || ''; } catch (e) {}
+          record(self.responseURL || info.url, self.status, body);
+        });
+      }
+      return rawSend.apply(this, arguments);
+    };
+  }
+
+  var rawFetch = window.fetch;
+  if (typeof rawFetch === 'function') {
+    window.fetch = function (input, init) {
+      var url = typeof input === 'string' ? input : (input && input.url) || '';
+      var method = (init && init.method) || (input && input.method) || 'GET';
+      var p = rawFetch.apply(this, arguments);
+      try {
+        p.then(function (res) {
+          res.clone().text().then(function (text) {
+            record(res.url || url, res.status, text);
+          }).catch(function () {});
+        }).catch(function () {});
+      } catch (e) {}
+      return p;
+    };
+  }
+
+  function clearText(v) {
+    return String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+  }
+
+  function addFromDom() {
+    var nodes = document.querySelectorAll('#userPostedFeeds section.note-item, .feeds-container section.note-item, section.note-item, .note-item');
+    if (!nodes.length) nodes = document.querySelectorAll('a[href*="/explore/"]');
+    for (var i = 0; i < nodes.length; i++) {
+      var node = nodes[i];
+      var a = node.matches && node.matches('a[href*="/explore/"]') ? node : node.querySelector('a[href*="/explore/"]');
+      if (!a) a = node;
+      var href = a.getAttribute ? (a.getAttribute('href') || '') : '';
+      var m = href.match(/\/explore\/([0-9a-zA-Z]+)/) || href.match(/\/discovery\/item\/([0-9a-zA-Z]+)/) || href.match(/\/([0-9a-f]{24})(?:[\/?#]|$)/);
+      if (!m) continue;
+      var id = m[1];
+      if (notesById[id]) continue;
+      var root = (node.closest && node.closest('section.note-item, .note-item')) || node;
+      var titleEl = root.querySelector('.footer .title span, .footer .title, .title span, .title');
+      var title = clearText(titleEl && titleEl.textContent);
+      if (!title) {
+        var img0 = root.querySelector('img');
+        if (img0) title = clearText(img0.getAttribute('alt'));
+      }
+      var img = root.querySelector('img');
+      var cover = '';
+      if (img) cover = img.currentSrc || img.src || img.getAttribute('data-src') || '';
+      var authorEl = root.querySelector('.author .name, .author-wrapper .name, .author, .username, .name');
+      var author = clearText(authorEl && authorEl.textContent);
+      author = author.replace(/^作者\s*[:：]?\s*/, '');
+      if (author.length > 40) author = author.slice(0, 40);
+      addNote({
+        note_id: id,
+        note_card: {
+          display_title: title,
+          cover: cover,
+          desc: title,
+          user: { nickname: author }
+        }
+      });
+    }
+  }
+
+  function addFromState() {
+    try {
+      var s = window.__INITIAL_STATE__;
+      if (!s || typeof s !== 'object') return;
+      function walk(obj, depth) {
+        if (!obj || typeof obj !== 'object' || depth > 7) return;
+        if (Array.isArray(obj)) {
+          for (var i = 0; i < obj.length; i++) {
+            var it = obj[i];
+            if (it && typeof it === 'object' && (it.note_card || it.noteCard || it.note_id || it.noteId)) addNote(it);
+            else walk(it, depth + 1);
+          }
+          return;
+        }
+        for (var k in obj) {
+          if (k === 'comments' || k === 'images' || k === 'imageList' || k === 'interactInfo') continue;
+          var v = obj[k];
+          if (v && typeof v === 'object') walk(v, depth + 1);
+        }
+      }
+      walk(s.user, 0);
+      walk(s.note, 0);
+      walk(s.userPageData, 0);
+    } catch (e) {}
+  }
+
+  function pageState() {
+    var href = String(location.href || '');
+    var title = String(document.title || '');
+    if (/\/404\/sec_|\/captcha|web-login\/captcha/i.test(href) || /安全验证|验证码/.test(title)) return 'risk';
+    if (/\/login/i.test(href) && !document.querySelector('#userPostedFeeds, section.note-item')) return 'notLoggedIn';
+    return 'ok';
+  }
+
+  window.__BH_XHS__ = {
+    extract: function () {
+      addFromState();
+      addFromDom();
+      var notes = [];
+      for (var i = 0; i < order.length; i++) {
+        var n = notesById[order[i]];
+        if (n) notes.push(n);
+      }
+      return { state: pageState(), notes: notes, href: String(location.href || ''), hasMore: lastMeta.hasMore };
+    }
+  };
+})()
+''';
+
+  static const String _favoriteExtractScript = r'''
+(function () {
+  try {
+    if (!window.__BH_XHS__) return JSON.stringify({ state: 'ok', notes: [] });
+    return JSON.stringify(window.__BH_XHS__.extract());
+  } catch (e) {
+    return JSON.stringify({ state: 'error', notes: [] });
+  }
+})()
+''';
+
+  static const String _noteDetailScript = r'''
+(function () {
+  try {
+    var href = String(location.href || '');
+    var titleTag = String(document.title || '');
+    if (/\/404\/sec_|\/captcha|web-login\/captcha/i.test(href) || /安全验证|验证码/.test(titleTag)) {
+      return JSON.stringify({ state: 'risk' });
+    }
+    if (/\/login/i.test(href) && !document.querySelector('#detail-title, .note-content, .note-text, #detail-desc')) {
+      return JSON.stringify({ state: 'notLoggedIn' });
+    }
+    function pick(selectors) {
+      for (var i = 0; i < selectors.length; i++) {
+        var el = document.querySelector(selectors[i]);
+        if (el) {
+          var t = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+          if (t) return t;
+        }
+      }
+      return '';
+    }
+    function meta(prop) {
+      var el = document.querySelector('meta[property="' + prop + '"], meta[name="' + prop + '"]');
+      return el ? String(el.getAttribute('content') || '').trim() : '';
+    }
+    var title = pick(['#detail-title', '.note-content .title', '.note-content #detail-title', '.note-header .title', 'h1']);
+    if (!title) {
+      title = meta('og:title').replace(/\s*[-–—]\s*小红书.*$/, '');
+    }
+    var desc = pick(['#detail-desc .note-text', '#detail-desc', '.note-text', '.note-content .desc', '.desc', '.note-detail .content']);
+    if (!desc) desc = meta('og:description');
+    var imageSelectors = [
+      '.swiper-slide img',
+      '.note-slider img',
+      '.swiper-wrapper img',
+      '.image-container img',
+      '.note-content img',
+      '.media-container img'
+    ];
+    var images = [];
+    for (var si = 0; si < imageSelectors.length; si++) {
+      var imgs = document.querySelectorAll(imageSelectors[si]);
+      for (var i = 0; i < imgs.length; i++) {
+        var im = imgs[i];
+        var src = String(im.currentSrc || im.src || im.getAttribute('data-src') || '');
+        if (!src || src.indexOf('data:') === 0) continue;
+        if (src.indexOf('//') === 0) src = 'https:' + src;
+        if (src.indexOf('http') !== 0) continue;
+        if (images.indexOf(src) === -1) images.push(src);
+      }
+      if (images.length) break;
+    }
+    if (!images.length) {
+      var og = meta('og:image');
+      if (og) images.push(og);
+    }
+    var author = pick(['.author-container .name', '.author-wrapper .name', '.author-container .username', '.author-wrapper .username', '.author .name', '.username']);
+    var avatar = '';
+    var avatarEl = document.querySelector('.author-container img, .author-wrapper img, .author-info img, .avatar img');
+    if (avatarEl) avatar = String(avatarEl.currentSrc || avatarEl.src || '');
+    var likes = pick(['.like-wrapper .count', '.engage-bar .like .count', '.interact-container .like .count', '[class*="like"] [class*="count"]']);
+    var collects = pick(['.collect-wrapper .count', '.engage-bar .collect .count', '.interact-container .collect .count', '[class*="collect"] [class*="count"]']);
+    var comments = pick(['.chat-wrapper .count', '.engage-bar .chat .count', '.interact-container .chat .count', '[class*="comment"] [class*="count"]']);
+    var published = pick(['.date', '.bottom-container .date', '.note-date', '.publish-time']);
+    if (!title && !desc && !images.length) {
+      return JSON.stringify({ state: 'ok' });
+    }
+    return JSON.stringify({
+      state: 'ok',
+      title: title,
+      desc: desc,
+      images: images,
+      authorName: author,
+      authorAvatar: avatar,
+      likes: likes.replace(/[^\d.万亿wWkK+]/g, ''),
+      collects: collects.replace(/[^\d.万亿wWkK+]/g, ''),
+      comments: comments.replace(/[^\d.万亿wWkK+]/g, ''),
+      publishedAt: published,
+      href: href
+    });
+  } catch (e) {
+    return JSON.stringify({ state: 'error' });
+  }
+})()
+''';
+}
+
+class _CachedAccount {
+  const _CachedAccount(this.account, this.at);
+
+  final XiaohongshuWebAccount account;
+  final DateTime at;
+}

@@ -23,6 +23,7 @@ String v2PlatformLabelOf(String id) => switch (id) {
   platformBilibili => platformBilibiliLabel,
   platformZhihu => platformZhihuLabel,
   platformXiaoheihe => platformXiaoheiheLabel,
+  platformXiaohongshu => platformXiaohongshuLabel,
   _ => id,
 };
 

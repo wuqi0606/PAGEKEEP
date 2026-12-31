@@ -165,6 +165,9 @@ class AccountSession {
       }
     }
     if (platform == platformZhihu) return 'https://www.zhihu.com/';
+    if (platform == platformXiaohongshu) {
+      return 'https://www.xiaohongshu.com/';
+    }
     return null;
   }
 

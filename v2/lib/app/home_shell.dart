@@ -90,6 +90,7 @@ class _HomePageState extends State<HomePage> {
         searchEntries: c.searchEntries,
         zhihuContentSource: c.zhihuContentSource,
         xiaoheiheContentSource: c.xiaoheiheContentSource,
+        xiaohongshuContentSource: c.xiaohongshuContentSource,
       ),
       SyncUnitsPage(
         repository: c.syncUnitRepository,

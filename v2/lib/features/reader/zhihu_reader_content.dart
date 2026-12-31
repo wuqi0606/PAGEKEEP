@@ -131,7 +131,7 @@ extension _ZhihuReaderContent on _ZhihuReaderPageState {
 
   Widget _buildAvatar(_ReaderColors rc, String name, String avatarUrl) {
     final String initial = name.trim().isEmpty
-        ? (_isXiaoheihe ? '黑' : '知')
+        ? (_isXiaohongshu ? '红' : (_isXiaoheihe ? '黑' : '知'))
         : name.trim().substring(0, 1);
     final Widget fallback = Container(
       width: 40,

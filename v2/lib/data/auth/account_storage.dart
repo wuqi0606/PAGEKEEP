@@ -89,6 +89,7 @@ class AccountStorage implements AccountSessionStore, AccountProfileStore {
     await clearCookie(platformBilibili);
     await clearCookie(platformZhihu);
     await clearCookie(platformXiaoheihe);
+    await clearCookie(platformXiaohongshu);
   }
 
   /// 读某平台的显示名。

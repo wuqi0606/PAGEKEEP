@@ -539,10 +539,11 @@ void main() {
           .loggedInAdapters();
       expect(adapters, hasLength(1));
       expect(adapters.single.platform, platformBilibili);
-      // 两个平台都问过，但只有 B 站有 Cookie。
+      // 四个平台都问过，但只有 B 站有 Cookie。
       expect(credentials.readPlatforms, <String>[
         platformBilibili,
         platformZhihu,
+        platformXiaohongshu,
         platformXiaoheihe,
       ]);
 

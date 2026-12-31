@@ -90,7 +90,7 @@ void main() {
     test('逐平台档位写死：可用 / 需真机 / 需适配 / 不可行', () {
       expect(SyncPlatform.bilibili.tier, PlatformTier.available);
       expect(SyncPlatform.zhihu.tier, PlatformTier.available);
-      expect(SyncPlatform.xiaohongshu.tier, PlatformTier.needDevice);
+      expect(SyncPlatform.xiaohongshu.tier, PlatformTier.available);
       expect(SyncPlatform.xiaoheihe.tier, PlatformTier.available);
       expect(SyncPlatform.tieba.tier, PlatformTier.unavailable);
     });
@@ -98,7 +98,7 @@ void main() {
     test('只有「可用」档能勾选（#195 §4.1）', () {
       expect(SyncPlatform.bilibili.selectable, isTrue);
       expect(SyncPlatform.zhihu.selectable, isTrue);
-      expect(SyncPlatform.xiaohongshu.selectable, isFalse);
+      expect(SyncPlatform.xiaohongshu.selectable, isTrue);
       expect(SyncPlatform.xiaoheihe.selectable, isTrue);
       expect(SyncPlatform.tieba.selectable, isFalse);
     });
@@ -109,35 +109,21 @@ void main() {
     });
 
     test('角标与说明卡文案按 #206 登记的 key 取', () {
-      expect(SyncPlatform.xiaohongshu.tierBadge, '需应用内登录');
+      expect(SyncPlatform.xiaohongshu.tierBadge, '');
       expect(SyncPlatform.xiaoheihe.tierBadge, '');
       expect(SyncPlatform.tieba.tierBadge, '暂不支持');
       expect(SyncPlatform.xiaoheihe.tierExplanation, '');
       expect(SyncPlatform.tieba.tierExplanation, '贴吧暂不支持自动同步收藏。');
     });
 
-    test('小红书说明按端取：PC 行与安卓行各取各的（#195 §4.1 / #202 §3.2）', () {
-      // PC 行：带「电脑上暂时不行」这个原因。
-      expect(
-        SyncPlatform.xiaohongshu.tierExplanationOn(isAndroid: false),
-        tierNeedDevicePc,
-      );
-      expect(
-        SyncPlatform.xiaohongshu.tierExplanationOn(isAndroid: false),
-        contains('电脑上暂时不行'),
-      );
-      // 安卓行：「应用内登录我们还没做」。
-      expect(
-        SyncPlatform.xiaohongshu.tierExplanationOn(isAndroid: true),
-        tierNeedDeviceAndroid,
-      );
-      // 两句不能混：PC 那句里不许出现「应用内登录我们还没做」之外的承诺。
-      expect(tierNeedDevicePc, isNot(contains('换手机打开这一页就能用')));
+    test('小红书已接入应用内登录，不再走「需应用内登录」说明卡', () {
+      expect(SyncPlatform.xiaohongshu.tierExplanationOn(isAndroid: false), '');
+      expect(SyncPlatform.xiaohongshu.tierExplanationOn(isAndroid: true), '');
     });
   });
 
   group('界面表现（#195 §4.1）', () {
-    testWidgets('五个平台都可见；两个不可用档灰显并带右侧角标', (WidgetTester tester) async {
+    testWidgets('五个平台都可见；仅贴吧灰显并带右侧角标', (WidgetTester tester) async {
       final SyncUnitRepository repo = InMemorySyncUnitRepository(
         credentials: _FakeCredentials(<String, String>{}),
         adapterProvider: (SyncPlatform p, String c) => null,
@@ -147,7 +133,7 @@ void main() {
       for (final String label in <String>['B站', '知乎', '小红书', '小黑盒', '贴吧']) {
         expect(find.text(label), findsOneWidget, reason: '$label 应可见');
       }
-      expect(find.text('需应用内登录'), findsOneWidget);
+      expect(find.text('需应用内登录'), findsNothing);
       expect(find.text('待适配'), findsNothing);
       expect(find.text('暂不支持'), findsOneWidget);
     });
@@ -159,21 +145,19 @@ void main() {
       );
       await _pumpDialog(tester, repo, isAndroid: false);
 
-      await tester.tap(find.text('小红书'));
+      await tester.tap(find.text('贴吧'));
       await tester.pumpAndSettle();
-      expect(find.text('小红书：需应用内登录'), findsOneWidget);
-      // PC 行的原因逐字取 tier.need_device.pc（含「电脑上暂时不行」这个原因）。
-      expect(find.text(tierNeedDevicePc), findsOneWidget);
-      expect(tierNeedDevicePc, contains('电脑上暂时不行'));
+      expect(find.text('贴吧：暂不支持'), findsOneWidget);
+      expect(find.text(unitTiebaBlocked), findsOneWidget);
       expect(find.text(tierActionGuide), findsOneWidget);
       expect(find.text(tierActionDismiss), findsOneWidget);
 
       await tester.tap(find.text(tierActionDismiss));
       await tester.pumpAndSettle();
-      expect(find.text('小红书：需应用内登录'), findsNothing);
+      expect(find.text('贴吧：暂不支持'), findsNothing);
     });
 
-    testWidgets('安卓端的小红书说明取安卓那句（按端取）', (WidgetTester tester) async {
+    testWidgets('小红书已可选：无凭证时走登录过期提示，不再弹档位说明卡', (WidgetTester tester) async {
       final SyncUnitRepository repo = InMemorySyncUnitRepository(
         credentials: _FakeCredentials(<String, String>{}),
         adapterProvider: (SyncPlatform p, String c) => null,
@@ -182,7 +166,8 @@ void main() {
 
       await tester.tap(find.text('小红书'));
       await tester.pumpAndSettle();
-      expect(find.text(tierNeedDeviceAndroid), findsOneWidget);
+      expect(find.text('小红书：需应用内登录'), findsNothing);
+      expect(find.text(tierNeedDeviceAndroid), findsNothing);
       expect(find.text(tierNeedDevicePc), findsNothing);
     });
 
@@ -210,12 +195,10 @@ void main() {
       );
       await _pumpDialog(tester, repo);
 
-      for (final String label in <String>['小红书', '贴吧']) {
-        await tester.tap(find.text(label));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(tierActionDismiss));
-        await tester.pumpAndSettle();
-      }
+      await tester.tap(find.text('贴吧'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(tierActionDismiss));
+      await tester.pumpAndSettle();
       expect(providerCalls, 0, reason: '不可用档不该触发任何取数');
     });
   });
@@ -370,13 +353,13 @@ void main() {
       );
       final SaveUnitsResult result = await repo.saveUnits(<UnitDraft>[
         const UnitDraft(
-          platform: SyncPlatform.xiaohongshu,
+          platform: SyncPlatform.tieba,
           folderId: '1',
-          folderName: '全部收藏',
-          name: '小红书单元',
+          folderName: '贴吧',
+          name: '贴吧单元',
         ),
       ], expectedVersion: repo.version);
-      expect(result.unavailablePlatform, SyncPlatform.xiaohongshu);
+      expect(result.unavailablePlatform, SyncPlatform.tieba);
       expect(result.units, isEmpty);
       expect(await repo.loadUnits(), isEmpty, reason: '库里不该有单元');
     });

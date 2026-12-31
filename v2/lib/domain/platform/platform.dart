@@ -5,6 +5,7 @@ enum LoginStatus { valid, notLoggedIn, riskControl, networkError }
 const String platformBilibili = 'bilibili';
 const String platformZhihu = 'zhihu';
 const String platformXiaoheihe = 'xiaoheihe';
+const String platformXiaohongshu = 'xiaohongshu';
 
 /// 标题占位文案。
 ///
@@ -31,6 +32,8 @@ String buildJumpUrl({
       return 'zhihu://answers/$nativeId';
     case 'xiaoheihe':
       return 'heybox://link/$nativeId';
+    case 'xiaohongshu':
+      return 'xhsdiscover://item/$nativeId';
   }
   return url;
 }

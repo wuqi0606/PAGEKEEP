@@ -26,7 +26,7 @@ class LoginPlatform {
   final String hint;
 }
 
-/// 本轮已接采集适配器的两个平台。
+/// 本轮已接采集适配器的平台。
 const List<LoginPlatform> loginPlatforms = <LoginPlatform>[
   LoginPlatform(
     platform: platformBilibili,
@@ -38,6 +38,12 @@ const List<LoginPlatform> loginPlatforms = <LoginPlatform>[
     platform: platformZhihu,
     label: platformZhihuLabel,
     requiredCookieKeys: <String>['z_c0'],
+    hint: loginWebHintText,
+  ),
+  LoginPlatform(
+    platform: platformXiaohongshu,
+    label: platformXiaohongshuLabel,
+    requiredCookieKeys: <String>['web_session'],
     hint: loginWebHintText,
   ),
   LoginPlatform(

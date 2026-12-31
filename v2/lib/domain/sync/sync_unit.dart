@@ -6,10 +6,10 @@ import 'package:bookmarkhub_android/domain/platform/platform.dart';
 ///
 /// 与 #136 的技术三档不冲突：#136 说「能不能采」，这里说「我现在能不能用」。
 enum PlatformTier {
-  /// 可用：正常勾选与同步（B站、知乎、小黑盒）。
+  /// 可用：正常勾选与同步。
   available,
 
-  /// 需真机：技术上能做，但只能在安卓应用内 WebView 里做（小红书）。
+  /// 需应用内登录：技术上能做，但只能在应用内 WebView 里完成（当前无平台使用）。
   needDevice,
 
   /// 需适配：接口存在，但需要本仓尚未实现的能力（当前无平台使用）。
@@ -42,10 +42,9 @@ extension SyncPlatformInfo on SyncPlatform {
     switch (this) {
       case SyncPlatform.bilibili:
       case SyncPlatform.zhihu:
+      case SyncPlatform.xiaohongshu:
       case SyncPlatform.xiaoheihe:
         return PlatformTier.available;
-      case SyncPlatform.xiaohongshu:
-        return PlatformTier.needDevice;
       case SyncPlatform.tieba:
         return PlatformTier.unavailable;
     }

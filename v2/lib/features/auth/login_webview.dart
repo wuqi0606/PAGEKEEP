@@ -38,6 +38,7 @@ const Map<String, String> loginWebUrls = <String, String>{
   platformBilibili: 'https://passport.bilibili.com/login',
   platformZhihu: 'https://www.zhihu.com/signin',
   platformXiaoheihe: 'https://login.xiaoheihe.cn/',
+  platformXiaohongshu: 'https://www.xiaohongshu.com/login',
 };
 
 /// 读取 Cookie 时查询的域名（按平台）。
@@ -52,6 +53,10 @@ const Map<String, List<String>> loginWebCookieHosts = <String, List<String>>{
     'https://login.xiaoheihe.cn',
     'https://api.xiaoheihe.cn',
   ],
+  platformXiaohongshu: <String>[
+    'https://www.xiaohongshu.com',
+    'https://edith.xiaohongshu.com',
+  ],
 };
 
 /// 判定登录成功所需的 Cookie 名（小写比较）。
@@ -59,6 +64,7 @@ const Map<String, List<String>> loginWebAuthCookies = <String, List<String>>{
   platformBilibili: <String>['sessdata'],
   platformZhihu: <String>['z_c0'],
   platformXiaoheihe: <String>['heybox_id', 'user_heybox_id'],
+  platformXiaohongshu: <String>['web_session'],
 };
 
 /// 需要同时满足的 Cookie 组（组内任一命中即可，组间必须全部满足）。
@@ -70,6 +76,10 @@ const Map<String, List<List<String>>> loginWebAuthCookieGroups =
       platformXiaoheihe: <List<String>>[
         <String>['heybox_id', 'user_heybox_id'],
         <String>['user_pkey', 'pkey', 'x_xhh_tokenid'],
+      ],
+      platformXiaohongshu: <List<String>>[
+        <String>['web_session'],
+        <String>['a1'],
       ],
     };
 

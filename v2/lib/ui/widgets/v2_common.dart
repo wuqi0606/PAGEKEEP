@@ -29,7 +29,7 @@ class V2Logo extends StatelessWidget {
   }
 }
 
-/// 支持登录的三个平台统一使用官方图标；其他来源退回通用收藏图标，不再用文字代替。
+/// 支持登录的平台统一使用官方图标；其他来源退回通用收藏图标，不再用文字代替。
 String? v2PlatformAsset(String platformKey, String platform) {
   if (platformKey == platformZhihu || platform == '知乎') {
     return 'assets/platforms/zhihu.png';
@@ -39,6 +39,9 @@ String? v2PlatformAsset(String platformKey, String platform) {
   }
   if (platformKey == platformBilibili || platform == 'B站') {
     return 'assets/platforms/bilibili.png';
+  }
+  if (platformKey == platformXiaohongshu || platform == '小红书') {
+    return 'assets/platforms/xiaohongshu.png';
   }
   return null;
 }

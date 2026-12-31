@@ -32,6 +32,10 @@ class PlatformRegistry {
                  id: platformXiaoheihe,
                  requiredCookieKeys: <String>['heybox_id'],
                ),
+               PlatformDescriptor(
+                 id: platformXiaohongshu,
+                 requiredCookieKeys: <String>['web_session'],
+               ),
              ],
        );
 
