@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "docs/schema/item.schema.json",
+  "title": "收藏聚合工具 统一条目 Item v0.1",
+  "description": "六类来源（B站、知乎、贴吧、小红书、小黑盒、浏览器书签）与三类来源类型（收藏、点赞、书签）共用的条目结构。id 与 contentKey 均由 platform、nativeId、sourceType 派生。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "contentKey",
+    "sourceType",
+    "platform",
+    "nativeId",
+    "title",
+    "url",
+    "jumpUrl",
+    "timeConfidence",
+    "tags",
+    "status",
+    "favoriteState",
+    "likeState",
+    "importedAt",
+    "lastSeenAt",
+    "importBatchId"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^(bilibili|zhihu|tieba|xiaohongshu|xiaoheihe|browser):[^:]+:(favorite|like|bookmark)$",
+      "description": "本地主键，格式 平台:平台内ID:来源类型"
+    },
+    "contentKey": {
+      "type": "string",
+      "pattern": "^(bilibili|zhihu|tieba|xiaohongshu|xiaoheihe|browser):[^:]+$",
+      "description": "内容去重键，格式 平台:平台内ID，同一内容的不同来源共用"
+    },
+    "sourceType": {
+      "type": "string",
+      "enum": ["favorite", "like", "bookmark"],
+      "description": "来源类型：favorite=收藏，like=点赞，bookmark=浏览器书签"
+    },
+    "platform": {
+      "type": "string",
+      "enum": ["bilibili", "zhihu", "tieba", "xiaohongshu", "xiaoheihe", "browser"],
+      "description": "来源平台"
+    },
+    "nativeId": {
+      "type": "string",
+      "description": "平台内唯一标识；书签为规范化 URL 的 SHA-1 前 16 位"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "summary": {
+      "type": ["string", "null"],
+      "description": "平台摘要，书签为空"
+    },
+    "url": {
+      "type": "string",
+      "pattern": "^https?://",
+      "description": "规范化后的原始链接"
+    },
+    "jumpUrl": {
+      "type": "string",
+      "description": "端内跳转地址，优先 APP scheme，未安装时回退 url"
+    },
+    "coverUrl": {
+      "type": ["string", "null"],
+      "description": "封面图地址；书签可用站点 favicon"
+    },
+    "authorName": {
+      "type": ["string", "null"]
+    },
+    "authorUrl": {
+      "type": ["string", "null"]
+    },
+    "collectedAt": {
+      "type": ["string", "null"],
+      "description": "平台收藏时间、点赞时间或浏览器 ADD_DATE（ISO 8601 带时区）"
+    },
+    "timeConfidence": {
+      "type": "string",
+      "enum": ["exact", "approx", "unknown"],
+      "description": "时间可信度：exact 平台原值、approx 推断、unknown 平台未提供"
+    },
+    "sourceFolderId": {
+      "type": ["string", "null"],
+      "description": "平台收藏夹/专辑 ID；书签为文件夹路径 ID"
+    },
+    "sourceFolderName": {
+      "type": ["string", "null"],
+      "description": "平台收藏夹/专辑/书签文件夹显示名"
+    },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "description": "本地标签，导入时不覆盖"
+    },
+    "note": {
+      "type": ["string", "null"],
+      "description": "本地备注，导入时不覆盖"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["available", "gone"],
+      "description": "available 正常；gone 平台明确返回失效或用户标记失效"
+    },
+    "favoriteState": {
+      "type": "string",
+      "enum": ["on", "off", "unknown"],
+      "description": "平台侧收藏状态：on 已收藏，off 未收藏，unknown 平台未返回或未同步；写操作成功与同步回读后更新"
+    },
+    "likeState": {
+      "type": "string",
+      "enum": ["on", "off", "unknown"],
+      "description": "平台侧点赞状态：on 已点赞，off 未点赞，unknown 平台未返回或未同步；写操作成功与同步回读后更新"
+    },
+    "importedAt": {
+      "type": "string",
+      "description": "首次进入本应用的时间"
+    },
+    "lastSeenAt": {
+      "type": "string",
+      "description": "最近一次同步仍出现在来源列表中的时间"
+    },
+    "importBatchId": {
+      "type": "string",
+      "description": "写入本条的导入批次，用于回溯与撤销"
+    },
+    "extra": {
+      "type": "object",
+      "description": "平台原始字段，仅用于排查，不在界面展示"
+    }
+  }
+}

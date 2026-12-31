@@ -1,6 +1,12 @@
+# Dart / Flutter 构建缓存
 .dart_tool/
 build/
+.flutter-plugins-dependencies
+android/local.properties
+android/.gradle/
+android/app/src/main/java/
+*.iml
+
+# 本机工具目录
 .tmp/
 .idea/
-*.iml
-release/

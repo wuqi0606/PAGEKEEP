@@ -1,8 +1,0 @@
-# Flutter/Dart 构建缓存（V2 Android 工程；V1 的 pubspec 在仓库根，不在此目录）
-.dart_tool/
-build/
-.flutter-plugins-dependencies
-android/local.properties
-android/.gradle/
-android/app/src/main/java/
-*.iml
