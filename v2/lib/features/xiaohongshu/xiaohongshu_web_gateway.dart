@@ -471,10 +471,27 @@ class XiaohongshuWebViewGateway implements XiaohongshuWebGateway {
     var avatar = info.avatar || info.image || info.images || '';
     if (Array.isArray(avatar)) avatar = avatar[0] || '';
     if (avatar && typeof avatar === 'object') avatar = avatar.url || avatar.urlDefault || '';
-    // 只认页面自身的登录态与 userInfo，不能再从页面里的任意用户链接兜底，
+    // 只认页面自身的登录态、左侧栏本人入口；不能从正文里的任意用户链接兜底，
     // 否则未登录时会拿到推荐笔记作者的 userId，误判成已登录的陌生人。
     if (/\/login/i.test(href) || u.loggedIn === false || !userId) {
-      return JSON.stringify({ state: 'notLoggedIn', href: href });
+      var sideLink = document.querySelector('.side-bar a[href*="/user/profile/"]');
+      var ownId = '';
+      if (sideLink) {
+        var ownMatch = String(sideLink.getAttribute('href') || '').match(/\/user\/profile\/([0-9a-zA-Z]+)/);
+        if (ownMatch) ownId = ownMatch[1];
+      }
+      if (!ownId || /\/login/i.test(href)) {
+        return JSON.stringify({ state: 'notLoggedIn', href: href });
+      }
+      userId = ownId;
+      if (!avatar) {
+        var sideImg = sideLink.querySelector('img');
+        if (sideImg) avatar = sideImg.getAttribute('src') || '';
+      }
+      if (!nickname) {
+        var sideName = sideLink.querySelector('.username, .user-name, .nickname, .name');
+        if (sideName) nickname = String(sideName.textContent || '').trim();
+      }
     }
     return JSON.stringify({ state: 'ok', userId: userId, nickname: nickname, avatar: avatar, href: href });
   } catch (e) {

@@ -156,6 +156,17 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
   bool _cacheRefreshFailed = false;
   String? _errorText;
   int _requestToken = 0;
+  OverlayEntry? _imageMenuEntry;
+  bool _imageMenuOpen = false;
+
+  @override
+  void dispose() {
+    final OverlayEntry? entry = _imageMenuEntry;
+    if (entry != null && entry.mounted) entry.remove();
+    _imageMenuEntry = null;
+    _imageMenuOpen = false;
+    super.dispose();
+  }
 
   FavEntry get entry => widget.entry;
 
@@ -428,6 +439,8 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
     _ReaderColors rc,
     SelectableRegionState state,
   ) {
+    // 图片右键会同时触发图片菜单和选区菜单，图片菜单已弹出时不再叠加文本菜单。
+    if (_imageMenuOpen) return const SizedBox.shrink();
     final List<_ReaderMenuItem> items = <_ReaderMenuItem>[];
     ContextMenuButtonItem? copyItem;
     ContextMenuButtonItem? selectAllItem;
@@ -483,9 +496,15 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
     ImageBlock block,
   ) {
     final OverlayState overlay = Overlay.of(anchorContext, rootOverlay: true);
+    final OverlayEntry? previous = _imageMenuEntry;
+    if (previous != null && previous.mounted) previous.remove();
     late OverlayEntry entry;
     void close() {
       if (entry.mounted) entry.remove();
+      if (identical(_imageMenuEntry, entry)) {
+        _imageMenuEntry = null;
+        _imageMenuOpen = false;
+      }
     }
 
     final List<_ReaderMenuItem> items = <_ReaderMenuItem>[
@@ -546,6 +565,8 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
         );
       },
     );
+    _imageMenuEntry = entry;
+    _imageMenuOpen = true;
     overlay.insert(entry);
   }
 

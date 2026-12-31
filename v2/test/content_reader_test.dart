@@ -498,6 +498,7 @@ void main() {
 
     expect(find.text(zhihuReaderCopyImage), findsOneWidget);
     expect(find.text(zhihuReaderCopyImageLink), findsOneWidget);
+    expect(find.text(zhihuReaderCopyTextTooltip), findsNothing);
     expect(find.text(zhihuReaderSelectAll), findsNothing);
 
     await tester.tap(find.text(zhihuReaderCopyImageLink));

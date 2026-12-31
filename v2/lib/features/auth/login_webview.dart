@@ -33,20 +33,27 @@ const String loginWebDetectedText = '已检测到登录，正在返回…';
 /// 登录页关闭按钮提示。
 const String loginWebCloseText = '关闭';
 
-/// 小红书页面内登录态探针：只认页面自身的 user.loggedIn 与 userInfo.userId，
-/// 不从页面里的任意用户链接推断，避免游客态或推荐作者被误判为当前账号。
+/// 小红书页面内登录态探针：优先读页面自身的 user.loggedIn 与 userInfo.userId；
+/// SPA 登录后页面状态可能未重新注入，再读取左侧栏「我」的本人入口链接。
+/// 不从正文里的任意用户链接推断，避免推荐作者被误判为当前账号。
 const String _xiaohongshuPageLoginProbeScript = r'''
 (function () {
   try {
+    var href = String(location.href || '');
+    if (/\/login/i.test(href)) return '';
     var s = window.__INITIAL_STATE__ || {};
     var u = s.user || {};
     var info = u.userInfo || u.user_info || {};
     var userId = String(info.userId || info.user_id || info.id || '');
-    var href = String(location.href || '');
-    if (/\/login/i.test(href) || u.loggedIn === false || !userId) return '0';
-    return '1';
+    if (u.loggedIn !== false && userId) return userId;
+    var a = document.querySelector('.side-bar a[href*="/user/profile/"]');
+    if (a) {
+      var m = String(a.getAttribute('href') || '').match(/\/user\/profile\/([0-9a-zA-Z]+)/);
+      if (m) return m[1];
+    }
+    return '';
   } catch (e) {
-    return '0';
+    return '';
   }
 })()
 ''';
@@ -230,7 +237,11 @@ class _LoginWebViewPageState extends State<LoginWebViewPage> {
           .replaceAll('"', '')
           .trim()
           .toLowerCase();
-      return text == '1' || text == 'true';
+      return text.isNotEmpty &&
+          text != '0' &&
+          text != 'false' &&
+          text != 'null' &&
+          text != 'undefined';
     } catch (_) {
       return false;
     }
