@@ -34,6 +34,7 @@ abstract final class V2Icons {
   static const IconData bookmarks = fi.FluentIcons.bookmark_multiple_20_regular;
   static const IconData download = fi.FluentIcons.arrow_download_20_regular;
   static const IconData document = fi.FluentIcons.document_20_regular;
+  static const IconData copy = fi.FluentIcons.copy_20_regular;
   static const IconData inbox = fi.FluentIcons.mail_inbox_20_regular;
   static const IconData clock = fi.FluentIcons.clock_20_regular;
   static const IconData chevronRight = fi.FluentIcons.chevron_right_20_regular;

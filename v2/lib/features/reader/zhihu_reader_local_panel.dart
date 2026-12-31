@@ -88,6 +88,14 @@ extension _ZhihuReaderLocalPanel on _ZhihuReaderPageState {
                         ),
                       ),
                     ),
+                    if (_hasBodyText)
+                      _panelAction(
+                        rc,
+                        key: const ValueKey<String>('zhihu-reader-copy-text'),
+                        tooltip: zhihuReaderCopyTextTooltip,
+                        icon: V2Icons.copy,
+                        onTap: _copyBody,
+                      ),
                     if (hasLink)
                       _panelAction(
                         rc,

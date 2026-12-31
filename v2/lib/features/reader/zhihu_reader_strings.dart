@@ -61,6 +61,12 @@ const String zhihuReaderReadMinutes = '约 {minutes} 分钟读完';
 /// 收藏信息区标题。
 const String zhihuReaderLocalTitle = '收藏信息';
 
+/// 复制正文按钮提示。
+const String zhihuReaderCopyTextTooltip = '复制正文';
+
+/// 复制正文成功提示。
+const String toastTextCopied = '正文已复制';
+
 /// 收藏信息区：收藏夹标签。
 const String zhihuReaderInfoFolder = '收藏夹';
 

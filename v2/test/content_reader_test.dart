@@ -11,6 +11,7 @@ import 'package:bookmarkhub_android/features/inbox/entry_detail_models.dart';
 import 'package:bookmarkhub_android/core/http_transport.dart';
 import 'package:bookmarkhub_android/domain/entries/entry.dart';
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:bookmarkhub_android/ui/theme/v2_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bookmarkhub_android/domain/auth/credential_store.dart';
@@ -365,6 +366,50 @@ void main() {
     expect(find.text('阅读操作'), findsNothing);
     expect(find.text('来源信息'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('阅读页正文可选中并可复制正文纯文本', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final List<MethodCall> clipboardCalls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (MethodCall call) async {
+          if (call.method == 'Clipboard.setData') clipboardCalls.add(call);
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+
+    await tester.pumpWidget(
+      FluentApp(
+        theme: buildFluentLightTheme(),
+        home: ZhihuReaderPage(
+          entry: _zhihuEntry(),
+          contentSource: _FakeZhihuSource(fetched: _doc()),
+          embedded: true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SelectionArea), findsOneWidget);
+    await tester.tap(
+      find.byKey(const ValueKey<String>('zhihu-reader-copy-text')),
+    );
+    await tester.pump();
+    expect(clipboardCalls, isNotEmpty);
+    final String copied =
+        (clipboardCalls.last.arguments as Map<Object?, Object?>)['text']
+            as String;
+    expect(copied, contains('第一段正文'));
+    expect(copied, contains('被引用的一段话'));
+    expect(copied, contains('code line'));
+    expect(copied, contains('· 列表项一'));
+    expect(find.text('正文已复制'), findsOneWidget);
   });
 
   testWidgets('阅读页不提供改标题入口', (WidgetTester tester) async {

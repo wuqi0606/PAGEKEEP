@@ -300,6 +300,58 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
     _showMessage(toastLinkCopied(entry.title));
   }
 
+  bool get _hasBodyText {
+    final ContentDocument? doc = _doc;
+    if (doc != null && doc.blocks.isNotEmpty) return true;
+    return entry.summary.trim().isNotEmpty;
+  }
+
+  String _plainBodyText() {
+    final ContentDocument? doc = _doc;
+    if (doc != null && doc.blocks.isNotEmpty) {
+      final List<String> parts = <String>[];
+      for (final ContentBlock block in doc.blocks) {
+        final String text = _blockPlainText(block).trim();
+        if (text.isNotEmpty) parts.add(text);
+      }
+      return parts.join('\n\n');
+    }
+    return entry.summary.trim();
+  }
+
+  String _blockPlainText(ContentBlock block) {
+    switch (block) {
+      case ParagraphBlock(spans: final List<ContentSpan> spans):
+        return spans.map((ContentSpan span) => span.text).join();
+      case QuoteBlock(spans: final List<ContentSpan> spans):
+        return spans.map((ContentSpan span) => span.text).join();
+      case HeadingBlock(text: final String text):
+        return text;
+      case ImageBlock():
+        return block.caption ?? '';
+      case CodeBlock(text: final String text):
+        return text;
+      case ListBlock(
+        items: final List<String> items,
+        ordered: final bool ordered,
+      ):
+        return <String>[
+          for (int i = 0; i < items.length; i++)
+            ordered ? '${i + 1}. ${items[i]}' : '· ${items[i]}',
+        ].join('\n');
+      case DividerBlock():
+        return '';
+    }
+  }
+
+  Future<void> _copyBody() async {
+    final String text = _plainBodyText();
+    if (text.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    _showMessage(toastTextCopied);
+  }
+
   void _showMessage(String message) {
     if (!mounted) return;
     showV2Toast(context, message);
@@ -583,36 +635,40 @@ class _ZhihuReaderPageState extends State<ZhihuReaderPage> {
         ],
       ),
       padding: const EdgeInsets.fromLTRB(28, 28, 28, 34),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          _buildReaderHeader(rc),
-          const SizedBox(height: AppSpacing.s4),
-          _buildStatusBanners(rc),
-          if (_loading && doc == null)
-            _buildLoading(rc)
-          else ...<Widget>[
-            if (doc != null && doc.blocks.isNotEmpty)
-              ..._renderBlocks(rc, doc.blocks)
-            else
-              _buildFallback(rc),
-            if (doc != null && doc.isSummaryOnly) ...<Widget>[
-              const SizedBox(height: AppSpacing.s3),
-              _buildInlineBanner(
-                rc,
-                zhihuReaderSummaryOnly,
-                actionLabel: widget.contentSource == null
-                    ? null
-                    : zhihuReaderLoadFull,
-                onAction: widget.contentSource == null ? null : () => _fetch(),
-              ),
-            ],
-            if (doc != null && !doc.metrics.isEmpty) ...<Widget>[
-              const SizedBox(height: AppSpacing.s5),
-              _buildMetrics(rc, doc.metrics),
+      child: SelectionArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            _buildReaderHeader(rc),
+            const SizedBox(height: AppSpacing.s4),
+            _buildStatusBanners(rc),
+            if (_loading && doc == null)
+              _buildLoading(rc)
+            else ...<Widget>[
+              if (doc != null && doc.blocks.isNotEmpty)
+                ..._renderBlocks(rc, doc.blocks)
+              else
+                _buildFallback(rc),
+              if (doc != null && doc.isSummaryOnly) ...<Widget>[
+                const SizedBox(height: AppSpacing.s3),
+                _buildInlineBanner(
+                  rc,
+                  zhihuReaderSummaryOnly,
+                  actionLabel: widget.contentSource == null
+                      ? null
+                      : zhihuReaderLoadFull,
+                  onAction: widget.contentSource == null
+                      ? null
+                      : () => _fetch(),
+                ),
+              ],
+              if (doc != null && !doc.metrics.isEmpty) ...<Widget>[
+                const SizedBox(height: AppSpacing.s5),
+                _buildMetrics(rc, doc.metrics),
+              ],
             ],
           ],
-        ],
+        ),
       ),
     );
   }
